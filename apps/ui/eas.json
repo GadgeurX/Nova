@@ -261,10 +261,13 @@
         "EXPO_APP_NAME": "Nova",
         "EXPO_APP_BUNDLE_ID": "fr.gadgeurx.nova",
         "EXPO_ANDROID_PACKAGE": "fr.gadgeurx.nova",
-        "EXPO_APP_SCHEME": "nova",
+        "EXPO_APP_SCHEME": "happier-nova,nova",
         "HAPPIER_EXPO_UPDATES_DISABLED": "1",
         "HAPPIER_DISABLE_ASSOCIATED_DOMAINS": "1",
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_APP_OWNER": "gadgeurx",
+        "EXPO_APP_SLUG": "nova",
+        "EXPO_PUBLIC_EAS_PROJECT_ID": "d0f1c17b-5f6a-4d88-9370-ad70c7a5692e"
       }
     },
     "nova-dev-client": {

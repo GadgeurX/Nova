@@ -15,7 +15,7 @@
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["nova"]
+        "schemes": ["happier-nova", "nova"]
       }
     },
     "updater": {

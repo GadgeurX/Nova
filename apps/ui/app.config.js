@@ -246,7 +246,11 @@ const iosAssociatedDomains = iosAssociatedDomainsRaw
 // Keep the default stable for upstream users, but allow opt-in overrides for local dev variants
 // (e.g. to avoid iOS scheme collisions between multiple installs).
 const schemeOverride = (process.env.EXPO_APP_SCHEME || process.env.HAPPY_STACKS_MOBILE_SCHEME || '').trim();
-const resolvedScheme = schemeOverride || appEnvironmentConfig.scheme;
+// A comma-separated EXPO_APP_SCHEME registers several schemes; the first one builds shared links
+// (pairing QR codes), so a fork keeps a `happier*` first scheme that other Happier apps accept.
+const schemeOverrideList = schemeOverride.split(',').map((v) => v.trim()).filter(Boolean);
+const resolvedScheme =
+    schemeOverrideList.length > 1 ? schemeOverrideList : (schemeOverride || appEnvironmentConfig.scheme);
 
 const mergeDeep = (base, override) => {
     if (override == null) return base;
