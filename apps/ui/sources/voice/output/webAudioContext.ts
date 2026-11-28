@@ -16,7 +16,42 @@ export function getOrCreateWebAudioContext(): any | null {
   } catch {
     cachedWebAudioContext = null;
   }
+  if (cachedWebAudioContext) installWebAudioGestureUnlock();
   return cachedWebAudioContext;
+}
+
+// Nova: WKWebView (Tauri desktop on macOS, Safari) keeps an AudioContext suspended until a user
+// gesture resumes it, and may suspend it again later (interruption, device change). Voice replies
+// are spoken asynchronously, long after the gesture that started the conversation, so we resume
+// the shared context on every user gesture while it is not running. Purely additive: browsers
+// that already allow playback see a no-op.
+let gestureUnlockInstalled = false;
+
+export function installWebAudioGestureUnlock(): void {
+  if (gestureUnlockInstalled) return;
+  if (Platform.OS !== 'web') return;
+  const target: any = (globalThis as any).document ?? (globalThis as any).window ?? null;
+  if (!target || typeof target.addEventListener !== 'function') return;
+  gestureUnlockInstalled = true;
+
+  const onGesture = () => {
+    // Create the shared context inside the gesture so it starts unlocked.
+    const ctx = getOrCreateWebAudioContext();
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+    try {
+      void ctx.resume?.();
+    } catch {
+      // ignore
+    }
+  };
+
+  for (const type of ['pointerdown', 'keydown', 'touchend']) {
+    try {
+      target.addEventListener(type, onGesture, { capture: true, passive: true });
+    } catch {
+      // ignore
+    }
+  }
 }
 
 // Call this from a direct user gesture (e.g. button press) before doing async work.
@@ -47,3 +82,5 @@ export function primeWebAudioPlayback(): void {
   }
 }
 
+
+installWebAudioGestureUnlock();
