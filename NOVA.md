@@ -57,7 +57,18 @@ Prérequis du build Mac : Bun 1.4.4 (version de la CI, pour le binaire `hsetup` 
 `npm install -g bun@1.4.4` sous Node 24). Le script force la toolchain Rust `stable` : la 1.94.1
 épinglée par `rust-toolchain.toml` produit des dylibs de macros que dyld refuse sur macOS 27.
 
-Build Expo local (iOS) avec l'identité Nova :
+App iPhone (prebuild Expo + pods + xcodebuild, identité Nova) :
+
+```bash
+apps/ui/nova/build-ios.sh sim                                    # simulateur, sans signature
+NOVA_APPLE_TEAM_ID=<équipe> apps/ui/nova/build-ios.sh device     # iPhone, signature automatique
+```
+
+Le dossier `apps/ui/ios` est généré (ignoré par git). Le mode device demande un compte de l'équipe
+Apple connecté dans Xcode ; la signature automatique crée alors l'identifiant `fr.gadgeurx.nova`
+(avec Push Notifications) et le profil de développement.
+
+Build Expo à la main avec l'identité Nova :
 
 ```bash
 set -a; source apps/ui/nova/nova.env; set +a
