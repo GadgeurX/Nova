@@ -262,7 +262,8 @@
         "EXPO_APP_BUNDLE_ID": "fr.gadgeurx.nova",
         "EXPO_ANDROID_PACKAGE": "fr.gadgeurx.nova",
         "EXPO_APP_SCHEME": "nova",
-        "HAPPIER_EXPO_UPDATES_DISABLED": "1"
+        "HAPPIER_EXPO_UPDATES_DISABLED": "1",
+        "HAPPIER_DISABLE_ASSOCIATED_DOMAINS": "1"
       }
     },
     "nova-dev-client": {

@@ -232,6 +232,10 @@ const linkHost = (process.env.EXPO_APP_LINK_HOST || DEFAULTS.linkHost).trim();
 const linkHosts = linkHost === DEFAULTS.linkHost
     ? [linkHost, 'app.happier.dev']
     : [linkHost];
+// Nova fork: HAPPIER_DISABLE_ASSOCIATED_DOMAINS=1 drops the upstream universal-link domains, which
+// only the upstream team can serve. Unset = upstream behaviour unchanged.
+const associatedDomainsEnabled =
+    appEnvironmentConfig.enableAssociatedDomains && !readBoolEnv('HAPPIER_DISABLE_ASSOCIATED_DOMAINS', false);
 const iosAssociatedDomainsRaw = (process.env.EXPO_IOS_ASSOCIATED_DOMAINS || '').trim();
 const iosAssociatedDomains = iosAssociatedDomainsRaw
     ? iosAssociatedDomainsRaw.split(/[\s,]+/).map(v => v.trim()).filter(Boolean)
@@ -326,7 +330,7 @@ const baseExpoConfig = {
                     } : {}),
                 },
             },
-            associatedDomains: appEnvironmentConfig.enableAssociatedDomains ? iosAssociatedDomains : []
+            associatedDomains: associatedDomainsEnabled ? iosAssociatedDomains : []
         },
         android: {
             adaptiveIcon: {
@@ -347,7 +351,7 @@ const baseExpoConfig = {
             edgeToEdgeEnabled: true,
             package: androidPackage,
             googleServicesFile: "./google-services.json",
-            intentFilters: appEnvironmentConfig.enableAssociatedDomains ? [
+            intentFilters: associatedDomainsEnabled ? [
                 {
                     "action": "VIEW",
                     "autoVerify": true,
