@@ -23,4 +23,4 @@ fi
 : "${NOVA_APPLE_TEAM_ID:?définis NOVA_APPLE_TEAM_ID (identifiant de l équipe Apple)}"
 exec xcodebuild -workspace Nova.xcworkspace -scheme Nova -configuration Release -destination 'generic/platform=iOS' \
   -derivedDataPath build/dd-device DEVELOPMENT_TEAM="$NOVA_APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
-  -allowProvisioningUpdates build
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
