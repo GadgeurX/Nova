@@ -199,7 +199,11 @@ const updatesNativeDebugEnabled =
 
 const updatesUrl = (process.env.EXPO_UPDATES_URL || '').trim() || `https://u.expo.dev/${easProjectId}`;
 const updatesChannel = (process.env.EXPO_UPDATES_CHANNEL || '').trim() || appEnvironmentConfig.updatesChannel;
+// Nova fork: HAPPIER_EXPO_UPDATES_DISABLED=1 turns Expo Updates off for our own builds so no
+// upstream OTA update can replace the fork's bundle. Unset = upstream behaviour unchanged.
+const updatesDisabled = readBoolEnv('HAPPIER_EXPO_UPDATES_DISABLED', false);
 const updatesConfig = {
+    ...(updatesDisabled ? { enabled: false, checkAutomatically: 'NEVER' } : {}),
     url: updatesUrl,
     requestHeaders: {
         "expo-channel-name": updatesChannel

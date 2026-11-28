@@ -251,6 +251,27 @@
     },
     "canary-apk": {
       "extends": "internalpreview-apk"
+    },
+    "nova": {
+      "extends": "base",
+      "environment": "production",
+      "distribution": "internal",
+      "env": {
+        "APP_ENV": "production",
+        "EXPO_APP_NAME": "Nova",
+        "EXPO_APP_BUNDLE_ID": "fr.gadgeurx.nova",
+        "EXPO_ANDROID_PACKAGE": "fr.gadgeurx.nova",
+        "EXPO_APP_SCHEME": "nova",
+        "HAPPIER_EXPO_UPDATES_DISABLED": "1"
+      }
+    },
+    "nova-dev-client": {
+      "extends": "nova",
+      "developmentClient": true,
+      "env": {
+        "EXPO_APP_BUNDLE_ID": "fr.gadgeurx.nova.dev",
+        "EXPO_APP_SCHEME": "nova-dev"
+      }
     }
   },
   "submit": {
