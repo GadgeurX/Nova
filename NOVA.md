@@ -53,6 +53,10 @@ apps/ui/nova/build-desktop.sh --no-sign  # premier essai sans signature
 
 Résultat : `apps/ui/src-tauri/target/release/bundle/macos/Nova.app`.
 
+Prérequis du build Mac : Bun 1.4.4 (version de la CI, pour le binaire `hsetup` ;
+`npm install -g bun@1.4.4` sous Node 24). Le script force la toolchain Rust `stable` : la 1.94.1
+épinglée par `rust-toolchain.toml` produit des dylibs de macros que dyld refuse sur macOS 27.
+
 Build Expo local (iOS) avec l'identité Nova :
 
 ```bash
