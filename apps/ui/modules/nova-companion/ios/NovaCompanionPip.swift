@@ -63,31 +63,31 @@ final class NovaCompanionPip: NSObject, AVPictureInPictureControllerDelegate {
     imageView.contentMode = .scaleAspectFit
     imageView.layer.magnificationFilter = .nearest
 
-    stateLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+    stateLabel.font = .systemFont(ofSize: 10, weight: .semibold)
     stateLabel.textColor = .white
-    titleLabel.font = .systemFont(ofSize: 11)
+    titleLabel.font = .systemFont(ofSize: 9)
     titleLabel.textColor = UIColor(white: 0.75, alpha: 1)
     for label in [stateLabel, titleLabel] {
       label.textAlignment = .center
       label.numberOfLines = 1
       label.lineBreakMode = .byTruncatingTail
       label.adjustsFontSizeToFitWidth = true
-      label.minimumScaleFactor = 0.8
+      label.minimumScaleFactor = 0.7
     }
 
     let stack = UIStackView(arrangedSubviews: [imageView, stateLabel, titleLabel])
     stack.axis = .vertical
     stack.alignment = .fill
-    stack.spacing = 2
+    stack.spacing = 1
     stack.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(stack)
     imageView.setContentHuggingPriority(.defaultLow, for: .vertical)
     imageView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
     NSLayoutConstraint.activate([
-      stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
-      stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -6),
-      stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
-      stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6),
+      stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
+      stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
+      stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
+      stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -4),
     ])
   }
 
@@ -139,6 +139,8 @@ final class NovaCompanionPip: NSObject, AVPictureInPictureControllerDelegate {
   }
 
   func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
+    let size = contentController?.view.bounds.size ?? .zero
+    Self.log.notice("pip started size=\(Int(size.width), privacy: .public)x\(Int(size.height), privacy: .public)")
     onStatus?("started", nil)
   }
 

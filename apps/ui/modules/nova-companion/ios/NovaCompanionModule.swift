@@ -102,8 +102,8 @@ public final class NovaCompanionModule: Module {
         self.pip.disable()
         return nil
       }
-      // Compact start size; iOS then keeps the size the user picks.
-      if let error = self.pip.enable(size: CGSize(width: 120, height: 150)) { return error }
+      // Smallest start size; iOS applies its own minimum, then keeps the size the user picks.
+      if let error = self.pip.enable(size: CGSize(width: 80, height: 100)) { return error }
       self.showPipFrames()
       return self.pip.lastError
     }.runOnQueue(.main)
