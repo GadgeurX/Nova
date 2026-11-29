@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { View, Pressable } from 'react-native';
-import { NovaHomePrimaryPane, NovaHomeTop } from '@/nova/NovaHome';
+import { NovaHomePrimaryPane, NovaHomeTop, NovaSidebarEntry } from '@/nova/NovaHome';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useSocketStatus } from '@/sync/domains/state/storage';
 import { ActivitySpinner, HERO_SPINNER_SIZE } from '@/components/ui/feedback/ActivitySpinner';
@@ -318,11 +318,14 @@ const SidebarMainViewContent = React.memo(function SidebarMainViewContent({
     }, [resolveNewSessionOrdinaryEntryRoute, router]);
 
     const storageChrome = (
-        <SessionsListStorageChrome
-            directSessionsEnabled={directSessionsEnabled}
-            storageKind={storageKind}
-            onSelectStorageKind={setStorageKind}
-        />
+        <>
+            <NovaSidebarEntry pathname={pathname} />
+            <SessionsListStorageChrome
+                directSessionsEnabled={directSessionsEnabled}
+                storageKind={storageKind}
+                onSelectStorageKind={setStorageKind}
+            />
+        </>
     );
 
     let content: React.ReactNode;

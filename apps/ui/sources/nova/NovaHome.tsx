@@ -1,6 +1,12 @@
 import * as React from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
+import { Icon } from '@/components/ui/icons/Icon';
+import { Text } from '@/components/ui/text/Text';
+import { Typography } from '@/constants/Typography';
+import { t } from '@/text';
 import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 
 import { AskNovaBar } from './AskNovaBar';
@@ -22,3 +28,48 @@ export function NovaHomePrimaryPane(props: Readonly<{ children: React.ReactNode 
     </View>
   );
 }
+
+/**
+ * Nova builds only: a fixed sidebar entry on wide layouts. The Ask Nova bar lives on the home
+ * pane, which is hidden as soon as a session is open; this entry always leads back to it.
+ */
+export function NovaSidebarEntry(props: Readonly<{ pathname: string }>) {
+  const router = useRouter();
+  const { theme } = useUnistyles();
+  if (!isNovaVoiceBuild()) return null;
+  const active = props.pathname === '/';
+  return (
+    <Pressable
+      onPress={() => router.push('/')}
+      accessibilityRole="link"
+      accessibilityState={{ selected: active }}
+      style={[styles.entry, active ? styles.entryActive : null]}
+    >
+      <Icon name="chat-circle" size={18} color={active ? theme.colors.text.primary : theme.colors.text.secondary} />
+      <Text style={styles.entryText}>{t('nova.ask.placeholder')}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create((theme) => ({
+  entry: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: theme.colors.surface.elevated,
+  },
+  entryActive: {
+    backgroundColor: theme.colors.input.background,
+  },
+  entryText: {
+    ...Typography.default('semiBold'),
+    fontSize: 15,
+    color: theme.colors.text.primary,
+  },
+}));
