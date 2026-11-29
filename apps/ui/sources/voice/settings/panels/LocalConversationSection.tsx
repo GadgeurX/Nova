@@ -592,6 +592,41 @@ export function LocalConversationSection(props: {
               />
 
               <Item
+                title={t('settingsVoice.local.conversation.agentMachine.voiceHomeDirectoryTitle')}
+                subtitle={t('settingsVoice.local.conversation.agentMachine.voiceHomeDirectorySubtitle')}
+                detail={cfg.agent.voiceHomeDirectory ?? t('settingsVoice.local.conversation.agentMachine.voiceHomeDefault')}
+                onPress={() => {
+                  fireAndForget((async () => {
+                    const raw = await Modal.prompt(
+                      t('settingsVoice.local.conversation.agentMachine.voiceHomeDirectoryTitle'),
+                      t('settingsVoice.local.conversation.agentMachine.voiceHomeDirectorySubtitle'),
+                      { defaultValue: cfg.agent.voiceHomeDirectory ?? '' },
+                    );
+                    if (raw === null) return;
+                    setAgent({ voiceHomeDirectory: String(raw).trim() || null });
+                  })(), { tag: 'LocalConversationSection.voiceHomeDirectory' });
+                }}
+              />
+
+              {cfg.agent.voiceHomeDirectory ? (
+                <Item
+                  title={t('settingsVoice.local.conversation.agentMachine.voiceHomeMachineTitle')}
+                  detail={cfg.agent.voiceHomeMachine ?? t('settingsVoice.local.conversation.agentMachine.voiceHomeDefault')}
+                  onPress={() => {
+                    fireAndForget((async () => {
+                      const raw = await Modal.prompt(
+                        t('settingsVoice.local.conversation.agentMachine.voiceHomeMachineTitle'),
+                        undefined,
+                        { defaultValue: cfg.agent.voiceHomeMachine ?? '' },
+                      );
+                      if (raw === null) return;
+                      setAgent({ voiceHomeMachine: String(raw).trim() || null });
+                    })(), { tag: 'LocalConversationSection.voiceHomeMachine' });
+                  }}
+                />
+              ) : null}
+
+              <Item
                 title={t('settingsVoice.local.conversation.agentMachine.stayInVoiceHomeTitle')}
                 subtitle={
                   cfg.agent.stayInVoiceHome

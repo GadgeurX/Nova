@@ -1,6 +1,7 @@
 import { DEFAULT_AGENT_ID } from '@happier-dev/agents';
 import {
   NOVA_CONVERSATION_MODE,
+  NOVA_VOICE_HOME,
   NOVA_VOICE_LANGUAGE,
   NOVA_VOICE_PROVIDER_ID,
   isNovaVoiceDefaultsBuild,
@@ -190,6 +191,13 @@ const VoiceLocalConversationSchema = z.object({
 		       * appended under the target machine's `happyHomeDir`.
 		       */
 		      voiceHomeSubdirName: z.string().default('voice-agent'),
+		      /**
+		       * Optional absolute folder for the voice home, used instead of `happyHomeDir/voiceHomeSubdirName`
+		       * (the agent then reads that folder's instructions). It runs on `voiceHomeMachine` (machine id,
+		       * host or display name; the fixed target machine when null), never on another machine.
+		       */
+		      voiceHomeDirectory: z.string().nullable().default(null),
+		      voiceHomeMachine: z.string().nullable().default(null),
 			      permissionPolicy: z.enum(['no_tools', 'read_only']).default('read_only'),
 			      idleTtlSeconds: z.number().int().min(60).max(21600).default(1800),
 			      bootstrapTimeoutMs: z.number().int().min(1000).max(300000).default(60000),
@@ -300,6 +308,15 @@ function withNovaVoiceDefaults(base: VoiceSettings, rawVoice: unknown): VoiceSet
     if (lacksStoredValue(voice, 'assistantLanguage')) base.assistantLanguage = NOVA_VOICE_LANGUAGE;
     if (lacksStoredValue(raw.local_conversation, 'conversationMode')) {
       base.adapters.local_conversation.conversationMode = NOVA_CONVERSATION_MODE;
+    }
+    const rawAgent = raw.local_conversation && typeof raw.local_conversation === 'object'
+      ? (raw.local_conversation as Record<string, unknown>).agent
+      : undefined;
+    if (lacksStoredValue(rawAgent, 'voiceHomeDirectory')) {
+      base.adapters.local_conversation.agent.voiceHomeDirectory = NOVA_VOICE_HOME.directory;
+    }
+    if (lacksStoredValue(rawAgent, 'voiceHomeMachine')) {
+      base.adapters.local_conversation.agent.voiceHomeMachine = NOVA_VOICE_HOME.machine;
     }
   }
   return base;

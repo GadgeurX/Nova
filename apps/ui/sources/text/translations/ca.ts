@@ -9204,6 +9204,10 @@ settingsSession: {
                 agentMachine: {
                     title: 'Màquina de l’agent',
                     fallbackSubtitle: 'Tria on executar l’agent de veu.',
+                    voiceHomeDirectoryTitle: 'Carpeta de l’agent de veu',
+                    voiceHomeDirectorySubtitle: 'L’agent sempre s’executa en aquesta carpeta i hi llegeix les seves instruccions',
+                    voiceHomeDefault: 'Per defecte',
+                    voiceHomeMachineTitle: 'Màquina de l’agent de veu',
                     stayInVoiceHomeTitle: 'Queda’t a voice home',
                     stayInVoiceHomeEnabledSubtitle: 'Mantén l’agent a la màquina de voice home.',
                     stayInVoiceHomeDisabledSubtitle: 'Permet que l’agent segueixi la màquina de la sessió.',

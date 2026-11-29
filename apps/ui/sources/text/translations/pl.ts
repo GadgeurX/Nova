@@ -9762,6 +9762,10 @@ settingsSession: {
         agentMachine: {
           title: "Maszyna agenta",
           fallbackSubtitle: "Wybierz, gdzie uruchomić agenta głosowego.",
+          voiceHomeDirectoryTitle: 'Folder agenta głosowego',
+          voiceHomeDirectorySubtitle: 'Agent zawsze działa w tym folderze i czyta tam swoje instrukcje',
+          voiceHomeDefault: 'Domyślny',
+          voiceHomeMachineTitle: 'Komputer agenta głosowego',
           stayInVoiceHomeTitle: "Pozostań w voice home",
           stayInVoiceHomeEnabledSubtitle:
             "Utrzymuj agenta na maszynie voice home.",

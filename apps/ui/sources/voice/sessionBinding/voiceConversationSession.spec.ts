@@ -141,6 +141,45 @@ describe('ensureVoiceConversationSessionForVoiceHome', () => {
     }));
   });
 
+  it('runs in the configured voice-home folder on the configured machine, found by its host name', async () => {
+    state.machines['pc'] = {
+      id: 'pc',
+      active: true,
+      metadata: { host: 'DESKTOP-RNU4KGO', happyHomeDir: 'C:\\Users\\romai\\.happier' },
+    };
+    Object.assign(state.settings.voice.adapters.local_conversation.agent, {
+      voiceHomeMachine: 'desktop-rnu4kgo',
+      voiceHomeDirectory: 'C:\\Users\\romai\\assistant',
+    });
+    const { ensureVoiceConversationSessionForVoiceHome } = await import('./voiceConversationSession');
+
+    await expect(ensureVoiceConversationSessionForVoiceHome()).resolves.toBe('voice-home-session');
+
+    expect(machineSpawnNewSession).toHaveBeenCalledWith(expect.objectContaining({
+      machineId: 'pc',
+      directory: 'C:\\Users\\romai\\assistant',
+    }));
+  });
+
+  it('fails visibly instead of moving to another machine when the configured voice-home machine is unavailable', async () => {
+    state.machines['pc'] = { id: 'pc', active: false, metadata: { host: 'DESKTOP-RNU4KGO' } };
+    Object.assign(state.settings.voice.adapters.local_conversation.agent, {
+      voiceHomeMachine: 'DESKTOP-RNU4KGO',
+      voiceHomeDirectory: 'C:\\Users\\romai\\assistant',
+    });
+    vi.useFakeTimers();
+    try {
+      const { ensureVoiceConversationSessionForVoiceHome } = await import('./voiceConversationSession');
+      const result = ensureVoiceConversationSessionForVoiceHome();
+      const assertion = expect(result).rejects.toMatchObject({ code: 'VOICE_AGENT_HOME_MACHINE_UNAVAILABLE' });
+      await vi.advanceTimersByTimeAsync(6_000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(machineSpawnNewSession).not.toHaveBeenCalled();
+  });
+
   it('falls back to another available auto target when the sticky auto-target machine no longer resolves a voice-home directory', async () => {
     state.settings.voice.adapters.local_conversation.agent.autoTargetMachineId = 'stale-machine';
     state.machines['stale-machine'] = {

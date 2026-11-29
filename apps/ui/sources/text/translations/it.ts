@@ -10094,6 +10094,10 @@ settingsSession: {
         agentMachine: {
           title: "Macchina agente",
           fallbackSubtitle: "Scegli dove eseguire l’agente vocale.",
+          voiceHomeDirectoryTitle: 'Cartella dell’agente vocale',
+          voiceHomeDirectorySubtitle: 'L’agente gira sempre in questa cartella e vi legge le sue istruzioni',
+          voiceHomeDefault: 'Predefinita',
+          voiceHomeMachineTitle: 'Macchina dell’agente vocale',
           stayInVoiceHomeTitle: "Resta in voice home",
           stayInVoiceHomeEnabledSubtitle:
             "Mantieni l’agente sulla macchina voice home.",

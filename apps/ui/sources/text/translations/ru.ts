@@ -9737,6 +9737,10 @@ settingsSession: {
         agentMachine: {
           title: "Машина агента",
           fallbackSubtitle: "Выберите, где запускать голосового агента.",
+          voiceHomeDirectoryTitle: 'Папка голосового агента',
+          voiceHomeDirectorySubtitle: 'Агент всегда работает в этой папке и читает там свои инструкции',
+          voiceHomeDefault: 'По умолчанию',
+          voiceHomeMachineTitle: 'Компьютер голосового агента',
           stayInVoiceHomeTitle: "Оставаться в voice home",
           stayInVoiceHomeEnabledSubtitle:
             "Держать агента на машине voice home.",

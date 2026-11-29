@@ -37,6 +37,7 @@ describe('Nova voice defaults in a Nova build', () => {
       expect(local.stt.openaiCompat.model).toBe('whisper-1');
       expect(isNovaEdgeTts(local.tts)).toBe(true);
       expect(local.streaming).toMatchObject({ enabled: true, ttsEnabled: true, ttsChunkChars: 200 });
+      expect(local.agent).toMatchObject({ voiceHomeMachine: 'DESKTOP-RNU4KGO', voiceHomeDirectory: 'C:\\Users\\romai\\assistant' });
     } finally {
       vi.unstubAllEnvs();
     }
@@ -60,6 +61,19 @@ describe('Nova voice defaults in a Nova build', () => {
       expect(voice.assistantLanguage).toBeNull();
       expect(voice.adapters.local_conversation.conversationMode).toBe('direct_session');
       expect(voice.adapters.local_conversation.stt.provider).toBe('device');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('gives an account that never set a voice home folder the coordinator folder, but keeps a cleared one', async () => {
+    vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+    try {
+      const { voiceSettingsParse } = await import('./voiceSettings');
+      const existing = voiceSettingsParse({ adapters: { local_conversation: { agent: { stayInVoiceHome: false } } } });
+      expect(existing.adapters.local_conversation.agent.voiceHomeDirectory).toBe('C:\\Users\\romai\\assistant');
+      const cleared = voiceSettingsParse({ adapters: { local_conversation: { agent: { voiceHomeDirectory: null } } } });
+      expect(cleared.adapters.local_conversation.agent.voiceHomeDirectory).toBeNull();
     } finally {
       vi.unstubAllEnvs();
     }

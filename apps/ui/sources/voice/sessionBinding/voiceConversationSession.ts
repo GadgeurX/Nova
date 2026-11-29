@@ -8,6 +8,7 @@ import { listPreferredMachineIds } from '@/components/settings/pickers/resolvePr
 import { getActiveServerSnapshot } from '@/sync/domains/server/serverRuntime';
 import { storage } from '@/sync/domains/state/storage';
 import { resolveMachineForActiveServerFromState, resolveVisibleMachinesForActiveServerFromState } from '@/sync/store/domains/machines/resolveMachinesForActiveServerFromState';
+import { readPinnedVoiceHome } from './pinnedVoiceHome';
 import { readDirectSessionLink } from '@/sync/domains/session/directSessions/readDirectSessionLink';
 import { machineSpawnNewSessionUntilResolved } from '@/sync/ops/machines';
 import { readReplacementAwareMachineRpcTarget } from '@/sync/ops/machineRpcTarget';
@@ -149,7 +150,22 @@ function resolveSpawnTarget(state: any): { machineId: string; directory: string 
   return null;
 }
 
+/** The pinned voice home's machine when it is online; never another machine. */
+function resolvePinnedVoiceHomeTarget(state: any, pinned: Readonly<{ machine: string; directory: string }>) {
+  const wanted = pinned.machine.toLowerCase();
+  const machines = resolveVisibleMachinesForActiveServerFromState(state);
+  const matches = machines.filter((machine: any) =>
+    String(machine?.id ?? '').toLowerCase() === wanted
+    || String(machine?.metadata?.host ?? '').toLowerCase() === wanted
+    || String(machine?.metadata?.displayName ?? '').toLowerCase() === wanted);
+  const machine: any = matches.find((candidate: any) => candidate?.active !== false) ?? null;
+  const machineId = machine ? resolveReplacementAwareVoiceMachineId(normalizeNonEmptyString(machine.id)) : null;
+  return machineId ? { machineId, directory: pinned.directory } : null;
+}
+
 function resolveVoiceHomeSpawnTarget(state: any): { machineId: string; directory: string } | null {
+  const pinned = readPinnedVoiceHome(state?.settings);
+  if (pinned) return resolvePinnedVoiceHomeTarget(state, pinned);
   const agentCfg: any = state?.settings?.voice?.adapters?.local_conversation?.agent ?? {};
   const fixedMachineId = agentCfg?.machineTargetMode === 'fixed' ? normalizeNonEmptyString(agentCfg?.machineTargetId) : null;
   if (fixedMachineId) {
@@ -390,6 +406,13 @@ async function retireLegacyVoiceConversationSessions(params: Readonly<{
 
 export async function ensureVoiceConversationSessionForVoiceHome(): Promise<string> {
   const target = await waitForVoiceHomeSpawnTarget(VOICE_HOME_SPAWN_TARGET_WAIT_TIMEOUT_MS);
+  const pinned = readPinnedVoiceHome(storage.getState().settings);
+  if (!target && pinned) {
+    throw Object.assign(
+      new Error(`voice_home_machine_unavailable: ${pinned.machine}`),
+      { code: 'VOICE_AGENT_HOME_MACHINE_UNAVAILABLE' },
+    );
+  }
   if (!target) {
     throw Object.assign(new Error('voice_conversation_spawn_target_missing'), { code: 'VOICE_CONVERSATION_TARGET_MISSING' });
   }

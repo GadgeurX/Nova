@@ -20,6 +20,11 @@ export const NOVA_WHISPER_STT = Object.freeze({
 export const NOVA_VOICE_PROVIDER_ID = 'local_conversation' as const;
 export const NOVA_VOICE_LANGUAGE = 'fr-FR';
 export const NOVA_CONVERSATION_MODE = 'agent' as const;
+/** The voice agent runs in the coordinator folder on the PC (its CLAUDE.md and MCP nova-sessions). */
+export const NOVA_VOICE_HOME = Object.freeze({
+  machine: 'DESKTOP-RNU4KGO',
+  directory: 'C:\\Users\\romai\\assistant',
+});
 
 type TtsLike = {
   provider: string;

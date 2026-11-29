@@ -9304,6 +9304,10 @@ settingsSession: {
                 agentMachine: {
                     title: 'Agent machine',
                     fallbackSubtitle: 'Choose where to run the voice agent.',
+                    voiceHomeDirectoryTitle: 'Voice home folder',
+                    voiceHomeDirectorySubtitle: 'The agent always runs in this folder and reads its instructions there',
+                    voiceHomeDefault: 'Default',
+                    voiceHomeMachineTitle: 'Voice home machine',
                     stayInVoiceHomeTitle: 'Stay in voice home',
                     stayInVoiceHomeEnabledSubtitle: 'Keep the agent running on the voice home machine.',
                     stayInVoiceHomeDisabledSubtitle: 'Allow the agent to follow the session machine.',

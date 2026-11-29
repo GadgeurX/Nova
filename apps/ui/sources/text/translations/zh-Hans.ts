@@ -9449,6 +9449,10 @@ settingsSession: {
         agentMachine: {
           title: "代理机器",
           fallbackSubtitle: "选择语音代理运行的位置。",
+          voiceHomeDirectoryTitle: '语音代理文件夹',
+          voiceHomeDirectorySubtitle: '代理始终在此文件夹中运行并读取其中的说明',
+          voiceHomeDefault: '默认',
+          voiceHomeMachineTitle: '语音代理所在机器',
           stayInVoiceHomeTitle: "停留在 voice home",
           stayInVoiceHomeEnabledSubtitle:
             "让代理保持在 voice home 机器上运行。",

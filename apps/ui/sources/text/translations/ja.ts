@@ -10002,6 +10002,10 @@ settingsSession: {
           title: "エージェントのマシン",
           fallbackSubtitle:
             "音声エージェントを実行する場所を選択します。",
+          voiceHomeDirectoryTitle: '音声エージェントのフォルダ',
+          voiceHomeDirectorySubtitle: 'エージェントは常にこのフォルダで動作し、ここで指示を読み込みます',
+          voiceHomeDefault: 'デフォルト',
+          voiceHomeMachineTitle: '音声エージェントのマシン',
           stayInVoiceHomeTitle: "voice home に留める",
           stayInVoiceHomeEnabledSubtitle:
             "voice home マシンでエージェントを動かし続けます。",

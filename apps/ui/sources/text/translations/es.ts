@@ -9765,6 +9765,10 @@ settingsSession: {
         agentMachine: {
           title: "Máquina del agente",
           fallbackSubtitle: "Elige dónde ejecutar el agente de voz.",
+          voiceHomeDirectoryTitle: 'Carpeta del agente de voz',
+          voiceHomeDirectorySubtitle: 'El agente siempre se ejecuta en esta carpeta y lee allí sus instrucciones',
+          voiceHomeDefault: 'Predeterminada',
+          voiceHomeMachineTitle: 'Máquina del agente de voz',
           stayInVoiceHomeTitle: "Mantener en voice home",
           stayInVoiceHomeEnabledSubtitle:
             "Mantener el agente en la máquina de voice home.",

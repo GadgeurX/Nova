@@ -9272,6 +9272,10 @@ settingsSession: {
                 agentMachine: {
                     title: 'Rechner des Agents',
                     fallbackSubtitle: 'Wähl, wo der Voice-Agent läuft.',
+                    voiceHomeDirectoryTitle: 'Ordner des Sprachagenten',
+                    voiceHomeDirectorySubtitle: 'Der Agent läuft immer in diesem Ordner und liest dort seine Anweisungen',
+                    voiceHomeDefault: 'Standard',
+                    voiceHomeMachineTitle: 'Rechner des Sprachagenten',
                     stayInVoiceHomeTitle: 'Im Voice-Home bleiben',
                     stayInVoiceHomeEnabledSubtitle: 'Den Agent auf dem Voice-Home-Rechner laufen lassen.',
                     stayInVoiceHomeDisabledSubtitle: 'Dem Agent erlauben, dem Rechner der Session zu folgen.',

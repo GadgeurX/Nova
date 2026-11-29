@@ -9259,6 +9259,10 @@ settingsSession: {
                 agentMachine: {
                     title: 'Machine de l’agent',
                     fallbackSubtitle: 'Choisis où exécuter l’agent vocal.',
+                    voiceHomeDirectoryTitle: 'Dossier du mode Agent',
+                    voiceHomeDirectorySubtitle: 'L’agent vocal tourne toujours dans ce dossier et y lit ses consignes',
+                    voiceHomeDefault: 'Par défaut',
+                    voiceHomeMachineTitle: 'Machine du mode Agent',
                     stayInVoiceHomeTitle: 'Rester sur la machine vocale',
                     stayInVoiceHomeEnabledSubtitle: 'Garder l’agent en cours d’exécution sur la machine vocale de référence.',
                     stayInVoiceHomeDisabledSubtitle: 'Autoriser l’agent à suivre la machine de la session.',

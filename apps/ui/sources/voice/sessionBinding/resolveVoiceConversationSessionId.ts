@@ -2,6 +2,7 @@ import {
   ensureVoiceConversationSessionForSessionRoot,
   ensureVoiceConversationSessionForVoiceHome,
 } from '@/voice/sessionBinding/voiceConversationSession';
+import { readPinnedVoiceHome } from '@/voice/sessionBinding/pinnedVoiceHome';
 import { VOICE_AGENT_GLOBAL_SESSION_ID } from '@/voice/agent/voiceAgentGlobalSessionId';
 import { recoverUnavailableGlobalVoiceAutoMachine } from '@/voice/agent/recoverUnavailableGlobalVoiceAutoMachine';
 import { applyRecoveredGlobalVoiceMachineDecision } from '@/voice/agent/applyRecoveredGlobalVoiceMachineDecision';
@@ -18,7 +19,8 @@ function resolveLocalConversationTranscriptMode(settings: any): 'native_session'
 
 function shouldForceVoiceHomeForLocalConversation(settings: any): boolean {
   const config = settings?.voice?.adapters?.local_conversation ?? null;
-  return config?.agent?.stayInVoiceHome === true;
+  // A voice home pinned to a folder is where the agent always runs (its instructions live there).
+  return config?.agent?.stayInVoiceHome === true || readPinnedVoiceHome(settings) !== null;
 }
 
 async function ensureVoiceHomeConversationSessionIdWithRecovery(params: Readonly<{
