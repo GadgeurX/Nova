@@ -1,7 +1,8 @@
 import type { IconName } from '@/components/ui/icons/Icon';
 import { t } from '@/text';
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 
-export type SessionRightTabId = 'git' | 'files' | 'navigation' | 'agents' | 'terminal';
+export type SessionRightTabId = 'git' | 'files' | 'navigation' | 'agents' | 'terminal' | 'artefacts';
 
 export function getSessionRightPanelTabs(terminalAvailable: boolean, runningAgentCount = 0): ReadonlyArray<{
     id: SessionRightTabId;
@@ -24,5 +25,7 @@ export function getSessionRightPanelTabs(terminalAvailable: boolean, runningAgen
                 : undefined,
         },
         ...(terminalAvailable ? [{ id: 'terminal' as const, label: t('settings.terminal'), icon: 'terminal' as const }] : []),
+        // Nova builds: the PC's HTML artifact pages beside the session.
+        ...(isNovaVoiceBuild() ? [{ id: 'artefacts' as const, label: t('nova.artefacts.title'), icon: 'file-text' as const }] : []),
     ];
 }

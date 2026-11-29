@@ -601,6 +601,34 @@ function plural({
 export const zhHans: TranslationStructure = {
   // Nova (fork) voice options.
   nova: {
+    ask: {
+      placeholder: "询问 Nova",
+      listening: "正在聆听…",
+      speak: "说话",
+      stopListening: "停止聆听",
+      send: "发送",
+      working: "Nova 正在处理…",
+      expand: "展开",
+      collapse: "收起",
+      openSession: "打开会话",
+      settingsTitle: "询问 Nova 设置",
+      coordinatorGroup: "今日 Nova 会话",
+      coordinatorFooter: "请求会发送到此机器和文件夹上的普通 Happier 会话，首次使用时创建。",
+      machineTitle: "机器",
+      directoryTitle: "文件夹",
+      dailyTitle: "每天新建会话",
+      dailySubtitle: "否则保留上一个 Nova 会话",
+      errorMachine: "找不到 Nova 机器。请检查设置。",
+      errorOffline: "Nova 机器离线。",
+      errorGeneric: ({ code }: { code: string }) => `Nova 出错 (${code})`,
+    },
+    artefacts: {
+      title: "成果页面",
+      reload: "重新加载",
+      error: "无法加载成果列表。",
+      empty: "暂无成果。",
+      urlTitle: "成果地址",
+    },
     voice: {
       groupTitle: "Nova 语音",
       groupFooter: "此设备的设置。关闭某个选项即可恢复 Happier 的原始行为。",

@@ -419,6 +419,34 @@ function plural({ count, singular, plural }: { count: number; singular: string; 
 export const fr: TranslationStructure = {
   // Nova (fork) voice options.
   nova: {
+    ask: {
+      placeholder: "Demander à Nova",
+      listening: "J’écoute…",
+      speak: "Parler",
+      stopListening: "Arrêter l’écoute",
+      send: "Envoyer",
+      working: "Nova travaille…",
+      expand: "Afficher plus",
+      collapse: "Afficher moins",
+      openSession: "Ouvrir la session",
+      settingsTitle: "Réglages de Demander à Nova",
+      coordinatorGroup: "Session Nova du jour",
+      coordinatorFooter: "Les demandes vont dans une session Happier ordinaire sur cette machine et ce dossier, créée au premier message.",
+      machineTitle: "Machine",
+      directoryTitle: "Dossier",
+      dailyTitle: "Nouvelle session chaque jour",
+      dailySubtitle: "Sinon la dernière session Nova est gardée",
+      errorMachine: "Machine Nova introuvable. Vérifie les réglages de Demander à Nova.",
+      errorOffline: "La machine Nova est hors ligne.",
+      errorGeneric: ({ code }: { code: string }) => `Échec de Nova (${code})`,
+    },
+    artefacts: {
+      title: "Artefacts",
+      reload: "Recharger",
+      error: "Impossible de charger la liste des artefacts.",
+      empty: "Aucun artefact pour l’instant.",
+      urlTitle: "Adresse des artefacts",
+    },
     voice: {
       groupTitle: "Voix Nova",
       groupFooter: "Réglages de cet appareil. Désactiver une option rend le comportement d’origine d’Happier.",

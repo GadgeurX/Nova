@@ -593,6 +593,34 @@ function plural({ count, singular, plural }: { count: number; singular: string; 
 export const ca: TranslationStructure = {
   // Nova (fork) voice options.
   nova: {
+    ask: {
+      placeholder: "Pregunta a Nova",
+      listening: "Escoltant…",
+      speak: "Parla",
+      stopListening: "Deixa d’escoltar",
+      send: "Envia",
+      working: "Nova està treballant…",
+      expand: "Mostra’n més",
+      collapse: "Mostra’n menys",
+      openSession: "Obre la sessió",
+      settingsTitle: "Configuració de Pregunta a Nova",
+      coordinatorGroup: "Sessió Nova del dia",
+      coordinatorFooter: "Les peticions van a una sessió normal de Happier en aquesta màquina i carpeta, creada al primer ús.",
+      machineTitle: "Màquina",
+      directoryTitle: "Carpeta",
+      dailyTitle: "Sessió nova cada dia",
+      dailySubtitle: "Si no, es manté l’última sessió Nova",
+      errorMachine: "No s’ha trobat la màquina Nova. Revisa la configuració.",
+      errorOffline: "La màquina Nova està desconnectada.",
+      errorGeneric: ({ code }: { code: string }) => `Error de Nova (${code})`,
+    },
+    artefacts: {
+      title: "Artefactes",
+      reload: "Torna a carregar",
+      error: "No s’ha pogut carregar la llista d’artefactes.",
+      empty: "Encara no hi ha artefactes.",
+      urlTitle: "Adreça dels artefactes",
+    },
     voice: {
       groupTitle: "Veu de Nova",
       groupFooter: "Configuració d’aquest dispositiu. Desactivar una opció restaura el comportament original de Happier.",

@@ -23,6 +23,8 @@ import { resolveSessionHeaderActionTargetPx } from '@/components/sessions/action
 
 import { usePaneActionRail, usePaneActionRailRightPaneHiddenByDetails } from '@/components/appShell/panes/PaneActionRailContext';
 import { getSessionRightPanelTabs, type SessionRightTabId as RightTabId } from './sessionRightPanelTabs';
+import { NovaArtefactsPanel } from '@/nova/NovaArtefactsPanel';
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { useSessionRunningAgentCount } from './useSessionRunningAgentCount';
 
 export type SessionRightPanelProps = Readonly<{
@@ -181,6 +183,11 @@ export const SessionRightPanel = React.memo((props: SessionRightPanelProps) => {
                             <SessionRightPanelAgentsView sessionId={props.sessionId} scopeId={props.scopeId} />
                         </React.Suspense>
                     </RightTabSurface>
+                    {isNovaVoiceBuild() ? (
+                        <RightTabSurface isActive={activeTab === 'artefacts'} inactiveRetention="suspended">
+                            <NovaArtefactsPanel />
+                        </RightTabSurface>
+                    ) : null}
                     {terminalTabAvailable && (
                         <RightTabSurface
                             isActive={activeTab === 'terminal'}

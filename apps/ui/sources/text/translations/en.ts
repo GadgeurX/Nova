@@ -417,6 +417,34 @@ function plural({ count, singular, plural }: { count: number; singular: string; 
 export const en = {
   // Nova (fork) voice options.
   nova: {
+    ask: {
+      placeholder: "Ask Nova",
+      listening: "Listening…",
+      speak: "Speak",
+      stopListening: "Stop listening",
+      send: "Send",
+      working: "Nova is working…",
+      expand: "Show more",
+      collapse: "Show less",
+      openSession: "Open the session",
+      settingsTitle: "Ask Nova settings",
+      coordinatorGroup: "Nova session of the day",
+      coordinatorFooter: "Requests go to an ordinary Happier session on this machine and folder, created on first use.",
+      machineTitle: "Nova machine",
+      directoryTitle: "Nova folder",
+      dailyTitle: "New session every day",
+      dailySubtitle: "Otherwise the last Nova session is kept",
+      errorMachine: "The Nova machine was not found. Check Ask Nova settings.",
+      errorOffline: "The Nova machine is offline.",
+      errorGeneric: ({ code }: { code: string }) => `Nova failed (${code})`,
+    },
+    artefacts: {
+      title: "Artifacts",
+      reload: "Reload",
+      error: "The artifact list could not be loaded.",
+      empty: "No artifacts yet.",
+      urlTitle: "Artifacts address",
+    },
     voice: {
       groupTitle: "Nova voice",
       groupFooter: "Settings of this device. Turning an option off restores the original Happier behavior.",

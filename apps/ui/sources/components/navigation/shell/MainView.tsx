@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { View, Pressable } from 'react-native';
+import { NovaHomePrimaryPane, NovaHomeTop } from '@/nova/NovaHome';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useSocketStatus } from '@/sync/domains/state/storage';
 import { ActivitySpinner, HERO_SPINNER_SIZE } from '@/components/ui/feedback/ActivitySpinner';
@@ -447,7 +448,11 @@ const PhoneTabbedMainViewContent = React.memo(function PhoneTabbedMainViewConten
     if (isTablet) {
         const buildPolicyDecision = getFeatureBuildPolicyDecision(SESSION_GETTING_STARTED_GUIDANCE_FEATURE_ID);
         if (buildPolicyDecision !== 'deny') {
-            return <SessionGettingStartedGuidance variant="primaryPane" />;
+            return (
+                <NovaHomePrimaryPane>
+                    <SessionGettingStartedGuidance variant="primaryPane" />
+                </NovaHomePrimaryPane>
+            );
         }
         return (
             <View testID="mainview-tablet-primary-pane-fallback" style={styles.primaryPaneFallback}>
@@ -470,6 +475,7 @@ const PhoneTabbedMainViewContent = React.memo(function PhoneTabbedMainViewConten
                     headerTransparent={true}
                 />
                 {voiceEnabled ? <VoiceSurface variant="sidebar" /> : null}
+                {effectiveActiveTab === 'sessions' ? <NovaHomeTop /> : null}
             </View>
             {renderTabContent()}
         </View>

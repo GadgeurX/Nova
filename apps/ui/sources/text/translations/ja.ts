@@ -586,6 +586,34 @@ const settingsSessionHandoffTranslationExtensions = {
 export const ja: TranslationStructure = {
   // Nova (fork) voice options.
   nova: {
+    ask: {
+      placeholder: "Nova に聞く",
+      listening: "聞き取り中…",
+      speak: "話す",
+      stopListening: "聞き取りを停止",
+      send: "送信",
+      working: "Nova が作業中…",
+      expand: "もっと見る",
+      collapse: "閉じる",
+      openSession: "セッションを開く",
+      settingsTitle: "Nova に聞くの設定",
+      coordinatorGroup: "今日の Nova セッション",
+      coordinatorFooter: "依頼はこのマシンとフォルダーの通常の Happier セッションに送られ、初回に作成されます。",
+      machineTitle: "マシン",
+      directoryTitle: "フォルダー",
+      dailyTitle: "毎日新しいセッション",
+      dailySubtitle: "オフの場合は最後の Nova セッションを使います",
+      errorMachine: "Nova のマシンが見つかりません。設定を確認してください。",
+      errorOffline: "Nova のマシンはオフラインです。",
+      errorGeneric: ({ code }: { code: string }) => `Nova のエラー (${code})`,
+    },
+    artefacts: {
+      title: "成果物",
+      reload: "再読み込み",
+      error: "成果物の一覧を読み込めませんでした。",
+      empty: "まだ成果物はありません。",
+      urlTitle: "成果物のアドレス",
+    },
     voice: {
       groupTitle: "Nova の音声",
       groupFooter: "このデバイスの設定です。オプションをオフにすると Happier 本来の動作に戻ります。",
