@@ -298,7 +298,8 @@ const baseExpoConfig = {
         version: versionOverride || packageJsonVersion || "0.1.0",
         runtimeVersion: explicitRuntimeVersion || resolveDefaultExpoRuntimeVersion(),
         orientation: "default",
-        icon: "./sources/assets/images/icon.png",
+        // Optional app icon override (the Nova fork sets it in nova/nova.env); absent = official icon.
+        icon: (process.env.EXPO_APP_ICON || '').trim() || "./sources/assets/images/icon.png",
         scheme: resolvedScheme,
         userInterfaceStyle: "automatic",
         newArchEnabled: true,

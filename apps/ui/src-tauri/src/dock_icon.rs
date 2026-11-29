@@ -23,6 +23,10 @@ pub fn apply() {
     use objc2_app_kit::{NSApplication, NSImage};
     use objc2_foundation::{MainThreadMarker, NSData};
 
+    // Nova builds (nova/nova.env) ship their own square icon: keep the bundled icon in the Dock.
+    if option_env!("NOVA_DISABLE_RUNTIME_DOCK_ICON") == Some("1") {
+        return;
+    }
     let Some(mtm) = MainThreadMarker::new() else {
         log::warn!("dock_icon::apply called off the main thread; keeping the bundle icon");
         return;
