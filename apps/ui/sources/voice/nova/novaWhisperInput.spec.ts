@@ -9,7 +9,7 @@ const prefs: NovaVoicePrefs = {
   whisperHandsFree: true,
   silenceMs: 800,
   voiceInterrupt: false,
-  sentenceStreaming: true,
+  speechMode: 'summary',
 };
 
 /** A fake microphone (the genuine platform boundary): the test drives its levels. */

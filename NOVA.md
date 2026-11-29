@@ -54,7 +54,7 @@ Les réglages sont propres à chaque appareil (MMKV, clé `nova-voice-prefs-v1`)
 | Mains libres avec Whisper | oui sur web et Mac, non sur iPhone | Détecteur de fin de parole par énergie micro (AnalyserNode, seuil adaptatif au bruit) : envoi automatique, puis réécoute une fois la réponse vocale finie (jamais pendant la lecture). Un appui sur le micro envoie tout de suite et sort du mains libres. |
 | Délai de silence (ms) | 800 | Silence qui termine une phrase en mains libres (200 à 5000). |
 | Couper la réponse en parlant | non | Pendant la lecture, parler 300 ms coupe la réponse et réécoute. Pas encore d'annulation d'écho : à utiliser au casque. |
-| Lecture phrase par phrase | oui | Une requête TTS par phrase ; la phrase suivante est synthétisée pendant que la précédente joue. |
+| Lecture des réponses | Phrase résumée | **Phrase résumée** : seule une phrase courte est lue. Les messages vocaux demandent à l'agent de finir par une ligne `🔊` (une ou deux phrases, 25 mots maximum) ; la consigne est envoyée avec le message mais le fil n'affiche que tes mots (`displayText`). Sans ligne `🔊`, la première phrase utile (hors titres, listes, tableaux, code) coupée à 200 caractères ; jamais de code ni de tableau. **Réponse complète** : phrase par phrase, code remplacé par « J'ai mis le code à l'écran », tableaux ignorés. **Désactivée** : rien n'est lu. **Comme Happier d'origine** : lecture d'origine, sans rien de Nova. |
 | Voix Edge (Henri) | bouton | Passe le TTS sur `https://nova.tail9bf1b2.ts.net/tts-edge/v1`, voix `fr-FR-HenriNeural`. |
 
 TTS Edge par défaut : dans une build Nova, un adaptateur vocal local dont les réglages n'ont encore
@@ -66,19 +66,28 @@ Tout est piloté par `EXPO_PUBLIC_NOVA_VOICE_DEFAULTS=1` dans `nova/nova.env`. S
 Pour désactiver une fonction : couper son interrupteur dans Réglages > Voix > Voix Nova. Couper à la
 fois « Texte en direct » et « Mains libres » rend aussi l'enregistreur Whisper d'origine (expo-audio).
 
+Protections de la lecture Nova (`voice/nova/novaSpeechQueue.ts`, tous les modes sauf « Comme
+Happier ») : jamais plus de 200 caractères par requête TTS, phrases sans lettre jamais envoyées
+(`|---|` renvoyait un audio vide qui bloquait la lecture), une phrase en échec ou vide est sautée,
+une seule requête d'avance, et un chien de garde par phrase (8 s plus 0,16 s par caractère) coupe
+une lecture qui ne se termine jamais, pour que l'état « parle » et le mains libres ne restent pas
+bloqués.
+
 Points d'accroche dans le code Happier :
 
 - `voice/local/localVoiceEngine.ts` : entrée Whisper Nova sur web, réécoute mains libres, interruption.
 - `voice/input/DeviceSttController.ts` : rappel optionnel `onTranscript` (texte intermédiaire).
 - `voice/input/HttpSttController.ts` : extension du fichier selon le type réel du blob (mp4 dans la WKWebView).
-- `voice/output/speakAssistantText.ts`, `voice/output/speakBufferedSpeech.ts` : lecture phrase par phrase.
+- `voice/output/speakAssistantText.ts`, `voice/output/speakBufferedSpeech.ts` : file de lecture Nova (la boucle d'origine reste pour « Comme Happier »).
+- `voice/local/sendVoiceTextTurn.ts` : consigne `🔊`, choix de la phrase dite, mode Désactivée.
 - `components/sessions/shell/SessionView.tsx` : texte en direct dans la barre de saisie.
 - `voice/settings/panels/Local*Section.tsx` : groupe de réglages Voix Nova.
 - `sync/domains/settings/voiceSettings.ts` : TTS Edge par défaut (build Nova seulement).
 - `text/translations/*.ts` : clés `nova.voice.*`.
 
-Limites connues : en mode `direct_session`, la réponse est lue quand le tour de la session se termine
-(phrase par phrase à partir de là) ; le mode agent lit déjà pendant le flux. Sur iPhone le Whisper
+Limites connues : en mode `direct_session`, la phrase est dite quand le tour de la session se termine
+(la ligne `🔊` arrive en fin de réponse) ; la ligne `🔊` reste visible en bas de la réponse. Le mode
+agent garde sa propre lecture en flux (le mode Phrase résumée ne s'y applique pas, Désactivée oui). Sur iPhone le Whisper
 reste en appui pour parler, sans texte partiel (le texte en direct marche avec Device STT).
 
 ## Icône Nova

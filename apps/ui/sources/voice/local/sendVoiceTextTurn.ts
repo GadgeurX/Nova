@@ -26,6 +26,8 @@ import {
 import { patchLocalVoiceState, resolveLocalVoiceError, setIdleStateUnlessRecording } from './localVoiceState';
 import { resolveLocalVoiceAdapterSettings } from './localVoiceSettings';
 import { runVoiceAgentTurnWithTools, type LocalVoiceAgentToolResultEntry } from './runVoiceAgentTurnWithTools';
+import { getNovaVoicePrefs } from '@/voice/nova/novaVoicePrefs';
+import { selectNovaSpokenText, withNovaSpokenLineInstruction } from '@/voice/nova/novaSpokenSummary';
 
 type VoicePlaybackControllerLike = Readonly<{
   registerStopper: (stopper: () => void) => () => void;
@@ -168,7 +170,7 @@ async function dispatchVoiceTextTurn(
     }
     // Whether a provider can actually speak (configured key/base URL) is decided by the canonical
     // TTS runtime behind speakAssistantText; this turn only honours the auto-speak preference.
-    const autoSpeak = config?.tts?.autoSpeakReplies !== false;
+    const autoSpeak = config?.tts?.autoSpeakReplies !== false && getNovaVoicePrefs().speechMode !== 'off';
     const streamingSpeechEnabled =
       autoSpeak && config?.streaming?.enabled === true && config?.streaming?.ttsEnabled === true;
     const streamingChunkChars = resolveStreamingTtsChunkChars(config?.streaming?.ttsChunkChars);
@@ -281,7 +283,9 @@ async function dispatchVoiceTextTurn(
 
   patchLocalVoiceState({ status: 'sending' });
   try {
-    const submission = await sync.submitMessage(sessionId, userText, undefined, undefined, {
+    // Nova (summary mode): ask the agent for a short spoken line; the transcript shows the user's words.
+    const novaMessage = getNovaVoicePrefs().speechMode === 'summary' ? withNovaSpokenLineInstruction(userText) : null;
+    const submission = await sync.submitMessage(sessionId, novaMessage?.text ?? userText, novaMessage?.displayText, undefined, {
       callerSurface: 'voice_turn',
       forceImmediate: true,
     });
@@ -293,7 +297,8 @@ async function dispatchVoiceTextTurn(
     throw error;
   }
 
-  const autoSpeak = config?.tts?.autoSpeakReplies !== false;
+  const novaSpeechMode = getNovaVoicePrefs().speechMode;
+  const autoSpeak = config?.tts?.autoSpeakReplies !== false && novaSpeechMode !== 'off';
   if (!autoSpeak) {
     patchLocalVoiceState({ status: 'idle', sessionId, error: null });
     return;
@@ -313,7 +318,8 @@ async function dispatchVoiceTextTurn(
     return;
   }
   await speakAssistantText({
-    text: assistantText,
+    // Nova (summary mode): only the short spoken line; the reply itself stays on screen.
+    text: novaSpeechMode === 'summary' ? selectNovaSpokenText(assistantText) : assistantText,
     settings,
     networkTimeoutMs,
     registerPlaybackStopper: params.playbackController.registerStopper,

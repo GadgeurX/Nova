@@ -18,9 +18,21 @@ export type NovaVoicePrefs = Readonly<{
   silenceMs: number;
   /** Speaking over a voice reply stops it and listens (no echo cancellation yet: off by default). */
   voiceInterrupt: boolean;
-  /** Speak replies sentence by sentence, synthesizing the next sentence while one plays. */
-  sentenceStreaming: boolean;
+  /**
+   * How voice replies are spoken. `summary`: only a short spoken line (written by the agent, or the
+   * first useful sentence). `full`: the whole reply, sentence by sentence, without code or tables.
+   * `off`: nothing is spoken. `original`: Happier's own behavior, untouched.
+   */
+  speechMode: NovaSpeechMode;
 }>;
+
+export const NOVA_SPEECH_MODES = ['summary', 'full', 'off', 'original'] as const;
+export type NovaSpeechMode = (typeof NOVA_SPEECH_MODES)[number];
+
+/** True when Nova's speech pipeline (sentence requests, protections) replaces Happier's. */
+export function isNovaSpeechPipelineEnabled(prefs: NovaVoicePrefs = getNovaVoicePrefs()): boolean {
+  return prefs.speechMode !== 'original';
+}
 
 const STORAGE_KEY = 'nova-voice-prefs-v1';
 
@@ -41,20 +53,22 @@ export function defaultNovaVoicePrefs(
     whisperHandsFree: novaBuild && platformOs === 'web',
     silenceMs: NOVA_DEFAULT_SILENCE_MS,
     voiceInterrupt: false,
-    sentenceStreaming: novaBuild,
+    speechMode: novaBuild ? 'summary' : 'original',
   };
 }
 
 export function parseNovaVoicePrefs(raw: unknown, defaults: NovaVoicePrefs = defaultNovaVoicePrefs()): NovaVoicePrefs {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const bool = (key: keyof NovaVoicePrefs): boolean =>
+  const bool = (key: 'liveText' | 'whisperHandsFree' | 'voiceInterrupt'): boolean =>
     typeof obj[key] === 'boolean' ? (obj[key] as boolean) : (defaults[key] as boolean);
   return {
     liveText: bool('liveText'),
     whisperHandsFree: bool('whisperHandsFree'),
     silenceMs: typeof obj.silenceMs === 'number' ? clampNovaSilenceMs(obj.silenceMs) : defaults.silenceMs,
     voiceInterrupt: bool('voiceInterrupt'),
-    sentenceStreaming: bool('sentenceStreaming'),
+    speechMode: (NOVA_SPEECH_MODES as readonly unknown[]).includes(obj.speechMode)
+      ? (obj.speechMode as NovaSpeechMode)
+      : defaults.speechMode,
   };
 }
 

@@ -1,5 +1,8 @@
 import * as React from 'react';
 
+import { useUnistyles } from 'react-native-unistyles';
+
+import { Icon } from '@/components/ui/icons/Icon';
 import { Item } from '@/components/ui/lists/Item';
 import { ItemGroup } from '@/components/ui/lists/ItemGroup';
 import { Switch } from '@/components/ui/forms/Switch';
@@ -12,9 +15,16 @@ import { resolveConfiguredLocalSttProvider, resolveEffectiveLocalSttProvider } f
 
 import { clampNovaSilenceMs } from './energyEndpointDetector';
 import { isNovaWebMicCaptureSupported } from './novaWebMicCapture';
-import { setNovaVoicePrefs, useNovaVoicePrefs } from './novaVoicePrefs';
+import { setNovaVoicePrefs, useNovaVoicePrefs, type NovaSpeechMode } from './novaVoicePrefs';
 
 type LocalTts = VoiceSettings['adapters']['local_conversation']['tts'];
+
+const SPEECH_MODE_OPTIONS: ReadonlyArray<{ mode: NovaSpeechMode; title: () => string; subtitle?: () => string }> = [
+  { mode: 'summary', title: () => t('nova.voice.speechSummary'), subtitle: () => t('nova.voice.speechSummarySubtitle') },
+  { mode: 'full', title: () => t('nova.voice.speechFull'), subtitle: () => t('nova.voice.speechFullSubtitle') },
+  { mode: 'off', title: () => t('nova.voice.speechOff') },
+  { mode: 'original', title: () => t('nova.voice.speechOriginal') },
+];
 
 /** Nova voice options of this device, shown under the local voice STT/TTS settings. */
 export function NovaVoiceSettingsGroup(props: {
@@ -23,6 +33,7 @@ export function NovaVoiceSettingsGroup(props: {
   setTts: (next: LocalTts) => void;
 }) {
   const prefs = useNovaVoicePrefs();
+  const { theme } = useUnistyles();
   const sttProvider = resolveEffectiveLocalSttProvider(resolveConfiguredLocalSttProvider(props.cfgStt));
   const whisperOnWeb = sttProvider === 'openai_compat' && isNovaWebMicCaptureSupported();
   const edgeActive = isNovaEdgeTts(props.tts);
@@ -41,6 +52,7 @@ export function NovaVoiceSettingsGroup(props: {
   };
 
   return (
+    <>
     <ItemGroup title={t('nova.voice.groupTitle')} footer={t('nova.voice.groupFooter')}>
       <Item
         title={t('nova.voice.liveTextTitle')}
@@ -71,18 +83,24 @@ export function NovaVoiceSettingsGroup(props: {
         />
       ) : null}
       <Item
-        title={t('nova.voice.sentenceTitle')}
-        subtitle={t('nova.voice.sentenceSubtitle')}
-        rightElement={
-          <Switch value={prefs.sentenceStreaming} onValueChange={(v) => setNovaVoicePrefs({ sentenceStreaming: v })} />
-        }
-      />
-      <Item
         title={t('nova.voice.edgeTitle')}
         detail={edgeActive ? t('nova.voice.edgeActive') : t('nova.voice.edgeUse')}
         showChevron={!edgeActive}
         onPress={edgeActive ? undefined : () => props.setTts(applyNovaEdgeTts(props.tts))}
       />
     </ItemGroup>
+    <ItemGroup title={t('nova.voice.speechTitle')}>
+      {SPEECH_MODE_OPTIONS.map((option) => (
+        <Item
+          key={option.mode}
+          title={option.title()}
+          subtitle={option.subtitle?.()}
+          rightElement={prefs.speechMode === option.mode ? <Icon name="check" size={20} color={theme.colors.accent.blue} /> : null}
+          showChevron={false}
+          onPress={() => setNovaVoicePrefs({ speechMode: option.mode })}
+        />
+      ))}
+    </ItemGroup>
+    </>
   );
 }

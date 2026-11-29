@@ -67,7 +67,7 @@ describe('Nova sentence-by-sentence replies', () => {
   const reply = 'Bonjour Romain. La build est terminée. Tout est vert.';
 
   it('synthesizes the first sentence alone and the next one while it plays', async () => {
-    setNovaVoicePrefs({ sentenceStreaming: true });
+    setNovaVoicePrefs({ speechMode: 'full' });
     const speaking = speakAssistantText({
       text: reply,
       settings: settings(),
@@ -87,8 +87,8 @@ describe('Nova sentence-by-sentence replies', () => {
     expect(requestedInputs()).toEqual(['Bonjour Romain.', 'La build est terminée.', 'Tout est vert.']);
   });
 
-  it('keeps the original single request when the preference is off', async () => {
-    setNovaVoicePrefs({ sentenceStreaming: false });
+  it('keeps Happier\'s single request in the original mode', async () => {
+    setNovaVoicePrefs({ speechMode: 'original' });
     const speaking = speakAssistantText({
       text: reply,
       settings: settings(),
@@ -100,5 +100,52 @@ describe('Nova sentence-by-sentence replies', () => {
     players[0]!.finish();
     await expect(speaking).resolves.toBe(true);
     expect(requestedInputs()).toEqual([reply]);
+  });
+
+  it('reads a long markdown reply without code, tables or letterless sentences, and skips a failed sentence', async () => {
+    setNovaVoicePrefs({ speechMode: 'full' });
+    const longReply = [
+      '## Résumé',
+      '',
+      "J'ai corrigé le bug de connexion.",
+      '',
+      '| Fichier | Statut |',
+      '|---|---|',
+      '| auth.ts | modifié |',
+      '',
+      '```ts',
+      'export const x = 1;',
+      '```',
+      '',
+      `${'Une longue phrase sans point qui continue encore et encore avec des virgules, '.repeat(20)}fin.`,
+      '',
+      'Veux-tu que je déploie ?',
+    ].join('\n');
+    let call = 0;
+    fetchMock.mockImplementation(async () => {
+      call += 1;
+      // The second sentence fails on the server: it is skipped, the reply goes on.
+      if (call === 2) return new Response('boom', { status: 500 });
+      return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+    });
+    const speaking = speakAssistantText({
+      text: longReply,
+      settings: settings(),
+      networkTimeoutMs: 5_000,
+      registerPlaybackStopper: () => () => {},
+      onSpeaking: () => {},
+    });
+    let finished = 0;
+    while (!(await Promise.race([speaking.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 20))]))) {
+      while (finished < players.length) players[finished++]!.finish();
+    }
+    await expect(speaking).resolves.toBe(true);
+    const inputs = requestedInputs();
+    expect(inputs.every((input) => /\p{L}/u.test(input))).toBe(true);
+    expect(inputs.some((input) => input.includes('|'))).toBe(false);
+    expect(inputs.some((input) => input.includes('export const'))).toBe(false);
+    expect(inputs).toContain("J'ai mis le code à l'écran.");
+    expect(Math.max(...inputs.map((input) => input.length))).toBeLessThanOrEqual(200);
+    expect(inputs.at(-1)).toBe('Veux-tu que je déploie ?');
   });
 });
