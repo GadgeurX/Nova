@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
+import { MarkdownView } from '@/components/markdown/MarkdownView';
 import { Icon } from '@/components/ui/icons/Icon';
 import { Text, TextInput } from '@/components/ui/text/Text';
 import { Typography } from '@/constants/Typography';
@@ -23,7 +24,7 @@ import { lastNovaReplyText } from './novaReply';
 
 type Phase = 'idle' | 'listening' | 'sending' | 'error';
 
-const COLLAPSED_LINES = 4;
+const COLLAPSED_HEIGHT = 120;
 
 function errorMessage(code: string): string {
   if (code === 'coordinator_machine_not_found') return t('nova.ask.errorMachine');
@@ -50,7 +51,13 @@ function useNovaReply(sessionId: string | null): Readonly<{ text: string | null;
  * day (created on first use), its last reply shows below with a link to open the session, and a
  * voice question gets its spoken line read aloud.
  */
-export function AskNovaBar() {
+export function AskNovaBar(props: Readonly<{
+  /** Wide home pane: the reply fills the remaining height and scrolls, never collapsed. */
+  fill?: boolean;
+  /** Shown in place of the reply when there is none yet (wide home pane). */
+  emptyFallback?: React.ReactNode;
+}> = {}) {
+  const fill = props.fill === true;
   const { theme } = useUnistyles();
   const router = useRouter();
   const [draft, setDraft] = React.useState('');
@@ -127,7 +134,7 @@ export function AskNovaBar() {
   const listening = phase === 'listening';
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, fill ? styles.containerFill : null]}>
       <View style={styles.inputRow}>
         <Icon name="sparkle" size={18} color={theme.colors.text.secondary} />
         <TextInput
@@ -168,18 +175,22 @@ export function AskNovaBar() {
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       {sessionId && (reply.text || reply.working) ? (
-        <View style={styles.reply}>
-          {reply.text ? (
+        <View style={[styles.reply, fill ? styles.replyFill : null]}>
+          {reply.text && fill ? (
+            <ScrollView style={styles.replyScroll} contentContainerStyle={styles.replyScrollContent}>
+              <MarkdownView markdown={reply.text} textStyle={styles.replyText} />
+            </ScrollView>
+          ) : reply.text ? (
             <Pressable onPress={() => setExpanded((value) => !value)} accessibilityRole="button">
-              <Text style={styles.replyText} numberOfLines={expanded ? undefined : COLLAPSED_LINES} selectable>
-                {reply.text}
-              </Text>
+              <View style={expanded ? null : styles.replyCollapsed}>
+                <MarkdownView markdown={reply.text} textStyle={styles.replyText} />
+              </View>
             </Pressable>
           ) : null}
           <View style={styles.replyFooter}>
             {reply.working ? <Text style={styles.muted}>{t('nova.ask.working')}</Text> : <View />}
             <View style={styles.links}>
-              {reply.text ? (
+              {reply.text && !fill ? (
                 <Pressable onPress={() => setExpanded((value) => !value)} hitSlop={6} accessibilityRole="button">
                   <Text style={styles.link}>{expanded ? t('nova.ask.collapse') : t('nova.ask.expand')}</Text>
                 </Pressable>
@@ -190,6 +201,8 @@ export function AskNovaBar() {
             </View>
           </View>
         </View>
+      ) : fill && props.emptyFallback ? (
+        <View style={styles.replyFill}>{props.emptyFallback}</View>
       ) : null}
 
       <View style={styles.links}>
@@ -243,6 +256,24 @@ const styles = StyleSheet.create((theme) => ({
     ...Typography.default('regular'),
     fontSize: 13,
     color: theme.colors.status.error,
+  },
+  containerFill: {
+    flex: 1,
+    minHeight: 0,
+  },
+  replyFill: {
+    flex: 1,
+    minHeight: 0,
+  },
+  replyScroll: {
+    flex: 1,
+  },
+  replyScrollContent: {
+    paddingBottom: 8,
+  },
+  replyCollapsed: {
+    maxHeight: COLLAPSED_HEIGHT,
+    overflow: 'hidden',
   },
   reply: {
     backgroundColor: theme.colors.surface.elevated,

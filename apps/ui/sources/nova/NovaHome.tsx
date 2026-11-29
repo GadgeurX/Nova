@@ -19,12 +19,13 @@ export function NovaHomeTop() {
 /** Nova builds only: the Ask Nova bar above the primary pane of the wide home screen. */
 export function NovaHomePrimaryPane(props: Readonly<{ children: React.ReactNode }>) {
   if (!isNovaVoiceBuild()) return <>{props.children}</>;
+  // The reply takes the whole pane and scrolls; the original pane content stays as the
+  // placeholder until Nova has answered once today.
   return (
-    <View style={{ flex: 1 }}>
-      <View style={{ width: '100%', maxWidth: 760, alignSelf: 'center' }}>
-        <AskNovaBar />
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <View style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 900, alignSelf: 'center' }}>
+        <AskNovaBar fill emptyFallback={props.children} />
       </View>
-      <View style={{ flex: 1 }}>{props.children}</View>
     </View>
   );
 }
