@@ -86,6 +86,11 @@ export function NovaVoiceSettingsGroup(props: {
       {prefs.sttEngine === 'apple' ? (
         <>
           <Item
+            title={t('nova.voice.voiceProcessingTitle')}
+            subtitle={t('nova.voice.voiceProcessingSubtitle')}
+            rightElement={<Switch value={prefs.speechVoiceProcessing} onValueChange={(v) => setNovaVoicePrefs({ speechVoiceProcessing: v })} />}
+          />
+          <Item
             title={t('nova.voice.vocabularyTitle')}
             subtitle={t('nova.voice.vocabularySubtitle')}
             detail={countLines(prefs.speechTerms)}

@@ -6,6 +6,7 @@ import type { NovaVoicePrefs } from './novaVoicePrefs';
 
 const prefs: NovaVoicePrefs = {
   sttEngine: 'settings',
+  speechVoiceProcessing: true,
   speechTerms: '',
   speechCorrections: '',
   liveText: false,

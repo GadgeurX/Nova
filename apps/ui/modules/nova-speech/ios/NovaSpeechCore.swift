@@ -15,6 +15,8 @@ public final class NovaSpeechCore {
     /// RMS of one microphone block and its duration in seconds (end of speech is decided in JS).
     case level(Float, Double)
     case error(String)
+    /// Diagnostic line (never the dictated text).
+    case log(String)
   }
 
   public var onEvent: ((Event) -> Void)?
@@ -62,6 +64,8 @@ public final class NovaSpeechCore {
     let gen = generation
     lastText = ""; joiner.reset(); finishing = false; delivered = false
     lock.unlock()
+    loggedFirstBuffer = false
+    log("recognizer fr-FR onDevice=\(recognizer.supportsOnDeviceRecognition)")
     do {
       try startMicrophone(voiceProcessing: voiceProcessing)
     } catch {
@@ -111,13 +115,22 @@ public final class NovaSpeechCore {
     if voiceProcessing {
       do {
         try runEngine(voiceProcessing: true)
+        log("microphone started with Apple voice processing")
         return
       } catch {
         // Voice processing refused (Fred's Mac): plain input, like Fred.
+        log("voice processing refused: \(error.localizedDescription); plain input")
         teardownEngine()
       }
     }
     try runEngine(voiceProcessing: false)
+    log("microphone started without voice processing")
+  }
+
+  private var loggedFirstBuffer = false
+
+  private func log(_ line: String) {
+    DispatchQueue.main.async { [weak self] in self?.onEvent?(.log(line)) }
   }
 
   private func runEngine(voiceProcessing: Bool) throws {
@@ -155,6 +168,10 @@ public final class NovaSpeechCore {
   private func append(_ buffer: AVAudioPCMBuffer) {
     lock.lock(); let r = request; lock.unlock()
     r?.append(buffer)
+    if !loggedFirstBuffer {
+      loggedFirstBuffer = true
+      log("first audio buffer: \(buffer.frameLength) frames at \(Int(buffer.format.sampleRate)) Hz")
+    }
     guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
     let count = Int(buffer.frameLength)
     var sum: Float = 0

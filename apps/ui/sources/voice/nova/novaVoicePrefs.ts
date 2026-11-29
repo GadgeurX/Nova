@@ -30,6 +30,8 @@ export type NovaVoicePrefs = Readonly<{
    * voice settings (Whisper, device dictation, as in Happier).
    */
   sttEngine: NovaSttEngine;
+  /** Apple's microphone voice processing (echo cancellation, noise reduction) for Fred's dictation. */
+  speechVoiceProcessing: boolean;
   /** Dictation vocabulary (one term per line), favored by Apple's recognizer. */
   speechTerms: string;
   /** Dictation corrections, one per line: "heard → meant". Kept on this device only. */
@@ -68,6 +70,7 @@ export function defaultNovaVoicePrefs(
     voiceInterrupt: false,
     speechMode: novaBuild ? 'summary' : 'original',
     sttEngine: novaBuild ? 'apple' : 'settings',
+    speechVoiceProcessing: true,
     speechTerms: '',
     speechCorrections: '',
   };
@@ -88,6 +91,7 @@ export function parseNovaVoicePrefs(raw: unknown, defaults: NovaVoicePrefs = def
     sttEngine: (NOVA_STT_ENGINES as readonly unknown[]).includes(obj.sttEngine)
       ? (obj.sttEngine as NovaSttEngine)
       : defaults.sttEngine,
+    speechVoiceProcessing: typeof obj.speechVoiceProcessing === 'boolean' ? obj.speechVoiceProcessing : defaults.speechVoiceProcessing,
     speechTerms: typeof obj.speechTerms === 'string' ? obj.speechTerms : defaults.speechTerms,
     speechCorrections: typeof obj.speechCorrections === 'string' ? obj.speechCorrections : defaults.speechCorrections,
   };

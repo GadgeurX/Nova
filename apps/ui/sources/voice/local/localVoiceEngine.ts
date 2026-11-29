@@ -37,11 +37,12 @@ import {
 import { prepareVoiceTextTurn, sendVoiceTextTurn as sendVoiceTextTurnImpl } from './sendVoiceTextTurn';
 import { stopReadAloud } from './readAloudState';
 import { setNovaLiveTranscript } from '@/voice/nova/novaLiveTranscript';
-import { getNovaVoicePrefs } from '@/voice/nova/novaVoicePrefs';
+import { getNovaVoicePrefs, isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { armNovaVoiceInterrupt } from '@/voice/nova/novaVoiceInterrupt';
 import { createNovaWhisperInput } from '@/voice/nova/novaWhisperInput';
 import { createNovaAppleSttController } from '@/voice/nova/fred/NovaAppleSttController';
-import { isNovaAppleSpeechAvailable, isNovaAppleSpeechSelected } from '@/voice/nova/fred/novaAppleSpeech';
+import { isNovaAppleSpeechAvailable, isNovaAppleSpeechSelected, novaSpeechDiag } from '@/voice/nova/fred/novaAppleSpeech';
+import { resolveNovaSttRouting } from '@/voice/nova/fred/novaSttRouting';
 
 export type { LocalVoiceState, LocalVoiceStatus } from './localVoiceState';
 export { getLocalVoiceState, useLocalVoiceStatus, subscribeLocalVoiceState } from './localVoiceState';
@@ -95,7 +96,7 @@ async function refreshNovaAppleSpeechAvailability(): Promise<void> {
   novaAppleSpeechAvailable = await isNovaAppleSpeechAvailable().catch(() => false);
 }
 function isNovaAppleSttInUse(): boolean {
-  return novaAppleSpeechAvailable && isNovaAppleSpeechSelected();
+  return isNovaVoiceBuild() && novaAppleSpeechAvailable && isNovaAppleSpeechSelected();
 }
 const deviceSttController: DeviceSttController = {
   start: (sessionId) => (isNovaAppleSttInUse() ? novaAppleSttController : expoDeviceSttController).start(sessionId),
@@ -116,7 +117,16 @@ const deviceSttController: DeviceSttController = {
 };
 /** The STT provider to run: the device input when Fred's dictation is in use. */
 function resolveEngineSttProvider(settings: unknown): ReturnType<typeof resolveLocalSttProvider> {
-  return isNovaAppleSttInUse() ? 'device' : resolveLocalSttProvider(settings as any);
+  const routing = resolveNovaSttRouting({
+    appleSelected: isNovaVoiceBuild() && isNovaAppleSpeechSelected(),
+    appleAvailable: novaAppleSpeechAvailable,
+    settingsProvider: resolveLocalSttProvider(settings as any),
+  });
+  return routing.kind === 'provider' ? routing.provider : 'device';
+}
+/** Fred's dictation is chosen but cannot run here: a visible error, never a silent other recognizer. */
+function novaAppleSpeechUnavailable(): boolean {
+  return isNovaVoiceBuild() && isNovaAppleSpeechSelected() && !novaAppleSpeechAvailable;
 }
 const sherpaSttController = createSherpaStreamingSttController({
   setState: patchLocalVoiceState,
@@ -683,6 +693,8 @@ export async function toggleLocalVoiceTurn(sessionId: string): Promise<void> {
         await voiceAgentSessions.ensureRunning(sessionId);
       })().catch((error) => {
         if (isUnsupportedVoiceAgentPrewarmError(error)) return;
+        // The warm-up has no awaiting caller: its failure is shown on the voice surface.
+        patchLocalVoiceState(resolveLocalVoiceError(error, 'voice_agent_start_failed'));
         throw error;
       }),
       { tag: 'localVoiceEngine.prewarmLocalVoiceAgentOnConnect' },
@@ -706,6 +718,11 @@ export async function toggleLocalVoiceTurn(sessionId: string): Promise<void> {
 
   if (current.status === 'idle' || current.status === 'speaking') {
     await refreshNovaAppleSpeechAvailability();
+    if (novaAppleSpeechUnavailable()) {
+      novaSpeechDiag('voice turn: Apple dictation chosen but unavailable');
+      patchLocalVoiceState({ status: 'idle', sessionId, error: 'nova_apple_speech_unavailable', errorMessage: null });
+      return;
+    }
     const settings = storage.getState().settings as any;
     const { config } = resolveLocalVoiceAdapterSettings(settings);
     prewarmLocalVoiceAgentOnConnect({ settings, config });

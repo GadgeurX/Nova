@@ -622,6 +622,8 @@ export const es: TranslationStructure = {
       stateReview: "Por revisar",
     },
     voice: {
+      voiceProcessingTitle: "Filtro de micrófono de Apple",
+      voiceProcessingSubtitle: "Cancelación de eco y reducción de ruido al dictar",
       sttTitle: "Reconocimiento de voz",
       sttApple: "Apple, en el dispositivo (como Fred)",
       sttAppleSubtitle: "Texto en directo, micrófono filtrado por Apple; fin de frase automático en Mac, pulsar para hablar en iPhone",

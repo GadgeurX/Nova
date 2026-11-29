@@ -438,6 +438,8 @@ export const fr: TranslationStructure = {
       stateReview: "À relire",
     },
     voice: {
+      voiceProcessingTitle: "Filtre micro d’Apple",
+      voiceProcessingSubtitle: "Annulation d’écho et réduction de bruit pendant la dictée",
       sttTitle: "Reconnaissance vocale",
       sttApple: "Apple, sur l’appareil (comme Fred)",
       sttAppleSubtitle: "Texte en direct, micro filtré par Apple ; fin de phrase automatique sur Mac, appui pour parler sur iPhone",

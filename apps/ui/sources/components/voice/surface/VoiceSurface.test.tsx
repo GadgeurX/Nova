@@ -698,6 +698,33 @@ describe('VoiceSurface', () => {
     }
   });
 
+  it('shows the dictated text live while the agent mode listens (Nova)', async () => {
+    vi.resetModules();
+    featureEnabledState['voice.agent'] = true;
+    voiceSettingState.current = {
+      providerId: 'local_conversation',
+      ui: { activityFeedEnabled: false, scopeDefault: 'global', surfaceLocation: 'auto' },
+      adapters: { local_conversation: { conversationMode: 'agent' } },
+    };
+    const { setVoiceSessionSnapshot } = await import('@/voice/session/voiceSessionStore');
+    setVoiceSessionSnapshot({
+      adapterId: 'local_conversation',
+      sessionId: '__voice_agent__',
+      status: 'connected',
+      mode: 'listening',
+      canStop: true,
+    });
+    const { setNovaVoicePrefs } = await import('@/voice/nova/novaVoicePrefs');
+    setNovaVoicePrefs({ liveText: true });
+    const { setNovaLiveTranscript } = await import('@/voice/nova/novaLiveTranscript');
+    setNovaLiveTranscript('__voice_agent__', 'fais une version de ff');
+
+    const { VoiceSurface } = await import('./VoiceSurface');
+    const screen = await renderScreen(React.createElement(VoiceSurface, { variant: 'sidebar' }));
+
+    expect(screen.getTextContent()).toContain('fais une version de ff');
+  });
+
   it('keeps a local voice error visible after the call ended so the user can act on it', async () => {
     vi.resetModules();
     featureEnabledState['voice.agent'] = true;

@@ -620,6 +620,8 @@ export const zhHans: TranslationStructure = {
       stateReview: "待审阅",
     },
     voice: {
+      voiceProcessingTitle: "Apple 麦克风过滤",
+      voiceProcessingSubtitle: "听写时消除回声并降低噪音",
       sttTitle: "语音识别",
       sttApple: "Apple，设备端（与 Fred 相同）",
       sttAppleSubtitle: "实时文字，Apple 麦克风过滤；Mac 上自动断句，iPhone 上按住说话",

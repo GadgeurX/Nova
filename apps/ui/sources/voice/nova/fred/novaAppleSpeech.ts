@@ -19,7 +19,7 @@ import {
  * corrections; with `autoEnd` (Mac), Fred's end of speech finishes the dictation on its own.
  */
 type NativeSpeechEvent = Readonly<{
-  type: 'partial' | 'final' | 'level' | 'error' | 'started';
+  type: 'partial' | 'final' | 'level' | 'error' | 'started' | 'log';
   text?: string;
   code?: string;
   rms?: number;
@@ -37,12 +37,39 @@ type IosNovaSpeechModule = Readonly<{
 const LOCALE = 'fr-FR';
 /** No speech at all after this long (s): the dictation ends empty. */
 const NO_SPEECH_TIMEOUT_S = 8;
+/** Starting includes the system permission prompts; past this, the start is reported as failed. */
+const START_TIMEOUT_MS = 30_000;
+
+function withStartTimeout<T>(promise: Promise<T>, onTimeout: () => T): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => resolve(onTimeout()), START_TIMEOUT_MS);
+    promise.then((value) => {
+      clearTimeout(timer);
+      resolve(value);
+    }, (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+}
 
 let iosModule: IosNovaSpeechModule | null | undefined;
 function readIosModule(): IosNovaSpeechModule | null {
   if (Platform.OS !== 'ios') return null;
   if (iosModule === undefined) iosModule = requireOptionalNativeModule<IosNovaSpeechModule>('NovaSpeech');
   return iosModule;
+}
+
+/**
+ * Diagnostic line for Fred's dictation: written to ~/Library/Logs/Nova/nova-speech.log on Mac (the
+ * app keeps no other readable log), to the console elsewhere. Never contains the dictated text.
+ */
+export function novaSpeechDiag(line: string): void {
+  if (Platform.OS === 'web' && isTauriDesktop()) {
+    void invokeTauri('nova_speech_log', { line }).catch(() => undefined);
+    return;
+  }
+  console.info(`[NovaSpeech] ${line}`);
 }
 
 let macAvailable = false;
@@ -56,7 +83,11 @@ export async function isNovaAppleSpeechAvailable(): Promise<boolean> {
   if (ios) return ios.isAvailable(LOCALE);
   if (Platform.OS !== 'web' || !isTauriDesktop()) return false;
   if (!macAvailable) {
-    macAvailable = await invokeTauri<boolean>('nova_speech_is_available', { locale: LOCALE }).catch(() => false);
+    macAvailable = await invokeTauri<boolean>('nova_speech_is_available', { locale: LOCALE }).catch((error) => {
+      novaSpeechDiag(`availability check failed: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    });
+    novaSpeechDiag(`available=${macAvailable}`);
   }
   return macAvailable;
 }
@@ -87,11 +118,13 @@ export async function startNovaAppleSpeech(params: Readonly<{
   onPartial: (text: string) => void;
   onFinal: (text: string) => void;
 }>): Promise<NovaAppleSpeech> {
+  novaSpeechDiag(`start requested (autoEnd=${params.autoEnd})`);
   const vocabulary = currentVocabulary();
   const vad = params.autoEnd
     ? createFredVad({ endSilence: FRED_END_SILENCE_S, noSpeechTimeout: NO_SPEECH_TIMEOUT_S })
     : null;
   let done = false;
+  let loggedPartial = false;
   let stopListening: () => void = () => {};
   let finishNative: () => void = () => {};
   let cancelNative: () => void = () => {};
@@ -102,17 +135,29 @@ export async function startNovaAppleSpeech(params: Readonly<{
   };
   const handle = (event: NativeSpeechEvent) => {
     if (done) return;
-    if (event.type === 'partial' && event.text) {
+    if (event.type === 'log') {
+      novaSpeechDiag(`native: ${event.text ?? ''}`);
+    } else if (event.type === 'partial' && event.text) {
+      if (!loggedPartial) {
+        loggedPartial = true;
+        novaSpeechDiag('first partial text');
+      }
       const text = vocabulary.correct(event.text);
       vad?.noteTranscript(text);
       params.onPartial(text);
     } else if (event.type === 'final') {
+      novaSpeechDiag(`final: ${(event.text ?? '').trim().length} chars`);
       end();
       params.onFinal(vocabulary.correct(event.text ?? '').trim());
     } else if (event.type === 'level' && vad && typeof event.rms === 'number' && typeof event.duration === 'number') {
       const result = vad.feed(event.rms, event.duration);
-      if (result === 'endOfSpeech' || result === 'noSpeech') finishNative();
+      if (result === 'speechStarted') novaSpeechDiag('speech started (energy)');
+      if (result === 'endOfSpeech' || result === 'noSpeech') {
+        novaSpeechDiag(`end: ${result}`);
+        finishNative();
+      }
     } else if (event.type === 'error') {
+      novaSpeechDiag(`error after start: ${event.code ?? event.text ?? 'unknown'}`);
       // Errors after the start end the dictation with what was understood (Fred delivers too).
       finishNative();
     }
@@ -124,8 +169,12 @@ export async function startNovaAppleSpeech(params: Readonly<{
     stopListening = () => subscription.remove();
     finishNative = () => ios.finish();
     cancelNative = () => ios.cancel();
-    const error = await ios.start({ locale: LOCALE, contextualStrings: vocabulary.contextualStrings, voiceProcessing: true });
+    const error = await withStartTimeout(
+      ios.start({ locale: LOCALE, contextualStrings: vocabulary.contextualStrings, voiceProcessing: getNovaVoicePrefs().speechVoiceProcessing }),
+      () => 'start-timeout',
+    );
     if (error) {
+      novaSpeechDiag(`start failed: ${error}`);
       end();
       throw new Error(error);
     }
@@ -136,7 +185,10 @@ export async function startNovaAppleSpeech(params: Readonly<{
       resolveStart = resolve;
     });
     const unlisten = await listenTauriEvent<NativeSpeechEvent>('nova-speech', (event) => {
-      if (event.type === 'started') resolveStart(null);
+      if (event.type === 'started') {
+        novaSpeechDiag(`native started: ${event.text ?? ''}`);
+        resolveStart(null);
+      }
       else if (event.type === 'error' && !startedOk) resolveStart(event.code ?? event.text ?? 'error');
       else handle(event);
     });
@@ -146,14 +198,19 @@ export async function startNovaAppleSpeech(params: Readonly<{
     await invokeTauri('nova_speech_start', {
       locale: LOCALE,
       contextualStrings: vocabulary.contextualStrings,
-      voiceProcessing: true,
+      voiceProcessing: getNovaVoicePrefs().speechVoiceProcessing,
     });
-    const error = await started;
+    const error = await withStartTimeout(started, () => {
+      cancelNative();
+      return 'start-timeout';
+    });
     if (error) {
+      novaSpeechDiag(`start failed: ${error}`);
       end();
       throw new Error(error);
     }
     startedOk = true;
+    novaSpeechDiag('listening');
   }
 
   return {

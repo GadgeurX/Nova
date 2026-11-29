@@ -605,6 +605,8 @@ export const ja: TranslationStructure = {
       stateReview: "レビュー待ち",
     },
     voice: {
+      voiceProcessingTitle: "Apple のマイクフィルタ",
+      voiceProcessingSubtitle: "音声入力中のエコーキャンセルとノイズ低減",
       sttTitle: "音声認識",
       sttApple: "Apple、デバイス上（Fred と同じ）",
       sttAppleSubtitle: "ライブテキスト、Apple のマイクフィルタ。Mac では文末を自動検出、iPhone では押して話す",

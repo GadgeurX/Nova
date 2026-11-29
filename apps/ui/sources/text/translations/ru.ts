@@ -637,6 +637,8 @@ export const ru: TranslationStructure = {
       stateReview: "На проверку",
     },
     voice: {
+      voiceProcessingTitle: "Фильтр микрофона Apple",
+      voiceProcessingSubtitle: "Подавление эха и шума при диктовке",
       sttTitle: "Распознавание речи",
       sttApple: "Apple, на устройстве (как Fred)",
       sttAppleSubtitle: "Текст в реальном времени, микрофон с фильтрацией Apple; автоматический конец фразы на Mac, нажмите и говорите на iPhone",

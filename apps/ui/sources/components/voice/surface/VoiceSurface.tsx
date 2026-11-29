@@ -20,6 +20,7 @@ import type { VoiceActivityEvent } from '@/voice/activity/voiceActivityEvents';
 import { voiceActivityController } from '@/voice/activity/voiceActivityController';
 import { VOICE_AGENT_GLOBAL_SESSION_ID } from '@/voice/agent/voiceAgentGlobalSessionId';
 import { toggleLocalVoiceTurn } from '@/voice/local/localVoiceEngine';
+import { useNovaLiveTranscriptText } from '@/voice/nova/novaLiveTranscript';
 import { formatLocalVoiceErrorMessage } from '@/voice/local/localVoiceErrorMessage';
 import { isVoiceBargeInEnabled } from '@/voice/local/localVoiceSettings';
 import { useVoiceTargetStore } from '@/voice/runtime/voiceTargetStore';
@@ -182,6 +183,8 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
     providerId !== 'off' &&
     locationAllowsVariant &&
     !(props.variant === 'session' && isHiddenSystemSession({ metadata: currentSessionMetadata })));
+  // Nova: the dictation text while it is being spoken (the agent mode has no composer to show it).
+  const liveText = useNovaLiveTranscriptText(props.readingAloud ? null : snap.sessionId);
   if (!showSurface) return null;
 
   const statusInfo = (() => {
@@ -299,6 +302,11 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
             ) : toggleDisabledReason ? (
               <Text style={[styles.targetText, { color: theme.colors.text.secondary }]} numberOfLines={1}>
                 {toggleDisabledReason}
+              </Text>
+            ) : null}
+            {liveText ? (
+              <Text style={[styles.targetText, { color: theme.colors.text.primary }]} numberOfLines={4} testID="voice-surface-live-text">
+                {liveText}
               </Text>
             ) : null}
             {voiceError ? (

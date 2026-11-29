@@ -46,3 +46,8 @@ export function getNovaLiveTranscript(): NovaLiveTranscript {
 export function subscribeNovaLiveTranscript(listener: () => void): () => void {
   return useNovaLiveTranscriptStore.subscribe(() => listener());
 }
+
+/** The live dictation text for `sessionId` (empty when none), for the voice surface. */
+export function useNovaLiveTranscriptText(sessionId: string | null | undefined): string {
+  return useNovaLiveTranscriptStore((state) => (sessionId && state.sessionId === sessionId ? state.text : ''));
+}

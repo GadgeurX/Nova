@@ -436,6 +436,8 @@ export const en = {
       stateReview: "To review",
     },
     voice: {
+      voiceProcessingTitle: "Apple microphone filter",
+      voiceProcessingSubtitle: "Echo cancellation and noise reduction while dictating",
       sttTitle: "Speech recognition",
       sttApple: "Apple, on device (like Fred)",
       sttAppleSubtitle: "Live text, microphone filtered by Apple; automatic end of sentence on Mac, push to talk on iPhone",

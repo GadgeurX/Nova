@@ -17,6 +17,7 @@ public final class NovaSpeechModule: Module {
       case .final(let text): self.sendEvent("onSpeech", ["type": "final", "text": text])
       case .level(let rms, let duration): self.sendEvent("onSpeech", ["type": "level", "rms": rms, "duration": duration])
       case .error(let code): self.sendEvent("onSpeech", ["type": "error", "code": code])
+      case .log(let line): self.sendEvent("onSpeech", ["type": "log", "text": line])
       }
     }
     return core

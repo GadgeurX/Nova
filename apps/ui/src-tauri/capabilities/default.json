@@ -26,6 +26,7 @@
     "allow-nova-speech-start",
     "allow-nova-speech-finish",
     "allow-nova-speech-cancel",
+    "allow-nova-speech-log",
     "allow-desktop-fetch-update",
     "allow-desktop-download-update",
     "allow-desktop-install-update",

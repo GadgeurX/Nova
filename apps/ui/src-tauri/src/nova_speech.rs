@@ -45,8 +45,15 @@ mod native {
             1 => "final",
             2 => "level",
             3 => "error",
+            5 => {
+                super::append_log_line(&text);
+                return;
+            }
             _ => "started",
         };
+        if kind == "started" || kind == "error" {
+            super::append_log_line(&format!("native {kind}: {text}"));
+        }
         let _ = app.emit("nova-speech", NovaSpeechEvent { kind, text, rms, duration });
     }
 
@@ -122,4 +129,36 @@ pub fn nova_speech_finish() {
 pub fn nova_speech_cancel() {
     #[cfg(nova_speech)]
     native::cancel();
+}
+
+/// Nova builds on Mac: one diagnostic line for Fred's dictation, appended to
+/// `~/Library/Logs/Nova/nova-speech.log` (the webview keeps no readable log). No-op elsewhere.
+#[tauri::command]
+pub fn nova_speech_log(line: String) {
+    append_log_line(&line);
+}
+
+#[cfg_attr(not(nova_speech), allow(dead_code))]
+fn append_log_line(line: &str) {
+    #[cfg(nova_speech)]
+    {
+        use std::io::Write;
+        let Some(home) = std::env::var_os("HOME") else { return };
+        let dir = std::path::PathBuf::from(home).join("Library/Logs/Nova");
+        if std::fs::create_dir_all(&dir).is_err() {
+            return;
+        }
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let line: String = line.chars().take(500).collect();
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("nova-speech.log")) {
+            let _ = writeln!(file, "{stamp} {line}");
+        }
+    }
+    #[cfg(not(nova_speech))]
+    {
+        let _ = line;
+    }
 }

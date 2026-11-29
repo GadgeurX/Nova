@@ -163,7 +163,8 @@ pub fn run() {
                 nova_speech::nova_speech_is_available,
                 nova_speech::nova_speech_start,
                 nova_speech::nova_speech_finish,
-                nova_speech::nova_speech_cancel
+                nova_speech::nova_speech_cancel,
+                nova_speech::nova_speech_log
             ]);
     }
 
