@@ -196,19 +196,21 @@ L'agent vocal en « Accès complet » a besoin de deux corrections du CLI : la p
 Compiler (Node 24) :
 
 ```bash
-node scripts/pipeline/release/build-cli-binaries.mjs --targets windows-x64 --version 0.2.22-nova.1 --channel stable
+node scripts/pipeline/release/build-cli-binaries.mjs --targets windows-x64 --version 0.2.22-nova.2 --channel stable
 ```
 
-La fin du script échoue sur `@img/sharp-win32-x64` absent du Mac, mais `happier.exe` est déjà compilé dans `dist/release-assets/.tmp-cli-binaries/build-*/happier-v0.2.22-nova.1-windows-x64/`. On ne pose que `happier.exe` et `package-dist` ; le reste du dossier de version vient d'une copie de `versions\0.2.22`.
+La fin du script échoue sur `@img/sharp-win32-x64` absent du Mac, mais `happier.exe` est déjà compilé dans `dist/release-assets/.tmp-cli-binaries/build-*/happier-v0.2.22-nova.2-windows-x64/`. On ne pose que `happier.exe` et `package-dist` ; le reste du dossier de version vient d'une copie de `versions\0.2.22`.
 
-Installé sur DESKTOP-RNU4KGO le 29/11/2026 :
+Installé sur DESKTOP-RNU4KGO le 29/11/2026 (0.2.22-nova.2 depuis 19 h 44, qui corrige aussi les tours vocaux restés sans réponse et l'accès complet ramené à lecture seule) :
 
-- `C:\Users\romai\.happier\cli\versions\0.2.22-nova.1` (sha256 de `happier.exe` : `c01a4a65435a375ae8e451110f6464f25d7e91778c5e3684fab76669250821e2`)
-- `cli\current` est une jonction vers ce dossier, `cli\current.version` contient `0.2.22-nova.1`
-- `bin\happier.exe` est un lien physique vers le nouvel exécutable ; l'ancien est gardé en `bin\happier.exe.0.2.22.bak` (et reste dans `versions\0.2.22`)
+- `C:\Users\romai\.happier\cli\versions\0.2.22-nova.2` (sha256 de `happier.exe` : `a7238d8932369c9c99821386b5b94df319aba07b112b6dfbc13b8a0287e3c090`) ; `versions\0.2.22-nova.1` reste en place
+- `cli\current` est une jonction vers ce dossier, `cli\current.version` contient `0.2.22-nova.2`
+- `bin\happier.exe` est un lien physique vers le nouvel exécutable ; l'officiel est gardé en `bin\happier.exe.0.2.22.bak` (et reste dans `versions\0.2.22`)
 - variable utilisateur `HAPPIER_CLI_UPDATE_CHECK=0` (coupe la vérification et l'avis de mise à jour). Le CLI n'installe jamais de mise à jour seul : seul `happier self update` ou le bouton de mise à jour de l'app le font. Ne pas les utiliser sur le PC tant que le fork n'est pas fusionné avec l'officiel. Le script du service est régénéré par `service start`, on n'y ajoute donc rien.
 
-Retour arrière (PowerShell sur le PC) :
+Les versions `-nova.N` comptent dans l'app comme la version stable de base, donc pas de pastille « Mise à jour du CLI requise ».
+
+Retour arrière vers l'officiel 0.2.22 (PowerShell sur le PC) :
 
 ```powershell
 $h='C:\Users\romai\.happier'; $c="$h\cli"; & "$h\bin\happier.exe" service stop; Remove-Item "$h\bin\happier.exe"; New-Item -ItemType HardLink -Path "$h\bin\happier.exe" -Target "$c\versions\0.2.22\happier.exe"; cmd /c rmdir "$c\current"; cmd /c mklink /J "$c\current" "$c\versions\0.2.22"; [IO.File]::WriteAllText("$c\current.version","0.2.22`n"); & "$h\bin\happier.exe" service start
