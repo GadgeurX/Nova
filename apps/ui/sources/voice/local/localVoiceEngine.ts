@@ -36,6 +36,10 @@ import {
 } from './localVoiceSettings';
 import { prepareVoiceTextTurn, sendVoiceTextTurn as sendVoiceTextTurnImpl } from './sendVoiceTextTurn';
 import { stopReadAloud } from './readAloudState';
+import { setNovaLiveTranscript } from '@/voice/nova/novaLiveTranscript';
+import { getNovaVoicePrefs } from '@/voice/nova/novaVoicePrefs';
+import { armNovaVoiceInterrupt } from '@/voice/nova/novaVoiceInterrupt';
+import { createNovaWhisperInput } from '@/voice/nova/novaWhisperInput';
 
 export type { LocalVoiceState, LocalVoiceStatus } from './localVoiceState';
 export { getLocalVoiceState, useLocalVoiceStatus, subscribeLocalVoiceState } from './localVoiceState';
@@ -51,6 +55,7 @@ let activeTurnAbortSessionId: string | null = null;
 const deviceSttController = createDeviceSttController({
   setState: patchLocalVoiceState,
   getSettings: () => storage.getState().settings as any,
+  onTranscript: setNovaLiveTranscript,
   canAutoStopTurn: () => !inFlight,
   onAutoStopTurn: (sessionId: string) => {
     if (inFlight) return;
@@ -76,6 +81,41 @@ const sherpaSttController = createSherpaStreamingSttController({
   },
 });
 
+/** Nova: transcribes a recorded web blob with the configured STT provider (live partials). */
+async function transcribeNovaRecording(blob: Blob): Promise<string | null> {
+  const uri = URL.createObjectURL(blob);
+  try {
+    return await transcribeRecordedAudioWithProvider({ uri, settings: storage.getState().settings as any });
+  } finally {
+    URL.revokeObjectURL(uri);
+  }
+}
+
+// Nova: Whisper (openai_compat) input on web with live partial text and hands-free endpointing.
+const novaWhisperInput = createNovaWhisperInput({
+  getPrefs: getNovaVoicePrefs,
+  transcribeSnapshot: transcribeNovaRecording,
+  onPartial: setNovaLiveTranscript,
+  canAutoStopTurn: () => !inFlight,
+  onAutoStopTurn: (sessionId: string) => {
+    if (inFlight) return;
+    inFlight = stopAndSendRecordedTurn(sessionId)
+      .catch((error) => {
+        patchLocalVoiceState({ status: 'idle', ...resolveLocalVoiceError(error, 'stt_failed') });
+      })
+      .finally(() => {
+        inFlight = null;
+      });
+  },
+});
+
+/** Nova input replaces the recorder for Whisper on web, unless both of its features are off. */
+function shouldUseNovaWhisperInput(provider: ReturnType<typeof resolveLocalSttProvider>): boolean {
+  if (provider !== 'openai_compat' || !novaWhisperInput.isSupported()) return false;
+  const prefs = getNovaVoicePrefs();
+  return prefs.liveText || prefs.whisperHandsFree;
+}
+
 function isUnsupportedVoiceAgentPrewarmError(error: unknown): boolean {
   const carrier: RpcErrorCarrier =
     error && typeof error === 'object'
@@ -98,9 +138,11 @@ function isAbortedVoiceTurnError(error: unknown): boolean {
 async function runVoiceTurnWithSendFailureHandling(
   sessionId: string,
   runner: (signal: AbortSignal) => Promise<void>,
-): Promise<void> {
+): Promise<{ bargedIn: boolean }> {
   patchLocalVoiceState({ error: null });
   let signal: AbortSignal | null = null;
+  // Nova: speaking over the reply (preference, off by default) stops it; the caller then listens.
+  const voiceInterrupt = armNovaVoiceInterrupt({ sessionId, interrupt: () => playbackController.interrupt() });
   try {
     await runAbortableVoiceTurn(sessionId, (turnSignal) => {
       signal = turnSignal;
@@ -108,13 +150,15 @@ async function runVoiceTurnWithSendFailureHandling(
     });
   } catch (error) {
     if (isAbortedVoiceTurnError(error) || (signal as AbortSignal | null)?.aborted) {
-      return;
+      return { bargedIn: false };
     }
-    if (getLocalVoiceState().error) {
-      return;
+    if (!getLocalVoiceState().error) {
+      patchLocalVoiceState({ status: 'idle', sessionId, ...resolveLocalVoiceError(error, 'send_failed') });
     }
-    patchLocalVoiceState({ status: 'idle', sessionId, ...resolveLocalVoiceError(error, 'send_failed') });
+  } finally {
+    voiceInterrupt.dispose();
   }
+  return { bargedIn: voiceInterrupt.triggered() };
 }
 
 async function startRecording(sessionId: string): Promise<void> {
@@ -147,6 +191,23 @@ async function startRecording(sessionId: string): Promise<void> {
   }
 }
 
+async function startNovaWhisperRecording(sessionId: string): Promise<void> {
+  const permission = await requestMicrophonePermission();
+  if (!permission.granted) {
+    novaWhisperInput.clearHandsFreeSession(sessionId);
+    showMicrophonePermissionDeniedAlert(permission.canAskAgain);
+    return;
+  }
+  try {
+    await novaWhisperInput.start(sessionId);
+    patchLocalVoiceState({ status: 'recording', sessionId, error: null });
+  } catch (error) {
+    novaWhisperInput.clearHandsFreeSession(sessionId);
+    patchLocalVoiceState({ status: 'idle', sessionId: null, error: 'recording_start_failed' });
+    throw error;
+  }
+}
+
 function prepareLocalVoiceTextTurn(sessionId: string) {
   return prepareVoiceTextTurn({ sessionId, playbackController, voiceAgentSessions });
 }
@@ -160,6 +221,10 @@ function trackInputShutdown<T>(stopping: Promise<T>): Promise<T> {
 }
 
 async function stopAndSendRecordedTurn(sessionId: string): Promise<void> {
+  if (novaWhisperInput.isActive(sessionId)) {
+    await stopAndSendNovaWhisperTurn(sessionId);
+    return;
+  }
   if (!recorder) {
     patchLocalVoiceState({ status: 'idle', sessionId, error: null });
     return;
@@ -184,6 +249,24 @@ async function stopAndSendRecordedTurn(sessionId: string): Promise<void> {
   }
 
   const settings = storage.getState().settings as any;
+  const text = await transcribeRecordedTurnAudio(sessionId, uri, settings);
+  if (!text) return;
+
+  const { bargedIn } = await runVoiceTurnWithSendFailureHandling(sessionId, (signal) =>
+    dispatch({
+      settings,
+      userText: text,
+      signal,
+    }),
+  );
+  if (bargedIn) await startLocalVoiceInput(sessionId, resolveLocalSttProvider(storage.getState().settings));
+}
+
+/**
+ * Transcribes a finished recording. Returns null (state already patched) when there is no text or
+ * the provider failed; missing configuration is rethrown for the caller.
+ */
+async function transcribeRecordedTurnAudio(sessionId: string, uri: string, settings: any): Promise<string | null> {
   let text: string | null = null;
   try {
     text = await transcribeRecordedAudioWithProvider({ uri, settings });
@@ -197,27 +280,70 @@ async function stopAndSendRecordedTurn(sessionId: string): Promise<void> {
       throw error;
     }
     patchLocalVoiceState({ status: 'idle', sessionId, error: resolveSttFailureCode(error) });
-    return;
+    return null;
   }
 
   if (!text) {
     patchLocalVoiceState({ status: 'idle', sessionId, error: null });
+    return null;
+  }
+  return text;
+}
+
+function isNovaWhisperHandsFree(sessionId: string): boolean {
+  return novaWhisperInput.isHandsFreeSession(sessionId) && getNovaVoicePrefs().whisperHandsFree;
+}
+
+/** Nova: one Whisper turn from the web capture; hands-free listens again once the reply is spoken. */
+async function stopAndSendNovaWhisperTurn(sessionId: string): Promise<void> {
+  const dispatch = prepareLocalVoiceTextTurn(sessionId);
+  patchLocalVoiceState({ status: 'transcribing', error: null });
+  const blob = await trackInputShutdown(novaWhisperInput.stop(sessionId));
+  if (!blob) {
+    if (isNovaWhisperHandsFree(sessionId)) {
+      await startLocalVoiceInput(sessionId, 'openai_compat');
+      return;
+    }
+    patchLocalVoiceState({ status: 'idle', sessionId, error: null });
     return;
   }
 
-  await runVoiceTurnWithSendFailureHandling(sessionId, (signal) =>
+  const settings = storage.getState().settings as any;
+  const uri = URL.createObjectURL(blob);
+  let text: string | null;
+  try {
+    text = await transcribeRecordedTurnAudio(sessionId, uri, settings);
+  } finally {
+    URL.revokeObjectURL(uri);
+  }
+  if (!text) {
+    // Noise or an empty transcript: keep listening in hands-free (a provider error stops the loop).
+    if (isNovaWhisperHandsFree(sessionId) && !getLocalVoiceState().error) {
+      await startLocalVoiceInput(sessionId, 'openai_compat');
+    }
+    return;
+  }
+  setNovaLiveTranscript(sessionId, text);
+
+  const { bargedIn } = await runVoiceTurnWithSendFailureHandling(sessionId, (signal) =>
     dispatch({
       settings,
       userText: text,
       signal,
     }),
   );
+
+  // The reply has finished playing here: listening again cannot capture Nova's own voice.
+  if (isNovaWhisperHandsFree(sessionId) || bargedIn) {
+    await startLocalVoiceInput(sessionId, 'openai_compat');
+  }
 }
 
 async function startLocalVoiceInput(sessionId: string, provider: ReturnType<typeof resolveLocalSttProvider>): Promise<void> {
   stopReadAloud();
   const starting = provider === 'device' ? deviceSttController.start(sessionId)
-    : provider === 'local_neural' ? sherpaSttController.start(sessionId) : startRecording(sessionId);
+    : provider === 'local_neural' ? sherpaSttController.start(sessionId)
+      : shouldUseNovaWhisperInput(provider) ? startNovaWhisperRecording(sessionId) : startRecording(sessionId);
   inputStartup = starting;
   try {
     await starting;
@@ -230,6 +356,8 @@ async function stopLocalVoiceInput(sessionId: string): Promise<void> {
   // Disable endpointing before stopping recognition so discarded input cannot submit or re-arm.
   deviceSttController.clearHandsFreeSession(sessionId);
   sherpaSttController.clearHandsFreeSession(sessionId);
+  novaWhisperInput.clearHandsFreeSession(sessionId);
+  novaWhisperInput.cancel();
   const activeRecorder = recorder;
   const stopRecorder = async () => {
     if (!activeRecorder) return;
@@ -258,7 +386,7 @@ async function stopDeviceSpeechRecognitionAndSend(sessionId: string): Promise<vo
   }
 
   const settings = storage.getState().settings as any;
-  await runVoiceTurnWithSendFailureHandling(sessionId, (signal) =>
+  const { bargedIn } = await runVoiceTurnWithSendFailureHandling(sessionId, (signal) =>
     dispatch({
       settings,
       userText: text,
@@ -266,7 +394,7 @@ async function stopDeviceSpeechRecognitionAndSend(sessionId: string): Promise<vo
     }),
   );
 
-  if (deviceSttController.isHandsFreeSession(sessionId) && isHandsFreeSttEnabled(storage.getState().settings)) {
+  if (bargedIn || (deviceSttController.isHandsFreeSession(sessionId) && isHandsFreeSttEnabled(storage.getState().settings))) {
     await startLocalVoiceInput(sessionId, 'device');
   }
 }
@@ -286,7 +414,7 @@ async function stopSherpaSpeechRecognitionAndSend(sessionId: string): Promise<vo
   }
 
   const settings = storage.getState().settings as any;
-  await runVoiceTurnWithSendFailureHandling(sessionId, (signal) =>
+  const { bargedIn } = await runVoiceTurnWithSendFailureHandling(sessionId, (signal) =>
     dispatch({
       settings,
       userText: text,
@@ -294,7 +422,7 @@ async function stopSherpaSpeechRecognitionAndSend(sessionId: string): Promise<vo
     }),
   );
 
-  if (sherpaSttController.isHandsFreeSession(sessionId) && isHandsFreeSttEnabled(storage.getState().settings)) {
+  if (bargedIn || (sherpaSttController.isHandsFreeSession(sessionId) && isHandsFreeSttEnabled(storage.getState().settings))) {
     await startLocalVoiceInput(sessionId, 'local_neural');
   }
 }
@@ -302,6 +430,7 @@ async function stopSherpaSpeechRecognitionAndSend(sessionId: string): Promise<vo
 export async function stopLocalVoiceAgent(sessionId: string): Promise<void> {
   deviceSttController.clearHandsFreeSession(sessionId);
   sherpaSttController.clearHandsFreeSession(sessionId);
+  novaWhisperInput.clearHandsFreeSession(sessionId);
   await voiceAgentSessions.stop(sessionId);
 }
 
@@ -383,6 +512,7 @@ async function runAbortableVoiceTurn(sessionId: string, runner: (signal: AbortSi
 export function cancelLocalVoiceRecording(): Promise<void> | null {
   deviceSttController.clearHandsFreeSession();
   sherpaSttController.clearHandsFreeSession();
+  novaWhisperInput.clearHandsFreeSession();
   if (inputShutdown) return inputShutdown.then(() => {});
   const starting = inputStartup;
   if (!starting && getLocalVoiceState().status !== 'recording') return null;
@@ -534,6 +664,9 @@ export async function toggleLocalVoiceTurn(sessionId: string): Promise<void> {
     const useSherpaStt = sttProvider === 'local_neural';
     deviceSttController.setHandsFreeSession(useDeviceStt && config?.handsFree?.enabled === true ? sessionId : null);
     sherpaSttController.setHandsFreeSession(useSherpaStt && config?.handsFree?.enabled === true ? sessionId : null);
+    novaWhisperInput.setHandsFreeSession(
+      shouldUseNovaWhisperInput(sttProvider) && getNovaVoicePrefs().whisperHandsFree ? sessionId : null,
+    );
     inFlight = startLocalVoiceInput(sessionId, sttProvider).finally(() => {
       inFlight = null;
     });
@@ -558,6 +691,9 @@ export async function toggleLocalVoiceTurn(sessionId: string): Promise<void> {
     if (useSherpaStt) {
       sherpaSttController.clearHandsFreeSession();
     }
+
+    // Nova: a tap during a hands-free Whisper turn sends it now and ends the hands-free loop.
+    novaWhisperInput.clearHandsFreeSession();
 
     inFlight = (useDeviceStt
       ? stopDeviceSpeechRecognitionAndSend(sessionId)
@@ -603,6 +739,7 @@ export async function stopLocalVoiceSession(): Promise<void> {
   } else {
     deviceSttController.clearHandsFreeSession();
     sherpaSttController.clearHandsFreeSession();
+    novaWhisperInput.clearHandsFreeSession();
   }
 
   patchLocalVoiceState({ status: 'idle', sessionId: null, error: null });

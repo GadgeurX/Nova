@@ -49,7 +49,7 @@ export async function transcribeRecordedAudioWithHttpStt(params: {
 	        baseUrl: sttBaseUrl,
 	        apiKey: sttApiKey,
 	        model: sttModel,
-	        file: { kind: 'web', blob, name: fileName.replace(/\.m4a$/i, '.webm') },
+	        file: { kind: 'web', blob, name: webRecordingFileName(blob, fileName) },
 	      });
 	    }
     return buildOpenAiTranscriptionRequest({
@@ -68,6 +68,18 @@ export async function transcribeRecordedAudioWithHttpStt(params: {
   const json = await response.json().catch(() => null);
   const text = json && typeof json.text === 'string' ? json.text.trim() : '';
   return text || null;
+}
+
+/**
+ * File name for a web recording blob. The extension follows the blob type (Safari and the macOS
+ * WKWebView record audio/mp4, Chromium audio/webm) so the server decodes it with the right demuxer.
+ */
+function webRecordingFileName(blob: Blob, fallbackName: string): string {
+  const type = (blob.type || '').toLowerCase();
+  if (type.includes('mp4') || type.includes('aac')) return 'recording.mp4';
+  if (type.includes('ogg')) return 'recording.ogg';
+  if (type.includes('wav')) return 'recording.wav';
+  return fallbackName.replace(/\.m4a$/i, '.webm');
 }
 
 function guessMimeType(uri: string): string {

@@ -1,0 +1,101 @@
+import { MMKV } from 'react-native-mmkv';
+import { Platform } from 'react-native';
+import { create } from 'zustand';
+
+import { clampNovaSilenceMs, NOVA_DEFAULT_SILENCE_MS } from './energyEndpointDetector';
+
+/**
+ * Nova voice preferences. They are per device (not account-synced): the Mac runs hands-free with
+ * Whisper while the iPhone stays push-to-talk. Every Nova behavior can be turned off here, which
+ * restores the original Happier behavior for that feature.
+ */
+export type NovaVoicePrefs = Readonly<{
+  /** Live dictation text in the composer (device STT interim results, Whisper partials). */
+  liveText: boolean;
+  /** Hands-free turns with the Whisper (openai_compat) STT: end-of-speech detection and auto re-listen. */
+  whisperHandsFree: boolean;
+  /** Silence that ends a hands-free Whisper turn, in ms. */
+  silenceMs: number;
+  /** Speaking over a voice reply stops it and listens (no echo cancellation yet: off by default). */
+  voiceInterrupt: boolean;
+  /** Speak replies sentence by sentence, synthesizing the next sentence while one plays. */
+  sentenceStreaming: boolean;
+}>;
+
+const STORAGE_KEY = 'nova-voice-prefs-v1';
+
+/**
+ * Nova builds set `EXPO_PUBLIC_NOVA_VOICE_DEFAULTS=1` (apps/ui/nova/nova.env). Without it (the
+ * official Happier build) every Nova behavior defaults to off, so Happier behaves as upstream.
+ */
+export function isNovaVoiceBuild(): boolean {
+  return process.env.EXPO_PUBLIC_NOVA_VOICE_DEFAULTS === '1';
+}
+
+export function defaultNovaVoicePrefs(
+  platformOs: string = Platform.OS,
+  novaBuild: boolean = isNovaVoiceBuild(),
+): NovaVoicePrefs {
+  return {
+    liveText: novaBuild,
+    whisperHandsFree: novaBuild && platformOs === 'web',
+    silenceMs: NOVA_DEFAULT_SILENCE_MS,
+    voiceInterrupt: false,
+    sentenceStreaming: novaBuild,
+  };
+}
+
+export function parseNovaVoicePrefs(raw: unknown, defaults: NovaVoicePrefs = defaultNovaVoicePrefs()): NovaVoicePrefs {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const bool = (key: keyof NovaVoicePrefs): boolean =>
+    typeof obj[key] === 'boolean' ? (obj[key] as boolean) : (defaults[key] as boolean);
+  return {
+    liveText: bool('liveText'),
+    whisperHandsFree: bool('whisperHandsFree'),
+    silenceMs: typeof obj.silenceMs === 'number' ? clampNovaSilenceMs(obj.silenceMs) : defaults.silenceMs,
+    voiceInterrupt: bool('voiceInterrupt'),
+    sentenceStreaming: bool('sentenceStreaming'),
+  };
+}
+
+let mmkv: MMKV | null = null;
+function getMmkv(): MMKV | null {
+  if (mmkv) return mmkv;
+  try {
+    mmkv = new MMKV();
+  } catch {
+    mmkv = null;
+  }
+  return mmkv;
+}
+
+function loadPrefs(): NovaVoicePrefs {
+  try {
+    const raw = getMmkv()?.getString(STORAGE_KEY);
+    return parseNovaVoicePrefs(raw ? JSON.parse(raw) : null);
+  } catch {
+    return defaultNovaVoicePrefs();
+  }
+}
+
+const useNovaVoicePrefsStore = create<NovaVoicePrefs>(() => loadPrefs());
+
+export function getNovaVoicePrefs(): NovaVoicePrefs {
+  return useNovaVoicePrefsStore.getState();
+}
+
+export function useNovaVoicePrefs(): NovaVoicePrefs {
+  return useNovaVoicePrefsStore((state) => state);
+}
+
+export function setNovaVoicePrefs(patch: Partial<NovaVoicePrefs>): void {
+  const next = parseNovaVoicePrefs({ ...getNovaVoicePrefs(), ...patch });
+  const current = getNovaVoicePrefs();
+  if ((Object.keys(next) as (keyof NovaVoicePrefs)[]).every((key) => next[key] === current[key])) return;
+  useNovaVoicePrefsStore.setState(next, true);
+  try {
+    getMmkv()?.set(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // The preference still applies for this run.
+  }
+}

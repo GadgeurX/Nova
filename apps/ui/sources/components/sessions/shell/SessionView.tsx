@@ -1,5 +1,6 @@
 import { canUseDirectPendingDeliveryActions } from '@/components/sessions/pending/pendingMessageVisualState';
 import { sendPendingMessageWithIntent } from '@/components/sessions/pending/pendingMessageSendActions';
+import { useNovaLiveTranscriptInComposer } from '@/voice/nova/novaLiveComposerMirror';
 import { resolveNewSessionCapabilityProbeContext } from '@/components/sessions/new/modules/newSessionCapabilityProbeContext';
 import type { SessionModelDiscoveryContext } from '@/components/sessions/agentInput/components/AgentInputModelDiscoveryDetail';
 import Color from 'color';
@@ -4338,6 +4339,8 @@ function SessionViewLoaded({
         draftStatus,
         draftScope,
     } = useDraft(sessionId, composerTextStore, { active: surfaceFocused });
+    // Nova: live dictation text in the composer while local voice is recording.
+    useNovaLiveTranscriptInComposer(sessionId, composerTextStore);
     const draftConflictBanner = useSessionDraftConflictComposerBanner(draftConflict);
     const draftSyncStatusBadge = React.useMemo(
         () => buildSessionDraftSyncStatusBadge(

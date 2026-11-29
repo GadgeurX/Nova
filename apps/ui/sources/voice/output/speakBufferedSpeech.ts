@@ -1,6 +1,7 @@
 import { playAudioBytesWithStopper } from '@/voice/output/playAudioBytesWithStopper';
 import { createStoppableSpeech } from '@/voice/output/stoppableSpeech';
 import { batchSpeechForSynthesis } from '@/voice/output/TtsChunker';
+import { getNovaVoicePrefs } from '@/voice/nova/novaVoicePrefs';
 import type { VoicePlaybackStopperRegistrar } from '@/voice/runtime/VoicePlaybackController';
 
 export async function speakBufferedSpeech(opts: {
@@ -13,16 +14,28 @@ export async function speakBufferedSpeech(opts: {
 }): Promise<void> {
   const speech = createStoppableSpeech(opts.registerPlaybackStopper);
   try {
+    // Nova: with sentence streaming on, each sentence is its own request and the next one is
+    // synthesized while the current one plays, so playback starts after the first sentence.
+    const sentenceStreaming = getNovaVoicePrefs().sentenceStreaming;
     const batches = batchSpeechForSynthesis(opts.input, {
       maxInputUtf8Bytes: opts.maxInputUtf8Bytes,
       grouping: opts.readAloudChunkChars === undefined
         ? undefined
-        : { maxChars: opts.readAloudChunkChars, mode: 'early-start' },
+        : { maxChars: opts.readAloudChunkChars, mode: sentenceStreaming ? 'sentence' : 'early-start' },
     });
-    for (const input of batches) {
+    const prefetch = sentenceStreaming && batches.length > 1;
+    let pending: Promise<ArrayBuffer> | null = null;
+    for (let index = 0; index < batches.length; index += 1) {
       if (speech.signal.aborted) return;
-      const bytes = await opts.fetchAudio(input, speech.signal);
+      const current = pending ?? opts.fetchAudio(batches[index]!, speech.signal);
+      pending = null;
+      const bytes = await current;
       if (speech.signal.aborted) return;
+      if (prefetch && index + 1 < batches.length) {
+        pending = opts.fetchAudio(batches[index + 1]!, speech.signal);
+        // Rejections are observed when awaited; avoid an unhandled rejection if playback stops first.
+        pending.catch(() => {});
+      }
       await playAudioBytesWithStopper({
         bytes,
         format: opts.format,

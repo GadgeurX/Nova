@@ -33,6 +33,8 @@ export function createDeviceSttController(deps: {
   getSettings: () => any;
   canAutoStopTurn: (sessionId: string) => boolean;
   onAutoStopTurn: (sessionId: string) => void;
+  /** Nova: every recognized transcript (interim results included), for the live composer text. */
+  onTranscript?: (sessionId: string, transcript: string) => void;
 }): DeviceSttController {
   let handle: DeviceSttHandle | null = null;
   let handsFreeSessionId: string | null = null;
@@ -125,6 +127,7 @@ export function createDeviceSttController(deps: {
         if (!transcript) return;
 
         nextHandle.transcript = transcript;
+        if (handle === nextHandle) deps.onTranscript?.(sessionId, transcript);
         if (isHandsFreeDeviceSttEnabled()) {
           nextHandle.endpointDetector.observe({
             transcript,

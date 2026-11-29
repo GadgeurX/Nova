@@ -1,0 +1,88 @@
+import * as React from 'react';
+
+import { Item } from '@/components/ui/lists/Item';
+import { ItemGroup } from '@/components/ui/lists/ItemGroup';
+import { Switch } from '@/components/ui/forms/Switch';
+import { Modal } from '@/modal';
+import { applyNovaEdgeTts, isNovaEdgeTts } from '@/sync/domains/settings/novaVoiceDefaults';
+import type { VoiceSettings } from '@/sync/domains/settings/voiceSettings';
+import { t } from '@/text';
+import { fireAndForget } from '@/utils/system/fireAndForget';
+import { resolveConfiguredLocalSttProvider, resolveEffectiveLocalSttProvider } from '@/voice/local/localVoiceSettings';
+
+import { clampNovaSilenceMs } from './energyEndpointDetector';
+import { isNovaWebMicCaptureSupported } from './novaWebMicCapture';
+import { setNovaVoicePrefs, useNovaVoicePrefs } from './novaVoicePrefs';
+
+type LocalTts = VoiceSettings['adapters']['local_conversation']['tts'];
+
+/** Nova voice options of this device, shown under the local voice STT/TTS settings. */
+export function NovaVoiceSettingsGroup(props: {
+  cfgStt: unknown;
+  tts: LocalTts;
+  setTts: (next: LocalTts) => void;
+}) {
+  const prefs = useNovaVoicePrefs();
+  const sttProvider = resolveEffectiveLocalSttProvider(resolveConfiguredLocalSttProvider(props.cfgStt));
+  const whisperOnWeb = sttProvider === 'openai_compat' && isNovaWebMicCaptureSupported();
+  const edgeActive = isNovaEdgeTts(props.tts);
+
+  const promptSilence = () => {
+    fireAndForget((async () => {
+      const raw = await Modal.prompt(t('nova.voice.silenceTitle'), undefined, {
+        inputType: 'numeric',
+        placeholder: String(prefs.silenceMs),
+      });
+      if (raw === null) return;
+      const value = Number(String(raw).trim());
+      if (!Number.isFinite(value)) return;
+      setNovaVoicePrefs({ silenceMs: clampNovaSilenceMs(value) });
+    })(), { tag: 'NovaVoiceSettingsGroup.promptSilence' });
+  };
+
+  return (
+    <ItemGroup title={t('nova.voice.groupTitle')} footer={t('nova.voice.groupFooter')}>
+      <Item
+        title={t('nova.voice.liveTextTitle')}
+        subtitle={t('nova.voice.liveTextSubtitle')}
+        rightElement={<Switch value={prefs.liveText} onValueChange={(v) => setNovaVoicePrefs({ liveText: v })} />}
+      />
+      {whisperOnWeb ? (
+        <>
+          <Item
+            title={t('nova.voice.handsFreeTitle')}
+            subtitle={t('nova.voice.handsFreeSubtitle')}
+            rightElement={
+              <Switch value={prefs.whisperHandsFree} onValueChange={(v) => setNovaVoicePrefs({ whisperHandsFree: v })} />
+            }
+          />
+          <Item
+            title={t('nova.voice.silenceTitle')}
+            detail={String(prefs.silenceMs)}
+            onPress={promptSilence}
+          />
+        </>
+      ) : null}
+      {isNovaWebMicCaptureSupported() ? (
+        <Item
+          title={t('nova.voice.interruptTitle')}
+          subtitle={t('nova.voice.interruptSubtitle')}
+          rightElement={<Switch value={prefs.voiceInterrupt} onValueChange={(v) => setNovaVoicePrefs({ voiceInterrupt: v })} />}
+        />
+      ) : null}
+      <Item
+        title={t('nova.voice.sentenceTitle')}
+        subtitle={t('nova.voice.sentenceSubtitle')}
+        rightElement={
+          <Switch value={prefs.sentenceStreaming} onValueChange={(v) => setNovaVoicePrefs({ sentenceStreaming: v })} />
+        }
+      />
+      <Item
+        title={t('nova.voice.edgeTitle')}
+        detail={edgeActive ? t('nova.voice.edgeActive') : t('nova.voice.edgeUse')}
+        showChevron={!edgeActive}
+        onPress={edgeActive ? undefined : () => props.setTts(applyNovaEdgeTts(props.tts))}
+      />
+    </ItemGroup>
+  );
+}

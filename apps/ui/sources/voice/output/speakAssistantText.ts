@@ -6,6 +6,7 @@ import { stopReadAloud } from '@/voice/local/readAloudState';
 import { resolveLocalVoiceAdapterSettings } from '@/voice/local/localVoiceSettings';
 import { resolveStreamingTtsChunkChars } from '@/voice/output/TtsChunker';
 import { toSpeechText, type SpeechTextContext } from '@/voice/output/speechText';
+import { getNovaVoicePrefs } from '@/voice/nova/novaVoicePrefs';
 
 /**
  * Canonical entry for speaking assistant text in local voice. Normalizes markdown into speakable
@@ -34,7 +35,9 @@ export async function speakAssistantText(params: {
     providerLabel = tts.provider;
     await speakWithLocalTtsProvider({
       text: spoken,
-      readAloudChunkChars: params.purpose === 'read-aloud'
+      // Nova: replies are also synthesized sentence by sentence (preference, on by default) so the
+      // first sentence plays without waiting for the whole reply to be synthesized.
+      readAloudChunkChars: params.purpose === 'read-aloud' || getNovaVoicePrefs().sentenceStreaming
         ? resolveStreamingTtsChunkChars(config?.streaming?.ttsChunkChars)
         : undefined,
       settings: params.settings,
