@@ -10,6 +10,17 @@ export const NOVA_EDGE_TTS = Object.freeze({
   format: 'mp3' as const,
 });
 
+/** Nova Whisper STT (OpenAI compatible) on the tailnet. */
+export const NOVA_WHISPER_STT = Object.freeze({
+  baseUrl: 'https://nova.tail9bf1b2.ts.net/stt/v1',
+  model: 'whisper-1',
+});
+
+/** Voice assistant mode and language of a Nova build. */
+export const NOVA_VOICE_PROVIDER_ID = 'local_conversation' as const;
+export const NOVA_VOICE_LANGUAGE = 'fr-FR';
+export const NOVA_CONVERSATION_MODE = 'agent' as const;
+
 type TtsLike = {
   provider: string;
   openaiCompat: { baseUrl: string | null; model: string; voice: string; format: 'mp3' | 'wav' };
@@ -55,4 +66,38 @@ export function withNovaTtsDefault<A extends { tts: TtsLike }>(
 ): A {
   if (!novaBuild || hasStoredTtsChoice(rawAdapter)) return adapter;
   return { ...adapter, tts: applyNovaEdgeTts(adapter.tts) };
+}
+
+type SttLike = {
+  provider: string;
+  openaiCompat: { baseUrl: string | null; model: string };
+};
+
+function hasStoredSttChoice(rawAdapter: unknown): boolean {
+  if (!rawAdapter || typeof rawAdapter !== 'object') return false;
+  const stt = (rawAdapter as Record<string, unknown>).stt;
+  if (!stt || typeof stt !== 'object') return false;
+  return ['provider', 'baseUrl', 'useDeviceStt'].some((key) => key in (stt as Record<string, unknown>));
+}
+
+/** The adapter with the Nova Whisper STT default when its stored settings hold no STT choice. */
+export function withNovaSttDefault<A extends { stt: SttLike }>(
+  adapter: A,
+  rawAdapter: unknown,
+  novaBuild: boolean = isNovaVoiceDefaultsBuild(),
+): A {
+  if (!novaBuild || hasStoredSttChoice(rawAdapter)) return adapter;
+  return {
+    ...adapter,
+    stt: {
+      ...adapter.stt,
+      provider: 'openai_compat',
+      openaiCompat: { ...adapter.stt.openaiCompat, baseUrl: NOVA_WHISPER_STT.baseUrl, model: NOVA_WHISPER_STT.model },
+    },
+  };
+}
+
+/** True when the stored record holds no value for `key` (only then a Nova default applies). */
+export function lacksStoredValue(raw: unknown, key: string): boolean {
+  return !raw || typeof raw !== 'object' || !(key in (raw as Record<string, unknown>));
 }

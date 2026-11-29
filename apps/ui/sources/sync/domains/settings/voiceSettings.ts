@@ -1,5 +1,13 @@
 import { DEFAULT_AGENT_ID } from '@happier-dev/agents';
-import { withNovaTtsDefault } from './novaVoiceDefaults';
+import {
+  NOVA_CONVERSATION_MODE,
+  NOVA_VOICE_LANGUAGE,
+  NOVA_VOICE_PROVIDER_ID,
+  isNovaVoiceDefaultsBuild,
+  lacksStoredValue,
+  withNovaSttDefault,
+  withNovaTtsDefault,
+} from './novaVoiceDefaults';
 import { z } from 'zod';
 import { SecretStringSchema } from '../../encryption/secretSettings';
 import { DEFAULT_ELEVENLABS_VOICE_ID } from '@/realtime/elevenlabs/defaults';
@@ -274,10 +282,26 @@ export const VoiceSettingsSchema = z.object({
 
 export type VoiceSettings = z.infer<typeof VoiceSettingsSchema>;
 
-function withNovaVoiceDefaults(base: VoiceSettings, rawAdapters: unknown): VoiceSettings {
+/**
+ * Nova builds: Nova's voice setup is the default (local voice in French, Whisper STT, Edge TTS).
+ * Each default applies only where the stored settings hold no value, so a choice is never replaced.
+ */
+function withNovaVoiceDefaults(base: VoiceSettings, rawVoice: unknown): VoiceSettings {
+  const voice = rawVoice && typeof rawVoice === 'object' ? (rawVoice as Record<string, unknown>) : {};
+  const rawAdapters = voice.adapters;
   const raw = rawAdapters && typeof rawAdapters === 'object' ? (rawAdapters as Record<string, unknown>) : {};
-  base.adapters.local_direct = withNovaTtsDefault(base.adapters.local_direct, raw.local_direct);
-  base.adapters.local_conversation = withNovaTtsDefault(base.adapters.local_conversation, raw.local_conversation);
+  base.adapters.local_direct = withNovaSttDefault(withNovaTtsDefault(base.adapters.local_direct, raw.local_direct), raw.local_direct);
+  base.adapters.local_conversation = withNovaSttDefault(
+    withNovaTtsDefault(base.adapters.local_conversation, raw.local_conversation),
+    raw.local_conversation,
+  );
+  if (isNovaVoiceDefaultsBuild()) {
+    if (lacksStoredValue(voice, 'providerId')) base.providerId = NOVA_VOICE_PROVIDER_ID;
+    if (lacksStoredValue(voice, 'assistantLanguage')) base.assistantLanguage = NOVA_VOICE_LANGUAGE;
+    if (lacksStoredValue(raw.local_conversation, 'conversationMode')) {
+      base.adapters.local_conversation.conversationMode = NOVA_CONVERSATION_MODE;
+    }
+  }
   return base;
 }
 
@@ -382,7 +406,7 @@ export function voiceSettingsParse(input: unknown): VoiceSettings {
     if (lc) base.adapters.local_conversation = lc;
   }
 
-  return withNovaVoiceDefaults(base, raw.adapters);
+  return withNovaVoiceDefaults(base, raw);
 }
 
 const REMOVE = Symbol('remove');
