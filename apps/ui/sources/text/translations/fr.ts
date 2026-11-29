@@ -466,7 +466,7 @@ export const fr: TranslationStructure = {
       sttSettingsSubtitle: "Whisper ou la dictée choisie plus haut, comme à l’origine",
       vocabularyTitle: "Vocabulaire",
       vocabularySubtitle: "Noms et mots anglais à favoriser, séparés par ;",
-      correctionsTitle: "Corrections",
+      correctionsTitle: "Corrections de dictée",
       correctionsSubtitle: "« entendu → voulu », séparées par ; (gardées sur cet appareil)",
       groupTitle: "Voix Nova",
       groupFooter: "Réglages de cet appareil. Désactiver une option rend le comportement d’origine.",

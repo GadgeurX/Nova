@@ -639,7 +639,7 @@ export const es: TranslationStructure = {
       stateIdle: "En reposo",
       stateRunning: "Trabajando",
       stateWaiting: "Espera tu respuesta",
-      stateFailed: "Error",
+      stateFailed: "Fallo",
       stateReview: "Por revisar",
     },
     voice: {

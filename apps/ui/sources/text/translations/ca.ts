@@ -629,7 +629,7 @@ export const ca: TranslationStructure = {
       stateIdle: "En repòs",
       stateRunning: "Treballant",
       stateWaiting: "Espera la teva resposta",
-      stateFailed: "Error",
+      stateFailed: "Ha fallat",
       stateReview: "Per revisar",
     },
     voice: {
