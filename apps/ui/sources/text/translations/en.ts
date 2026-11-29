@@ -445,6 +445,16 @@ export const en = {
       empty: "No artifacts yet.",
       urlTitle: "Artifacts address",
     },
+    companion: {
+      groupTitle: "Companion",
+      groupFooter: "iPhone: hidden in the app, shown outside it (Live Activity and, as a trial, Picture in Picture).",
+      pipTitle: "Floating companion (trial)",
+      pipSubtitle: "Shows the pet in Picture in Picture when you leave the app",
+      stateRunning: "Working",
+      stateWaiting: "Waiting for you",
+      stateFailed: "Failed",
+      stateReview: "To review",
+    },
     voice: {
       groupTitle: "Nova voice",
       groupFooter: "Settings of this device. Turning an option off restores the original Happier behavior.",

@@ -447,6 +447,16 @@ export const fr: TranslationStructure = {
       empty: "Aucun artefact pour l’instant.",
       urlTitle: "Adresse des artefacts",
     },
+    companion: {
+      groupTitle: "Compagnon",
+      groupFooter: "iPhone : caché dans l’app, visible en dehors (activité en direct et, à l’essai, image dans l’image).",
+      pipTitle: "Compagnon flottant (essai)",
+      pipSubtitle: "Affiche le compagnon en image dans l’image quand tu quittes l’app",
+      stateRunning: "Travaille",
+      stateWaiting: "T’attend",
+      stateFailed: "Échec",
+      stateReview: "À relire",
+    },
     voice: {
       groupTitle: "Voix Nova",
       groupFooter: "Réglages de cet appareil. Désactiver une option rend le comportement d’origine d’Happier.",

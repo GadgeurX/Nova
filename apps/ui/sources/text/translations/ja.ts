@@ -614,6 +614,16 @@ export const ja: TranslationStructure = {
       empty: "まだ成果物はありません。",
       urlTitle: "成果物のアドレス",
     },
+    companion: {
+      groupTitle: "コンパニオン",
+      groupFooter: "iPhone：アプリ内では非表示、アプリ外で表示（ライブアクティビティと、試験的にピクチャ・イン・ピクチャ）。",
+      pipTitle: "フローティングコンパニオン（試験）",
+      pipSubtitle: "アプリを離れるとペットをピクチャ・イン・ピクチャで表示します",
+      stateRunning: "作業中",
+      stateWaiting: "あなたを待っています",
+      stateFailed: "失敗",
+      stateReview: "レビュー待ち",
+    },
     voice: {
       groupTitle: "Nova の音声",
       groupFooter: "このデバイスの設定です。オプションをオフにすると Happier 本来の動作に戻ります。",

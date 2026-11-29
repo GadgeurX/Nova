@@ -447,6 +447,16 @@ export const de: TranslationStructure = {
       empty: "Noch keine Artefakte.",
       urlTitle: "Adresse der Artefakte",
     },
+    companion: {
+      groupTitle: "Begleiter",
+      groupFooter: "iPhone: in der App ausgeblendet, außerhalb sichtbar (Live-Aktivität und testweise Bild-in-Bild).",
+      pipTitle: "Schwebender Begleiter (Test)",
+      pipSubtitle: "Zeigt das Haustier im Bild-in-Bild, wenn du die App verlässt",
+      stateRunning: "Arbeitet",
+      stateWaiting: "Wartet auf dich",
+      stateFailed: "Fehlgeschlagen",
+      stateReview: "Zu prüfen",
+    },
     voice: {
       groupTitle: "Nova-Stimme",
       groupFooter: "Einstellungen dieses Geräts. Eine deaktivierte Option stellt das ursprüngliche Happier-Verhalten wieder her.",

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Platform } from 'react-native';
 
 import { Item } from '@/components/ui/lists/Item';
 import { ItemGroup } from '@/components/ui/lists/ItemGroup';
@@ -41,6 +42,15 @@ export function NovaAskSettings() {
           rightElement={<Switch value={prefs.dailyRenewal} onValueChange={(v) => setNovaAppPrefs({ dailyRenewal: v })} />}
         />
       </ItemGroup>
+      {Platform.OS === 'ios' ? (
+        <ItemGroup title={t('nova.companion.groupTitle')} footer={t('nova.companion.groupFooter')}>
+          <Item
+            title={t('nova.companion.pipTitle')}
+            subtitle={t('nova.companion.pipSubtitle')}
+            rightElement={<Switch value={prefs.companionPip} onValueChange={(v) => setNovaAppPrefs({ companionPip: v })} />}
+          />
+        </ItemGroup>
+      ) : null}
       <ItemGroup title={t('nova.artefacts.title')}>
         <Item
           title={t('nova.artefacts.urlTitle')}

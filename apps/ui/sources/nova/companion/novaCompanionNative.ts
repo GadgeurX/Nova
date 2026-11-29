@@ -1,0 +1,33 @@
+import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
+
+import type { NovaCompanionActivityContent } from './novaCompanionActivity';
+
+export type NovaCompanionSpriteConfig = Readonly<{
+  uri: string;
+  cellWidth: number;
+  cellHeight: number;
+  rows: ReadonlyArray<Readonly<{ state: string; row: number; frames: number; durationsMs: readonly number[] }>>;
+}>;
+
+export type NovaCompanionPipStatus = Readonly<{ status: string; error?: string | null }>;
+
+/** The NovaCompanion iOS module (modules/nova-companion). Absent on other platforms and in Happier. */
+type NovaCompanionNativeModule = Readonly<{
+  configureSprites(config: NovaCompanionSpriteConfig): Promise<boolean>;
+  liveActivitiesEnabled(): boolean;
+  updateActivity(content: NovaCompanionActivityContent & Readonly<{ petName: string }>): Promise<string | null>;
+  endActivity(): Promise<void>;
+  pipSupported(): boolean;
+  setPipEnabled(enabled: boolean): Promise<string | null>;
+  setPipState(state: string): Promise<void>;
+  addListener(event: 'onPipStatus', listener: (status: NovaCompanionPipStatus) => void): EventSubscription;
+}>;
+
+let cached: NovaCompanionNativeModule | null | undefined;
+
+export function novaCompanionNative(): NovaCompanionNativeModule | null {
+  if (cached === undefined) {
+    cached = requireOptionalNativeModule<NovaCompanionNativeModule>('NovaCompanion');
+  }
+  return cached;
+}

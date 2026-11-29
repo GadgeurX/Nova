@@ -629,6 +629,16 @@ export const zhHans: TranslationStructure = {
       empty: "暂无成果。",
       urlTitle: "成果地址",
     },
+    companion: {
+      groupTitle: "伙伴",
+      groupFooter: "iPhone：在应用内隐藏，在应用外显示（实时活动，以及试用的画中画）。",
+      pipTitle: "悬浮伙伴（试用）",
+      pipSubtitle: "离开应用时以画中画显示宠物",
+      stateRunning: "工作中",
+      stateWaiting: "等待你",
+      stateFailed: "失败",
+      stateReview: "待审阅",
+    },
     voice: {
       groupTitle: "Nova 语音",
       groupFooter: "此设备的设置。关闭某个选项即可恢复 Happier 的原始行为。",

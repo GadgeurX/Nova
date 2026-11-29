@@ -631,6 +631,16 @@ export const es: TranslationStructure = {
       empty: "Aún no hay artefactos.",
       urlTitle: "Dirección de los artefactos",
     },
+    companion: {
+      groupTitle: "Compañero",
+      groupFooter: "iPhone: oculto en la app, visible fuera (actividad en directo y, a prueba, imagen en imagen).",
+      pipTitle: "Compañero flotante (prueba)",
+      pipSubtitle: "Muestra la mascota en imagen en imagen al salir de la app",
+      stateRunning: "Trabajando",
+      stateWaiting: "Te espera",
+      stateFailed: "Error",
+      stateReview: "Por revisar",
+    },
     voice: {
       groupTitle: "Voz de Nova",
       groupFooter: "Ajustes de este dispositivo. Desactivar una opción restaura el comportamiento original de Happier.",

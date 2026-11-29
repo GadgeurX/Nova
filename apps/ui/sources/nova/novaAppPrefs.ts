@@ -12,6 +12,8 @@ export type NovaAppPrefs = Readonly<{
   /** A new coordinator session every day (otherwise the last one is kept). */
   dailyRenewal: boolean;
   artefactsUrl: string;
+  /** iPhone: the pet companion in a Picture in Picture window when leaving the app (trial). */
+  companionPip: boolean;
 }>;
 
 export const NOVA_DEFAULT_COORDINATOR_MACHINE = 'DESKTOP-RNU4KGO';
@@ -29,6 +31,7 @@ export function parseNovaAppPrefs(raw: unknown): NovaAppPrefs {
     coordinatorDirectory: text(obj.coordinatorDirectory, NOVA_DEFAULT_COORDINATOR_DIRECTORY),
     dailyRenewal: typeof obj.dailyRenewal === 'boolean' ? obj.dailyRenewal : true,
     artefactsUrl: /^https?:\/\//iu.test(artefactsUrl) ? artefactsUrl : NOVA_DEFAULT_ARTEFACTS_URL,
+    companionPip: obj.companionPip === true,
   };
 }
 

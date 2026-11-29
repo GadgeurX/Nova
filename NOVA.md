@@ -118,6 +118,24 @@ Points d'accroche : `components/navigation/shell/MainView.tsx` (barre),
 `app/(app)/_layout.tsx` et `app/(app)/nova/*` (écrans), `text/translations/*` (`nova.ask.*`,
 `nova.artefacts.*`).
 
+## Compagnon hors de l'app
+
+Builds Nova seulement ; le compagnon d'Happier reste intact ailleurs.
+
+- iPhone : le compagnon n'est plus dessiné dans l'app. Dehors, une activité en direct (écran
+  verrouillé, Dynamic Island) montre le compagnon dans son état et la session la plus importante
+  (ce qu'elle fait ou attend). Elle démarre quand une session travaille ou attend, et se termine
+  quand tout est au repos. Sans clé APNs, elle n'est mise à jour que tant que l'app tourne.
+- iPhone, essai : « Compagnon flottant » (Réglages de Demander à Nova) met le compagnon animé en
+  image dans l'image quand on quitte l'app (source « appel vidéo » d'AVKit, session audio active).
+- Mac : la fenêtre flottante du compagnon se cache quand Nova est au premier plan.
+
+Code : `apps/ui/modules/nova-companion` (module natif et extension widget),
+`apps/ui/plugins/withNovaCompanionLiveActivity.js` (cible `NovaCompanionWidget`, App Group
+`group.<bundle>`), `apps/ui/sources/nova/companion`. L'extension et l'App Group demandent un compte
+Apple de l'équipe connecté dans Xcode ; `NOVA_IOS_LIVE_ACTIVITY=0` construit sans eux (prebuild
+`--clean` pour retirer une cible déjà ajoutée).
+
 ## Icône Nova
 
 Source `apps/ui/nova/icone/nova-icon.svg`, rendu opaque 1024 `nova-icon-1024.png` (sharp). Mac :

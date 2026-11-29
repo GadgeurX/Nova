@@ -646,6 +646,16 @@ export const ru: TranslationStructure = {
       empty: "Пока нет артефактов.",
       urlTitle: "Адрес артефактов",
     },
+    companion: {
+      groupTitle: "Компаньон",
+      groupFooter: "iPhone: скрыт в приложении, виден вне его (Live Activity и, в тестовом режиме, «картинка в картинке»).",
+      pipTitle: "Плавающий компаньон (тест)",
+      pipSubtitle: "Показывает питомца в режиме «картинка в картинке», когда вы выходите из приложения",
+      stateRunning: "Работает",
+      stateWaiting: "Ждёт вас",
+      stateFailed: "Ошибка",
+      stateReview: "На проверку",
+    },
     voice: {
       groupTitle: "Голос Nova",
       groupFooter: "Настройки этого устройства. Отключение параметра возвращает исходное поведение Happier.",
