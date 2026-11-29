@@ -26,6 +26,7 @@ import {
 import { patchLocalVoiceState, resolveLocalVoiceError, setIdleStateUnlessRecording } from './localVoiceState';
 import { resolveLocalVoiceAdapterSettings } from './localVoiceSettings';
 import { runVoiceAgentTurnWithTools, type LocalVoiceAgentToolResultEntry } from './runVoiceAgentTurnWithTools';
+import { novaSpeechDiag } from '@/voice/nova/fred/novaAppleSpeech';
 import { getNovaVoicePrefs } from '@/voice/nova/novaVoicePrefs';
 import { selectNovaSpokenText, withNovaSpokenLineInstruction } from '@/voice/nova/novaSpokenSummary';
 
@@ -103,6 +104,7 @@ async function dispatchVoiceTextTurn(
     if (!sessionBinding) {
       throw new Error('voice_session_binding_required');
     }
+    novaSpeechDiag(`voice turn: durable submit (${userText.length} chars) to ${sessionBinding.conversationSessionId}`);
     const result = await submitDurableVoiceTextTurn({
       conversationSessionId: sessionBinding.conversationSessionId,
       text: userText,
@@ -111,6 +113,7 @@ async function dispatchVoiceTextTurn(
         await dispatchVoiceTextTurn({ ...params, durableDispatch }, playbackEpoch);
       },
     });
+    novaSpeechDiag(`voice turn: durable result ok=${result.ok} ${result.ok ? `disposition=${result.disposition}` : `reason=${result.reason}`}`);
     if (!result.ok) throw new Error(result.message ?? result.reason);
     if (result.disposition === 'settled') return;
     if (result.disposition !== 'handoff_acknowledged') {
@@ -237,6 +240,7 @@ async function dispatchVoiceTextTurn(
         await speakForThisTurn(assistantText);
       };
 
+      novaSpeechDiag('voice turn: sending to the voice agent');
       await runVoiceAgentTurnWithTools({
         sessionId,
         userText,
@@ -252,6 +256,7 @@ async function dispatchVoiceTextTurn(
             }
           : undefined,
         onAssistantTurn: async ({ assistantText, turnIndex }) => {
+          novaSpeechDiag(`voice turn: assistant reply #${turnIndex} (${assistantText.length} chars)`);
           throwIfAborted();
           voiceActivityController.appendAssistantText(sessionId, adapterId, assistantText);
           if (syntheticConversationSessionId) {
@@ -269,6 +274,7 @@ async function dispatchVoiceTextTurn(
       return;
     } catch (error) {
       // An aborted turn hands state back to whoever aborted it (cancel or hang-up).
+      novaSpeechDiag(`voice turn: failed: ${error instanceof Error ? error.message : String(error)}`);
       if (isTurnAbortedError(error) || params.signal?.aborted) throw error;
       voiceActivityController.appendError(sessionId, adapterId, 'voice_agent_send_failed', error instanceof Error ? error.message : 'send_failed');
       patchLocalVoiceState({ status: 'idle', sessionId, ...resolveLocalVoiceError(error, 'send_failed') });

@@ -435,6 +435,7 @@ async function stopDeviceSpeechRecognitionAndSend(sessionId: string): Promise<vo
   patchLocalVoiceState({ status: 'transcribing', error: null });
 
   const text = await trackInputShutdown(deviceSttController.stop(sessionId));
+  novaSpeechDiag(`voice turn: dictation stopped, ${text.length} chars for session ${sessionId}`);
   if (!text) {
     if (deviceSttController.isHandsFreeSession(sessionId) && isHandsFreeSttEnabled(storage.getState().settings)) {
       await startLocalVoiceInput(sessionId, 'device');
