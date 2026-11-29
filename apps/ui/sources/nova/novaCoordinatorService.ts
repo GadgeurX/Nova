@@ -109,6 +109,29 @@ async function createCoordinator(machine: Machine, now: Date): Promise<string> {
   return sessionId;
 }
 
+let coordinatorInFlight: Promise<Readonly<{ sessionId: string; created: boolean }>> | null = null;
+
+/**
+ * Today's coordinator, created only when it really does not exist: the session list may not be
+ * hydrated yet (fresh install, app just opened), so it is refreshed once before creating, and two
+ * quick sends share the same lookup instead of each spawning a session.
+ */
+function resolveTodaysCoordinator(now: Date): Promise<Readonly<{ sessionId: string; created: boolean }>> {
+  if (coordinatorInFlight) return coordinatorInFlight;
+  coordinatorInFlight = (async () => {
+    let found = findTodaysCoordinator(now);
+    if (!found.session) {
+      await sync.refreshSessions({ awaitSessionListHydration: true }).catch(() => undefined);
+      found = findTodaysCoordinator(now);
+    }
+    if (found.session) return { sessionId: found.session.id, created: false };
+    return { sessionId: await createCoordinator(found.machine, now), created: true };
+  })().finally(() => {
+    coordinatorInFlight = null;
+  });
+  return coordinatorInFlight;
+}
+
 export type NovaCoordinatorSend = Readonly<{
   sessionId: string;
   created: boolean;
@@ -124,10 +147,7 @@ export async function sendToNovaCoordinator(params: Readonly<{ text: string; fro
   const text = params.text.trim();
   if (!text) throw new NovaCoordinatorError('empty_message');
   const now = params.now ?? new Date();
-  const found = findTodaysCoordinator(now);
-  let sessionId = found.session?.id ?? null;
-  const created = !sessionId;
-  if (!sessionId) sessionId = await createCoordinator(found.machine, now);
+  const { sessionId, created } = await resolveTodaysCoordinator(now);
   writeRecord({ sessionId, day: localDayKey(now) });
 
   sync.onSessionVisible(sessionId);
