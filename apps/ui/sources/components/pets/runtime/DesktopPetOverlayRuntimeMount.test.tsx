@@ -313,6 +313,53 @@ describe('DesktopPetOverlayRuntimeMount', () => {
         expect((desktopRuntimeProps.calls[0]?.window as { height: number }).height).toBeLessThan(208);
     });
 
+    it('hides the desktop overlay while the Nova main window is focused and shows it once the app loses focus', async () => {
+        vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+        const focus = { current: true };
+        const hostListeners = new Map<string, Set<() => void>>();
+        const previousDocument = (globalThis as Partial<{ document: unknown }>).document;
+        (globalThis as unknown as { document: unknown }).document = {
+            visibilityState: 'visible',
+            hasFocus: () => focus.current,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+        };
+        (globalThis as unknown as { window: unknown }).window = {
+            addEventListener: (type: string, listener: () => void) => {
+                if (!hostListeners.has(type)) hostListeners.set(type, new Set());
+                hostListeners.get(type)!.add(listener);
+            },
+            removeEventListener: (type: string, listener: () => void) => {
+                hostListeners.get(type)?.delete(listener);
+            },
+        };
+        try {
+            const { DesktopPetOverlayRuntimeMount } = await import('./DesktopPetOverlayRuntimeMount');
+
+            await renderScreen(<DesktopPetOverlayRuntimeMount />);
+            expect(desktopRuntimeProps.calls.at(-1)).toMatchObject({ visible: false });
+
+            await act(async () => {
+                focus.current = false;
+                for (const listener of hostListeners.get('blur') ?? []) listener();
+            });
+            expect(desktopRuntimeProps.calls.at(-1)).toMatchObject({ visible: true });
+
+            await act(async () => {
+                focus.current = true;
+                for (const listener of hostListeners.get('focus') ?? []) listener();
+            });
+            expect(desktopRuntimeProps.calls.at(-1)).toMatchObject({ visible: false });
+        } finally {
+            vi.unstubAllEnvs();
+            if (previousDocument === undefined) {
+                delete (globalThis as Partial<{ document: unknown }>).document;
+            } else {
+                (globalThis as unknown as { document: unknown }).document = previousDocument;
+            }
+        }
+    });
+
     it('sizes the compact desktop overlay window from the local companion size scale', async () => {
         activityState.current = {
             state: 'idle',

@@ -23,6 +23,9 @@ import { resolveServerIdForSessionIdFromLocalCache } from '@/sync/runtime/orches
 import { useLocalSettings, useSettings } from '@/sync/domains/state/storage';
 import { fireAndForget } from '@/utils/system/fireAndForget';
 import { isTauriDesktop } from '@/utils/platform/tauri';
+import { isTauriMainWindowActivelyViewed } from '@/desktop/window/isTauriMainWindowActivelyViewed';
+import { subscribeToRuntimeActiveChange } from '@/utils/runtime/isRuntimeActive';
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 
 const EMPTY_DESKTOP_PET_ACTIVITY: PetCompanionActivityState = {
     state: 'idle',
@@ -83,6 +86,19 @@ function useDesktopPetOverlayMainWindowRequests(): void {
     }, [actionExecutor]);
 }
 
+function subscribeToMainWindowFocus(listener: () => void): () => void {
+    return subscribeToRuntimeActiveChange(listener, { includeWindowFocus: true });
+}
+
+/** Whether the main Nova window is the one being looked at (visible and focused). */
+function useMainWindowActivelyViewed(): boolean {
+    return React.useSyncExternalStore(
+        subscribeToMainWindowFocus,
+        isTauriMainWindowActivelyViewed,
+        isTauriMainWindowActivelyViewed,
+    );
+}
+
 export function DesktopPetOverlayRuntimeMount(): React.ReactElement | null {
     if (Platform.OS !== 'web' || !isTauriDesktop() || isDesktopPetOverlayWindowContext()) {
         return null;
@@ -137,7 +153,11 @@ function TauriDesktopPetOverlayActivityRuntimeMount(props: Readonly<{
 }>): React.ReactElement {
     const activity = usePetCompanionActivityState();
     useDesktopPetOverlayMainWindowRequests();
-    const visible = shouldShowDesktopPetOverlay({ policy: props.policy, activity });
+    const mainWindowViewed = useMainWindowActivelyViewed();
+    // Nova builds: the overlay keeps you company outside the app, so it steps aside while the main
+    // window is focused and comes back as soon as another app takes focus.
+    const visible = shouldShowDesktopPetOverlay({ policy: props.policy, activity })
+        && !(isNovaVoiceBuild() && mainWindowViewed);
     const expanded = activity.trayItems.length > 0;
     const nativeMouseTrackingEnabled =
         visible
