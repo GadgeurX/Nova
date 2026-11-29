@@ -599,6 +599,25 @@ function plural({
 }
 
 export const zhHans: TranslationStructure = {
+  // Nova (fork) voice options.
+  nova: {
+    voice: {
+      groupTitle: "Nova 语音",
+      groupFooter: "此设备的设置。关闭某个选项即可恢复 Happier 的原始行为。",
+      liveTextTitle: "实时文字",
+      liveTextSubtitle: "说话时在输入栏中显示听写内容",
+      handsFreeTitle: "Whisper 免提",
+      handsFreeSubtitle: "停止说话时发送，并在回复后重新聆听",
+      silenceTitle: "静音延迟（毫秒）",
+      interruptTitle: "说话即可打断回复",
+      interruptSubtitle: "尚无回声消除：请使用耳机",
+      sentenceTitle: "逐句朗读",
+      sentenceSubtitle: "回复从第一句开始播放",
+      edgeTitle: "Edge 语音（Henri）",
+      edgeActive: "已启用",
+      edgeUse: "使用",
+    },
+  },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',
         entrySubtitle: 'Discover and control app shortcuts',

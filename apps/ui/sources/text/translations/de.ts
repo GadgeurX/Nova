@@ -417,6 +417,25 @@ function plural({ count, singular, plural }: { count: number; singular: string; 
  * - New translation keys must be added to ALL language files
  */
 export const de: TranslationStructure = {
+  // Nova (fork) voice options.
+  nova: {
+    voice: {
+      groupTitle: "Nova-Stimme",
+      groupFooter: "Einstellungen dieses Geräts. Eine deaktivierte Option stellt das ursprüngliche Happier-Verhalten wieder her.",
+      liveTextTitle: "Live-Text",
+      liveTextSubtitle: "Zeigt dein Diktat beim Sprechen in der Eingabeleiste",
+      handsFreeTitle: "Freihändig mit Whisper",
+      handsFreeSubtitle: "Sendet, wenn du aufhörst zu sprechen, und hört nach der Antwort wieder zu",
+      silenceTitle: "Stille-Verzögerung (ms)",
+      interruptTitle: "Antwort durch Sprechen unterbrechen",
+      interruptSubtitle: "Noch keine Echounterdrückung: mit Kopfhörern verwenden",
+      sentenceTitle: "Satzweise Wiedergabe",
+      sentenceSubtitle: "Die Antwort wird ab dem ersten Satz abgespielt",
+      edgeTitle: "Edge-Stimme (Henri)",
+      edgeActive: "Aktiv",
+      edgeUse: "Verwenden",
+    },
+  },
     settingsKeyboard: {
         title: 'Tastenkürzel',
         entrySubtitle: 'App-Kürzel entdecken und steuern',

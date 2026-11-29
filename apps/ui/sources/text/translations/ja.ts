@@ -584,6 +584,25 @@ const settingsSessionHandoffTranslationExtensions = {
 } as const;
 
 export const ja: TranslationStructure = {
+  // Nova (fork) voice options.
+  nova: {
+    voice: {
+      groupTitle: "Nova の音声",
+      groupFooter: "このデバイスの設定です。オプションをオフにすると Happier 本来の動作に戻ります。",
+      liveTextTitle: "ライブテキスト",
+      liveTextSubtitle: "話している間、入力欄に音声入力を表示します",
+      handsFreeTitle: "Whisper でハンズフリー",
+      handsFreeSubtitle: "話し終えると送信し、返答の後に再び聞き取ります",
+      silenceTitle: "無音の待ち時間（ミリ秒）",
+      interruptTitle: "話して返答を中断",
+      interruptSubtitle: "エコーキャンセルは未対応です：ヘッドホンを使用してください",
+      sentenceTitle: "一文ずつ再生",
+      sentenceSubtitle: "返答は最初の文から再生されます",
+      edgeTitle: "Edge の音声（Henri）",
+      edgeActive: "有効",
+      edgeUse: "使用",
+    },
+  },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',
         entrySubtitle: 'Discover and control app shortcuts',

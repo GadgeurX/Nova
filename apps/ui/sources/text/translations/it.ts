@@ -599,6 +599,25 @@ function plural({
  * Must match the exact structure of the English translations
  */
 export const it: TranslationStructure = {
+  // Nova (fork) voice options.
+  nova: {
+    voice: {
+      groupTitle: "Voce di Nova",
+      groupFooter: "Impostazioni di questo dispositivo. Disattivare un’opzione ripristina il comportamento originale di Happier.",
+      liveTextTitle: "Testo in diretta",
+      liveTextSubtitle: "Mostra la dettatura nella barra dei messaggi mentre parli",
+      handsFreeTitle: "Mani libere con Whisper",
+      handsFreeSubtitle: "Invia quando smetti di parlare e riascolta dopo la risposta",
+      silenceTitle: "Ritardo di silenzio (ms)",
+      interruptTitle: "Interrompi la risposta parlando",
+      interruptSubtitle: "Nessuna cancellazione dell’eco per ora: usa le cuffie",
+      sentenceTitle: "Lettura frase per frase",
+      sentenceSubtitle: "La risposta viene letta dalla prima frase",
+      edgeTitle: "Voce Edge (Henri)",
+      edgeActive: "Attiva",
+      edgeUse: "Usa",
+    },
+  },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',
         entrySubtitle: 'Discover and control app shortcuts',

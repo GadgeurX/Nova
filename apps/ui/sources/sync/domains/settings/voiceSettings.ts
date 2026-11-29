@@ -1,4 +1,5 @@
 import { DEFAULT_AGENT_ID } from '@happier-dev/agents';
+import { withNovaTtsDefault } from './novaVoiceDefaults';
 import { z } from 'zod';
 import { SecretStringSchema } from '../../encryption/secretSettings';
 import { DEFAULT_ELEVENLABS_VOICE_ID } from '@/realtime/elevenlabs/defaults';
@@ -273,14 +274,21 @@ export const VoiceSettingsSchema = z.object({
 
 export type VoiceSettings = z.infer<typeof VoiceSettingsSchema>;
 
-export const voiceSettingsDefaults: VoiceSettings = VoiceSettingsSchema.parse({});
+function withNovaVoiceDefaults(base: VoiceSettings, rawAdapters: unknown): VoiceSettings {
+  const raw = rawAdapters && typeof rawAdapters === 'object' ? (rawAdapters as Record<string, unknown>) : {};
+  base.adapters.local_direct = withNovaTtsDefault(base.adapters.local_direct, raw.local_direct);
+  base.adapters.local_conversation = withNovaTtsDefault(base.adapters.local_conversation, raw.local_conversation);
+  return base;
+}
+
+export const voiceSettingsDefaults: VoiceSettings = withNovaVoiceDefaults(VoiceSettingsSchema.parse({}), null);
 
 // Tolerant parsing: keep valid sub-fields, drop invalid ones to defaults.
 export function voiceSettingsParse(input: unknown): VoiceSettings {
   // Important: `voiceSettingsDefaults` contains nested objects. We must not shallow-clone and then
   // mutate nested fields, otherwise parsing can accidentally mutate global defaults.
   const base = VoiceSettingsSchema.parse({});
-  if (!input || typeof input !== 'object') return base;
+  if (!input || typeof input !== 'object') return withNovaVoiceDefaults(base, null);
 
   const raw = input as Record<string, unknown>;
 
@@ -374,7 +382,7 @@ export function voiceSettingsParse(input: unknown): VoiceSettings {
     if (lc) base.adapters.local_conversation = lc;
   }
 
-  return base;
+  return withNovaVoiceDefaults(base, raw.adapters);
 }
 
 const REMOVE = Symbol('remove');

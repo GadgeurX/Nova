@@ -8,6 +8,7 @@ import { t } from '@/text';
 import { LocalVoiceTtsGroup } from '@/voice/settings/panels/localTts/LocalVoiceTtsGroup';
 import { LocalVoiceSttGroup } from '@/voice/settings/panels/localStt/LocalVoiceSttGroup';
 import { LocalVoiceHandsFreeGroup } from '@/voice/settings/panels/localStt/LocalVoiceHandsFreeGroup';
+import { NovaVoiceSettingsGroup } from '@/voice/nova/NovaVoiceSettingsGroup';
 import { fireAndForget } from '@/utils/system/fireAndForget';
 
 export function LocalDirectSection(props: {
@@ -46,6 +47,8 @@ export function LocalDirectSection(props: {
         networkTimeoutMs={cfg.networkTimeoutMs}
         popoverBoundaryRef={props.popoverBoundaryRef}
       />
+
+      <NovaVoiceSettingsGroup cfgStt={cfg.stt} tts={cfg.tts} setTts={(next) => setCfg({ tts: next })} />
 
       <ItemGroup>
         <Item

@@ -417,6 +417,25 @@ function plural({ count, singular, plural }: { count: number; singular: string; 
  * - New translation keys must be added to ALL language files
  */
 export const fr: TranslationStructure = {
+  // Nova (fork) voice options.
+  nova: {
+    voice: {
+      groupTitle: "Voix Nova",
+      groupFooter: "Réglages de cet appareil. Désactiver une option rend le comportement d’origine d’Happier.",
+      liveTextTitle: "Texte en direct",
+      liveTextSubtitle: "Affiche la dictée dans la barre de saisie pendant que tu parles",
+      handsFreeTitle: "Mains libres avec Whisper",
+      handsFreeSubtitle: "Envoie quand tu t’arrêtes de parler et réécoute après la réponse",
+      silenceTitle: "Délai de silence (ms)",
+      interruptTitle: "Couper la réponse en parlant",
+      interruptSubtitle: "Pas encore d’annulation d’écho : à utiliser avec un casque",
+      sentenceTitle: "Lecture phrase par phrase",
+      sentenceSubtitle: "La réponse est lue dès sa première phrase",
+      edgeTitle: "Voix Edge (Henri)",
+      edgeActive: "Activée",
+      edgeUse: "Utiliser",
+    },
+  },
     settingsKeyboard: {
         title: 'Raccourcis clavier',
         entrySubtitle: 'Découvre et configure les raccourcis de l’app',

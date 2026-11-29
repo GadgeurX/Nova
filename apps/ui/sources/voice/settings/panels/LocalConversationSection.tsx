@@ -19,6 +19,7 @@ import { t } from '@/text';
 import { fireAndForget } from '@/utils/system/fireAndForget';
 import { LocalVoiceSttGroup } from '@/voice/settings/panels/localStt/LocalVoiceSttGroup';
 import { LocalVoiceHandsFreeGroup } from '@/voice/settings/panels/localStt/LocalVoiceHandsFreeGroup';
+import { NovaVoiceSettingsGroup } from '@/voice/nova/NovaVoiceSettingsGroup';
 import { LocalVoiceTtsGroup } from '@/voice/settings/panels/localTts/LocalVoiceTtsGroup';
 import { resetGlobalVoiceAgentPersistence } from '@/voice/agent/resetGlobalVoiceAgentPersistence';
 import { canAgentResume } from '@/agents/runtime/resumeCapabilities';
@@ -274,6 +275,8 @@ export function LocalConversationSection(props: {
         networkTimeoutMs={cfg.networkTimeoutMs}
         popoverBoundaryRef={props.popoverBoundaryRef}
       />
+
+      <NovaVoiceSettingsGroup cfgStt={cfg.stt} tts={cfg.tts} setTts={(next) => setCfg({ tts: next })} />
 
       {cfg.conversationMode === 'agent' ? (
         <>

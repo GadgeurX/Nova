@@ -616,6 +616,25 @@ function plural({
  * Must match the exact structure of the English translations
  */
 export const ru: TranslationStructure = {
+  // Nova (fork) voice options.
+  nova: {
+    voice: {
+      groupTitle: "Голос Nova",
+      groupFooter: "Настройки этого устройства. Отключение параметра возвращает исходное поведение Happier.",
+      liveTextTitle: "Текст в реальном времени",
+      liveTextSubtitle: "Показывает диктовку в строке ввода, пока вы говорите",
+      handsFreeTitle: "Без рук с Whisper",
+      handsFreeSubtitle: "Отправляет, когда вы замолкаете, и снова слушает после ответа",
+      silenceTitle: "Задержка тишины (мс)",
+      interruptTitle: "Прерывать ответ голосом",
+      interruptSubtitle: "Пока без эхоподавления: используйте наушники",
+      sentenceTitle: "Чтение по предложениям",
+      sentenceSubtitle: "Ответ начинает звучать с первого предложения",
+      edgeTitle: "Голос Edge (Henri)",
+      edgeActive: "Активен",
+      edgeUse: "Использовать",
+    },
+  },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',
         entrySubtitle: 'Discover and control app shortcuts',

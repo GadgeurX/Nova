@@ -415,6 +415,25 @@ function plural({ count, singular, plural }: { count: number; singular: string; 
  * - New translation keys must be added to ALL language files
  */
 export const en = {
+  // Nova (fork) voice options.
+  nova: {
+    voice: {
+      groupTitle: "Nova voice",
+      groupFooter: "Settings of this device. Turning an option off restores the original Happier behavior.",
+      liveTextTitle: "Live text",
+      liveTextSubtitle: "Shows your dictation in the message bar while you speak",
+      handsFreeTitle: "Hands-free with Whisper",
+      handsFreeSubtitle: "Sends when you stop talking and listens again after the reply",
+      silenceTitle: "Silence delay (ms)",
+      interruptTitle: "Interrupt the reply by speaking",
+      interruptSubtitle: "No echo cancellation yet: use headphones",
+      sentenceTitle: "Sentence-by-sentence playback",
+      sentenceSubtitle: "The reply starts playing from its first sentence",
+      edgeTitle: "Edge voice (Henri)",
+      edgeActive: "Active",
+      edgeUse: "Use",
+    },
+  },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',
         entrySubtitle: 'Discover and control app shortcuts',

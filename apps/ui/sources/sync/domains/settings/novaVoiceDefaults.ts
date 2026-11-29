@@ -1,0 +1,58 @@
+/**
+ * Nova: default TTS of the local voice adapters in Nova builds (`EXPO_PUBLIC_NOVA_VOICE_DEFAULTS=1`).
+ * Only defaults change: a TTS the user already configured (any stored `tts.provider`) is kept as is.
+ * Without the build flag (official Happier) nothing changes.
+ */
+export const NOVA_EDGE_TTS = Object.freeze({
+  baseUrl: 'https://nova.tail9bf1b2.ts.net/tts-edge/v1',
+  model: 'tts-1',
+  voice: 'fr-FR-HenriNeural',
+  format: 'mp3' as const,
+});
+
+type TtsLike = {
+  provider: string;
+  openaiCompat: { baseUrl: string | null; model: string; voice: string; format: 'mp3' | 'wav' };
+};
+
+export function applyNovaEdgeTts<T extends TtsLike>(tts: T): T {
+  return {
+    ...tts,
+    provider: 'openai_compat',
+    openaiCompat: {
+      ...tts.openaiCompat,
+      baseUrl: NOVA_EDGE_TTS.baseUrl,
+      model: NOVA_EDGE_TTS.model,
+      voice: NOVA_EDGE_TTS.voice,
+      format: NOVA_EDGE_TTS.format,
+    },
+  };
+}
+
+export function isNovaEdgeTts(tts: TtsLike | null | undefined): boolean {
+  return tts?.provider === 'openai_compat'
+    && (tts.openaiCompat.baseUrl ?? '').replace(/\/+$/u, '') === NOVA_EDGE_TTS.baseUrl
+    && tts.openaiCompat.voice === NOVA_EDGE_TTS.voice;
+}
+
+function hasStoredTtsChoice(rawAdapter: unknown): boolean {
+  if (!rawAdapter || typeof rawAdapter !== 'object') return false;
+  const tts = (rawAdapter as Record<string, unknown>).tts;
+  if (!tts || typeof tts !== 'object') return false;
+  // The current shape stores `provider`; the legacy flat shape stores `baseUrl` / `useDeviceTts`.
+  return ['provider', 'baseUrl', 'useDeviceTts'].some((key) => key in (tts as Record<string, unknown>));
+}
+
+export function isNovaVoiceDefaultsBuild(): boolean {
+  return process.env.EXPO_PUBLIC_NOVA_VOICE_DEFAULTS === '1';
+}
+
+/** The adapter with the Nova TTS default when its stored settings hold no TTS choice. */
+export function withNovaTtsDefault<A extends { tts: TtsLike }>(
+  adapter: A,
+  rawAdapter: unknown,
+  novaBuild: boolean = isNovaVoiceDefaultsBuild(),
+): A {
+  if (!novaBuild || hasStoredTtsChoice(rawAdapter)) return adapter;
+  return { ...adapter, tts: applyNovaEdgeTts(adapter.tts) };
+}

@@ -591,6 +591,25 @@ function plural({ count, singular, plural }: { count: number; singular: string; 
  * Must match the exact structure of the English translations
  */
 export const ca: TranslationStructure = {
+  // Nova (fork) voice options.
+  nova: {
+    voice: {
+      groupTitle: "Veu de Nova",
+      groupFooter: "Configuració d’aquest dispositiu. Desactivar una opció restaura el comportament original de Happier.",
+      liveTextTitle: "Text en directe",
+      liveTextSubtitle: "Mostra el teu dictat a la barra de missatges mentre parles",
+      handsFreeTitle: "Mans lliures amb Whisper",
+      handsFreeSubtitle: "Envia quan deixes de parlar i torna a escoltar després de la resposta",
+      silenceTitle: "Retard de silenci (ms)",
+      interruptTitle: "Interromp la resposta parlant",
+      interruptSubtitle: "Encara sense cancel·lació d’eco: fes servir auriculars",
+      sentenceTitle: "Lectura frase a frase",
+      sentenceSubtitle: "La resposta es llegeix des de la primera frase",
+      edgeTitle: "Veu Edge (Henri)",
+      edgeActive: "Activa",
+      edgeUse: "Utilitza",
+    },
+  },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',
         entrySubtitle: 'Discover and control app shortcuts',
