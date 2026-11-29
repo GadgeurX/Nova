@@ -452,9 +452,10 @@ export const de: TranslationStructure = {
       groupFooter: "iPhone: in der App ausgeblendet, außerhalb sichtbar (Live-Aktivität und testweise Bild-in-Bild).",
       pipTitle: "Schwebender Begleiter (Test)",
       pipSubtitle: "Zeigt das Haustier im Bild-in-Bild, wenn du die App verlässt",
+      stateIdle: "In Ruhe",
       stateRunning: "Arbeitet",
-      stateWaiting: "Wartet auf dich",
-      stateFailed: "Fehlgeschlagen",
+      stateWaiting: "Wartet auf deine Antwort",
+      stateFailed: "Fehler",
       stateReview: "Zu prüfen",
     },
     voice: {

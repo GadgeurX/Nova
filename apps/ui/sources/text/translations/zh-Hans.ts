@@ -634,9 +634,10 @@ export const zhHans: TranslationStructure = {
       groupFooter: "iPhone：在应用内隐藏，在应用外显示（实时活动，以及试用的画中画）。",
       pipTitle: "悬浮伙伴（试用）",
       pipSubtitle: "离开应用时以画中画显示宠物",
+      stateIdle: "休息中",
       stateRunning: "工作中",
-      stateWaiting: "等待你",
-      stateFailed: "失败",
+      stateWaiting: "等待你的回复",
+      stateFailed: "错误",
       stateReview: "待审阅",
     },
     voice: {

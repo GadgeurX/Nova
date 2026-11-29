@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import os
 import UIKit
 
 /// Picture in Picture showing the animated pet, started automatically when the app goes to the
@@ -9,6 +10,9 @@ final class NovaCompanionPip: NSObject, AVPictureInPictureControllerDelegate {
   private var sourceView: UIView?
   private var contentController: UIViewController?
   private let imageView = UIImageView()
+  private let stateLabel = UILabel()
+  private let titleLabel = UILabel()
+  private static let log = Logger(subsystem: "fr.gadgeurx.nova", category: "NovaCompanion")
   private var possibleObservation: NSKeyValueObservation?
   private(set) var lastError: String?
   var onStatus: ((String, String?) -> Void)?
@@ -36,11 +40,8 @@ final class NovaCompanionPip: NSObject, AVPictureInPictureControllerDelegate {
 
     let content = AVPictureInPictureVideoCallViewController()
     content.preferredContentSize = size
-    imageView.contentMode = .scaleAspectFit
-    imageView.frame = content.view.bounds
-    imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    content.view.backgroundColor = .clear
-    content.view.addSubview(imageView)
+    content.view.backgroundColor = UIColor(white: 0.08, alpha: 1)
+    layOut(in: content.view)
 
     let pip = AVPictureInPictureController(
       contentSource: .init(activeVideoCallSourceView: source, contentViewController: content)
@@ -55,6 +56,47 @@ final class NovaCompanionPip: NSObject, AVPictureInPictureControllerDelegate {
     contentController = content
     controller = pip
     return nil
+  }
+
+  /// Pet centered on top, a short state line and the session title below, on a plain dark background.
+  private func layOut(in view: UIView) {
+    imageView.contentMode = .scaleAspectFit
+    imageView.layer.magnificationFilter = .nearest
+
+    stateLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+    stateLabel.textColor = .white
+    titleLabel.font = .systemFont(ofSize: 11)
+    titleLabel.textColor = UIColor(white: 0.75, alpha: 1)
+    for label in [stateLabel, titleLabel] {
+      label.textAlignment = .center
+      label.numberOfLines = 1
+      label.lineBreakMode = .byTruncatingTail
+      label.adjustsFontSizeToFitWidth = true
+      label.minimumScaleFactor = 0.8
+    }
+
+    let stack = UIStackView(arrangedSubviews: [imageView, stateLabel, titleLabel])
+    stack.axis = .vertical
+    stack.alignment = .fill
+    stack.spacing = 2
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(stack)
+    imageView.setContentHuggingPriority(.defaultLow, for: .vertical)
+    imageView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+    NSLayoutConstraint.activate([
+      stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
+      stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -6),
+      stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
+      stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6),
+    ])
+  }
+
+  func showText(state: String, stateLabel text: String, title: String) {
+    stateLabel.text = text
+    titleLabel.text = title
+    titleLabel.isHidden = title.isEmpty
+    let background = UIApplication.shared.applicationState == .background
+    Self.log.notice("pip state=\(state, privacy: .public) background=\(background, privacy: .public) active=\(self.isActive, privacy: .public)")
   }
 
   func disable() {

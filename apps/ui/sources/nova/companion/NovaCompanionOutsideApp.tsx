@@ -15,7 +15,7 @@ import { fireAndForget } from '@/utils/system/fireAndForget';
 import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 
 import { useNovaAppPrefs } from '../novaAppPrefs';
-import { buildNovaCompanionActivityContent } from './novaCompanionActivity';
+import { buildNovaCompanionActivityContent, buildNovaCompanionPipContent } from './novaCompanionActivity';
 import { novaCompanionNative } from './novaCompanionNative';
 
 const SPRITE_ROWS = PET_ANIMATION_ROWS_V1.map((row) => ({
@@ -91,13 +91,16 @@ function NovaCompanionActive(props: Readonly<{ source: SelectedPetPackageSource 
     };
   }, [native, spritesheet]);
 
-  const content = React.useMemo(() => buildNovaCompanionActivityContent(model, {
+  const labels = React.useMemo(() => ({
+    idle: t('nova.companion.stateIdle'),
     running: t('nova.companion.stateRunning'),
     waiting: t('nova.companion.stateWaiting'),
     failed: t('nova.companion.stateFailed'),
     review: t('nova.companion.stateReview'),
     fallbackTitle: petName || 'Nova',
-  }), [model, petName]);
+  }), [petName]);
+  const content = React.useMemo(() => buildNovaCompanionActivityContent(model, labels), [model, labels]);
+  const pipContent = React.useMemo(() => buildNovaCompanionPipContent(model, labels), [model, labels]);
 
   React.useEffect(() => {
     if (!native) return;
@@ -120,8 +123,8 @@ function NovaCompanionActive(props: Readonly<{ source: SelectedPetPackageSource 
 
   React.useEffect(() => {
     if (!native || !pipEnabled) return;
-    fireAndForget(native.setPipState(model.state), { tag: 'NovaCompanion.setPipState' });
-  }, [native, pipEnabled, model.state]);
+    fireAndForget(native.setPipContent(pipContent), { tag: 'NovaCompanion.setPipContent' });
+  }, [native, pipEnabled, pipContent]);
 
   return null;
 }

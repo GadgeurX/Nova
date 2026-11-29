@@ -18,6 +18,12 @@ struct NovaCompanionSpriteConfig: Record {
   @Field var rows: [NovaCompanionSpriteRow] = []
 }
 
+struct NovaCompanionPipContent: Record {
+  @Field var state: String = "idle"
+  @Field var stateLabel: String = ""
+  @Field var title: String = ""
+}
+
 struct NovaCompanionActivityContent: Record {
   @Field var state: String = "idle"
   @Field var stateLabel: String = ""
@@ -96,14 +102,16 @@ public final class NovaCompanionModule: Module {
         self.pip.disable()
         return nil
       }
-      if let error = self.pip.enable(size: CGSize(width: 192, height: 208)) { return error }
+      // Compact start size; iOS then keeps the size the user picks.
+      if let error = self.pip.enable(size: CGSize(width: 120, height: 150)) { return error }
       self.showPipFrames()
       return self.pip.lastError
     }.runOnQueue(.main)
 
-    AsyncFunction("setPipState") { (state: String) in
-      if self.pipState == state { return }
-      self.pipState = state
+    AsyncFunction("setPipContent") { (content: NovaCompanionPipContent) in
+      self.pip.showText(state: content.state, stateLabel: content.stateLabel, title: content.title)
+      if self.pipState == content.state { return }
+      self.pipState = content.state
       self.showPipFrames()
     }.runOnQueue(.main)
 

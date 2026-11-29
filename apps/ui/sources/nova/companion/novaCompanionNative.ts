@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
 
-import type { NovaCompanionActivityContent } from './novaCompanionActivity';
+import type { NovaCompanionActivityContent, NovaCompanionPipContent } from './novaCompanionActivity';
 
 export type NovaCompanionSpriteConfig = Readonly<{
   uri: string;
@@ -19,7 +19,7 @@ type NovaCompanionNativeModule = Readonly<{
   endActivity(): Promise<void>;
   pipSupported(): boolean;
   setPipEnabled(enabled: boolean): Promise<string | null>;
-  setPipState(state: string): Promise<void>;
+  setPipContent(content: NovaCompanionPipContent): Promise<void>;
   addListener(event: 'onPipStatus', listener: (status: NovaCompanionPipStatus) => void): EventSubscription;
 }>;
 

@@ -634,9 +634,10 @@ export const it: TranslationStructure = {
       groupFooter: "iPhone: nascosto nell’app, visibile fuori (attività in tempo reale e, in prova, Picture in Picture).",
       pipTitle: "Compagno fluttuante (prova)",
       pipSubtitle: "Mostra l’animale in Picture in Picture quando esci dall’app",
+      stateIdle: "A riposo",
       stateRunning: "Al lavoro",
-      stateWaiting: "Ti aspetta",
-      stateFailed: "Non riuscito",
+      stateWaiting: "Aspetta la tua risposta",
+      stateFailed: "Errore",
       stateReview: "Da rivedere",
     },
     voice: {

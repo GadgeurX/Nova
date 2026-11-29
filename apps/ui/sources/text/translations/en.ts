@@ -450,9 +450,10 @@ export const en = {
       groupFooter: "iPhone: hidden in the app, shown outside it (Live Activity and, as a trial, Picture in Picture).",
       pipTitle: "Floating companion (trial)",
       pipSubtitle: "Shows the pet in Picture in Picture when you leave the app",
+      stateIdle: "Resting",
       stateRunning: "Working",
-      stateWaiting: "Waiting for you",
-      stateFailed: "Failed",
+      stateWaiting: "Waiting for your reply",
+      stateFailed: "Error",
       stateReview: "To review",
     },
     voice: {

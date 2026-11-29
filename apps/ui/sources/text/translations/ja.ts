@@ -619,9 +619,10 @@ export const ja: TranslationStructure = {
       groupFooter: "iPhone：アプリ内では非表示、アプリ外で表示（ライブアクティビティと、試験的にピクチャ・イン・ピクチャ）。",
       pipTitle: "フローティングコンパニオン（試験）",
       pipSubtitle: "アプリを離れるとペットをピクチャ・イン・ピクチャで表示します",
+      stateIdle: "休憩中",
       stateRunning: "作業中",
-      stateWaiting: "あなたを待っています",
-      stateFailed: "失敗",
+      stateWaiting: "返信を待っています",
+      stateFailed: "エラー",
       stateReview: "レビュー待ち",
     },
     voice: {
