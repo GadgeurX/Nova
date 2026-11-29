@@ -470,6 +470,27 @@ describe('sendVoiceSessionComposerText', () => {
     });
   });
 
+  it('retires an acknowledged Nova turn whose transcript commit conflicts instead of leaving it ambiguous', async () => {
+    vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+    try {
+      const port = createAcceptedPendingPort();
+      port.markPendingDeliveryHandled.mockRejectedValueOnce(new Error('Failed to mark pending delivery handled (409)'));
+      const dismissPendingDelivery = vi.fn(async () => undefined);
+      const result = await submitDurableVoiceTextTurn({
+        conversationSessionId: 'voice-s1',
+        text: 'Quelle heure est-il ?',
+        localId: 'voice-local-2',
+        pendingPort: { ...port, dismissPendingDelivery },
+        dispatch: vi.fn(async () => undefined),
+      });
+      expect(result).toMatchObject({ ok: true, localId: 'voice-local-2', disposition: 'handoff_acknowledged' });
+      expect(dismissPendingDelivery).toHaveBeenCalledWith({ conversationSessionId: 'voice-s1', localId: 'voice-local-2' });
+      expect(port.blockPendingDelivery).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('blocks an unknown-effect adapter failure as uncertain while retaining ambiguous semantics', async () => {
     const store = createVoiceSessionBindingStore();
     store.getState().bind({

@@ -114,7 +114,7 @@ async function dispatchVoiceTextTurn(
         await dispatchVoiceTextTurn({ ...params, durableDispatch }, playbackEpoch);
       },
     });
-    novaSpeechDiag(`voice turn: durable result ok=${result.ok} ${result.ok ? `disposition=${result.disposition}` : `reason=${result.reason}`}`);
+    novaSpeechDiag(`voice turn: durable result ok=${result.ok} ${result.ok ? `disposition=${result.disposition}` : `reason=${result.reason}`}${result.message ? ` message=${result.message}` : ''}`);
     if (!result.ok) throw new Error(result.message ?? result.reason);
     if (result.disposition === 'settled') return;
     if (result.disposition !== 'handoff_acknowledged') {

@@ -270,6 +270,25 @@ fn apply_pet_overlay_macos_mouse_settings<R: Runtime>(
 #[cfg(all(target_os = "macos", nova_app))]
 pub(crate) fn apply_nova_pet_overlay_over_full_screen(ns_window: &objc2_app_kit::NSWindow) {
     use objc2_app_kit::NSWindowCollectionBehavior as B;
+    // macOS only lets a regular app's window onto another app's full-screen Space when it is a
+    // non-activating panel: turn the pet's window into an NSPanel once (as tauri-nspanel does).
+    if let Some(panel_class) = objc2::runtime::AnyClass::get(c"NSPanel") {
+        use objc2::runtime::NSObjectProtocol;
+        if !ns_window.isKindOfClass(panel_class) {
+            unsafe {
+                objc2::ffi::object_setClass(
+                    ns_window as *const objc2_app_kit::NSWindow as *mut objc2::runtime::AnyObject,
+                    panel_class,
+                );
+            }
+        }
+        ns_window.setStyleMask(
+            ns_window.styleMask() | objc2_app_kit::NSWindowStyleMask::NonactivatingPanel,
+        );
+        let panel: &objc2_app_kit::NSPanel = unsafe { &*(ns_window as *const objc2_app_kit::NSWindow).cast() };
+        panel.setFloatingPanel(true);
+        panel.setBecomesKeyOnlyIfNeeded(true);
+    }
     ns_window.setCollectionBehavior(
         B::CanJoinAllSpaces | B::FullScreenAuxiliary | B::Stationary | B::IgnoresCycle,
     );

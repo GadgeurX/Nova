@@ -3,6 +3,7 @@ import { randomUUID } from '@/platform/randomUUID';
 import { sync } from '@/sync/sync';
 import type { PendingMessageEnqueueResultV2 } from '@/sync/engine/pending/pendingQueueV2';
 import { isRpcMethodNotAvailableError } from '@happier-dev/protocol/rpcErrors';
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 
 import { voiceSessionBindingStore } from './voiceSessionBindingStore';
 import { resolveVoiceSessionComposerRouting } from './voiceSessionComposerRouting';
@@ -19,6 +20,11 @@ export type VoiceTextTurnPendingPort = Readonly<{
     reason: 'provider_unavailable_before_acceptance' | 'delivery_outcome_uncertain';
   }>) => Promise<void>;
   markPendingDeliveryHandled: (params: Readonly<{
+    conversationSessionId: string;
+    localId: string;
+  }>) => Promise<void>;
+  /** Retires the row without committing it again (Nova: the transcript already holds the turn). */
+  dismissPendingDelivery?: (params: Readonly<{
     conversationSessionId: string;
     localId: string;
   }>) => Promise<void>;
@@ -49,6 +55,8 @@ export const voiceTextTurnPendingPort: VoiceTextTurnPendingPort = {
     await sync.blockPendingDelivery(conversationSessionId, localId, reason),
   markPendingDeliveryHandled: async ({ conversationSessionId, localId }) =>
     await sync.markPendingDeliveryHandled(conversationSessionId, localId),
+  dismissPendingDelivery: async ({ conversationSessionId, localId }) =>
+    await sync.dismissPendingDelivery(conversationSessionId, localId),
 };
 
 export async function submitDurableVoiceTextTurn(params: Readonly<{
@@ -133,6 +141,25 @@ export async function submitDurableVoiceTextTurn(params: Readonly<{
     const message = error instanceof Error && error.message.trim().length > 0
       ? error.message
       : undefined;
+    // Nova: the voice agent acknowledged the turn (it answered), and its run already committed the
+    // user transcript under this localId, so committing the Pending row again conflicts. The outcome
+    // is not uncertain: retire the row instead of leaving it blocked as "ambiguous".
+    if (handoffAcknowledged && isNovaVoiceBuild() && pendingPort.dismissPendingDelivery) {
+      try {
+        await pendingPort.dismissPendingDelivery({
+          conversationSessionId: params.conversationSessionId,
+          localId,
+        });
+        return {
+          ok: true,
+          localId,
+          disposition: 'handoff_acknowledged',
+          ...(message ? { message: `handled_failed_then_dismissed: ${message}` } : {}),
+        };
+      } catch {
+        // Fall through to the upstream blocked/ambiguous settlement.
+      }
+    }
     try {
       await pendingPort.blockPendingDelivery({
         conversationSessionId: params.conversationSessionId,
