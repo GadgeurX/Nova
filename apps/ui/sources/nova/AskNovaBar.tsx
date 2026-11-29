@@ -193,6 +193,12 @@ export function AskNovaBar() {
       ) : null}
 
       <View style={styles.links}>
+        {sessionId && !(reply.text || reply.working) ? (
+          <Pressable onPress={() => router.push(novaSessionHref(sessionId))} hitSlop={6} accessibilityRole="link" style={styles.artefactsLink}>
+            <Icon name="chat-circle" size={16} color={theme.colors.text.secondary} />
+            <Text style={styles.muted}>{t('nova.ask.openSession')}</Text>
+          </Pressable>
+        ) : null}
         <Pressable onPress={() => router.push('/nova/artefacts')} hitSlop={6} accessibilityRole="link" style={styles.artefactsLink}>
           <Icon name="file-text" size={16} color={theme.colors.text.secondary} />
           <Text style={styles.muted}>{t('nova.artefacts.title')}</Text>
