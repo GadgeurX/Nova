@@ -82,6 +82,9 @@ export class DaemonVoiceAgentClient implements VoiceAgentClient {
       retentionPolicy: params.retentionPolicy ?? 'ephemeral',
       runClass: 'long_lived',
       ioMode: 'streaming',
+      // The voice agent is the conversation, not a background task: its end is never reported back
+      // into the voice session (the account default would inject a "run cancelled" notice).
+      notifyParentOnCompletion: false,
       ...(params.resumeHandle ? { resumeHandle: params.resumeHandle } : {}),
       ...(chatModelId ? { chatModelId } : {}),
       ...(commitModelId ? { commitModelId } : {}),

@@ -136,6 +136,9 @@ describe('DaemonVoiceAgentClient', () => {
             retentionPolicy: 'resumable',
             ioMode: 'streaming',
             commitIsolation: true,
+            // The voice agent is the conversation itself: its end must not come back to the voice
+            // session as a "background task cancelled" notice, whatever the account default.
+            notifyParentOnCompletion: false,
           }),
         }),
       }),
