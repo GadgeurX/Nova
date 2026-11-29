@@ -89,9 +89,11 @@ const novaAppleSttController = createNovaAppleSttController({
   },
 });
 let novaAppleSpeechAvailable = false;
-void isNovaAppleSpeechAvailable().then((available) => {
-  novaAppleSpeechAvailable = available;
-});
+/** Asked when a voice turn starts: the desktop bridge is not ready when this module loads. */
+async function refreshNovaAppleSpeechAvailability(): Promise<void> {
+  if (!isNovaAppleSpeechSelected()) return;
+  novaAppleSpeechAvailable = await isNovaAppleSpeechAvailable().catch(() => false);
+}
 function isNovaAppleSttInUse(): boolean {
   return novaAppleSpeechAvailable && isNovaAppleSpeechSelected();
 }
@@ -703,6 +705,7 @@ export async function toggleLocalVoiceTurn(sessionId: string): Promise<void> {
   }
 
   if (current.status === 'idle' || current.status === 'speaking') {
+    await refreshNovaAppleSpeechAvailability();
     const settings = storage.getState().settings as any;
     const { config } = resolveLocalVoiceAdapterSettings(settings);
     prewarmLocalVoiceAgentOnConnect({ settings, config });

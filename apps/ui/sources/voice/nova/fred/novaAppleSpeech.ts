@@ -45,14 +45,19 @@ function readIosModule(): IosNovaSpeechModule | null {
   return iosModule;
 }
 
-let macAvailable: Promise<boolean> | null = null;
+let macAvailable = false;
 
-/** Whether Fred's dictation can run here (iPhone with the module, Mac app built with it). */
+/**
+ * Whether Fred's dictation can run here (iPhone with the module, Mac app built with it). Only a "yes"
+ * is kept: an early "no" (desktop host not ready yet) is asked again next time.
+ */
 export async function isNovaAppleSpeechAvailable(): Promise<boolean> {
   const ios = readIosModule();
   if (ios) return ios.isAvailable(LOCALE);
   if (Platform.OS !== 'web' || !isTauriDesktop()) return false;
-  macAvailable ??= invokeTauri<boolean>('nova_speech_is_available', { locale: LOCALE }).catch(() => false);
+  if (!macAvailable) {
+    macAvailable = await invokeTauri<boolean>('nova_speech_is_available', { locale: LOCALE }).catch(() => false);
+  }
   return macAvailable;
 }
 
