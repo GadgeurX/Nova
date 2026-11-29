@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Platform } from 'react-native';
 
 import { useUnistyles } from 'react-native-unistyles';
 
@@ -15,6 +16,7 @@ import { resolveConfiguredLocalSttProvider, resolveEffectiveLocalSttProvider } f
 
 import { clampNovaSilenceMs } from './energyEndpointDetector';
 import { isNovaWebMicCaptureSupported } from './novaWebMicCapture';
+import { setNovaAppPrefs, useNovaAppPrefs } from '@/nova/novaAppPrefs';
 import { setNovaVoicePrefs, useNovaVoicePrefs, type NovaSpeechMode, type NovaSttEngine } from './novaVoicePrefs';
 
 type LocalTts = VoiceSettings['adapters']['local_conversation']['tts'];
@@ -38,6 +40,7 @@ export function NovaVoiceSettingsGroup(props: {
   setTts: (next: LocalTts) => void;
 }) {
   const prefs = useNovaVoicePrefs();
+  const appPrefs = useNovaAppPrefs();
   const { theme } = useUnistyles();
   const sttProvider = resolveEffectiveLocalSttProvider(resolveConfiguredLocalSttProvider(props.cfgStt));
   const whisperOnWeb = sttProvider === 'openai_compat' && isNovaWebMicCaptureSupported();
@@ -131,6 +134,26 @@ export function NovaVoiceSettingsGroup(props: {
         detail={edgeActive ? t('nova.voice.edgeActive') : t('nova.voice.edgeUse')}
         showChevron={!edgeActive}
         onPress={edgeActive ? undefined : () => props.setTts(applyNovaEdgeTts(props.tts))}
+      />
+    </ItemGroup>
+    <ItemGroup title={t('nova.companion.groupTitle')} footer={Platform.OS === 'ios' ? t('nova.companion.groupFooter') : undefined}>
+      {Platform.OS === 'ios' ? (
+        <Item
+          title={t('nova.companion.pipTitle')}
+          subtitle={t('nova.companion.pipSubtitle')}
+          rightElement={<Switch value={appPrefs.companionPip} onValueChange={(v) => setNovaAppPrefs({ companionPip: v })} />}
+        />
+      ) : null}
+      <Item
+        title={t('nova.artefacts.urlTitle')}
+        detail={appPrefs.artefactsUrl}
+        onPress={() => {
+          fireAndForget((async () => {
+            const raw = await Modal.prompt(t('nova.artefacts.urlTitle'), undefined, { defaultValue: appPrefs.artefactsUrl });
+            if (raw === null || !String(raw).trim()) return;
+            setNovaAppPrefs({ artefactsUrl: String(raw).trim() });
+          })(), { tag: 'NovaVoiceSettingsGroup.artefactsUrl' });
+        }}
       />
     </ItemGroup>
     <ItemGroup title={t('nova.voice.speechTitle')}>

@@ -601,27 +601,6 @@ function plural({
 export const it: TranslationStructure = {
   // Nova (fork) voice options.
   nova: {
-    ask: {
-      placeholder: "Chiedi a Nova",
-      listening: "In ascolto…",
-      speak: "Parla",
-      stopListening: "Interrompi l’ascolto",
-      send: "Invia",
-      working: "Nova sta lavorando…",
-      expand: "Mostra di più",
-      collapse: "Mostra di meno",
-      openSession: "Apri la sessione",
-      settingsTitle: "Impostazioni di Chiedi a Nova",
-      coordinatorGroup: "Sessione Nova del giorno",
-      coordinatorFooter: "Le richieste vanno a una normale sessione Happier su questa macchina e cartella, creata al primo uso.",
-      machineTitle: "Macchina",
-      directoryTitle: "Cartella",
-      dailyTitle: "Nuova sessione ogni giorno",
-      dailySubtitle: "Altrimenti resta l’ultima sessione Nova",
-      errorMachine: "Macchina Nova non trovata. Controlla le impostazioni.",
-      errorOffline: "La macchina Nova è offline.",
-      errorGeneric: ({ code }: { code: string }) => `Errore di Nova (${code})`,
-    },
     artefacts: {
       title: "Artefatti",
       reload: "Ricarica",

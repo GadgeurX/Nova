@@ -618,27 +618,6 @@ function plural({
 export const ru: TranslationStructure = {
   // Nova (fork) voice options.
   nova: {
-    ask: {
-      placeholder: "Спросить Nova",
-      listening: "Слушаю…",
-      speak: "Говорить",
-      stopListening: "Остановить прослушивание",
-      send: "Отправить",
-      working: "Nova работает…",
-      expand: "Показать больше",
-      collapse: "Показать меньше",
-      openSession: "Открыть сессию",
-      settingsTitle: "Настройки «Спросить Nova»",
-      coordinatorGroup: "Сессия Nova на сегодня",
-      coordinatorFooter: "Запросы идут в обычную сессию Happier на этой машине и в этой папке; она создаётся при первом обращении.",
-      machineTitle: "Машина",
-      directoryTitle: "Папка",
-      dailyTitle: "Новая сессия каждый день",
-      dailySubtitle: "Иначе сохраняется последняя сессия Nova",
-      errorMachine: "Машина Nova не найдена. Проверьте настройки.",
-      errorOffline: "Машина Nova не в сети.",
-      errorGeneric: ({ code }: { code: string }) => `Ошибка Nova (${code})`,
-    },
     artefacts: {
       title: "Артефакты",
       reload: "Обновить",

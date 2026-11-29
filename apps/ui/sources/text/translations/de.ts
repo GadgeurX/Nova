@@ -419,27 +419,6 @@ function plural({ count, singular, plural }: { count: number; singular: string; 
 export const de: TranslationStructure = {
   // Nova (fork) voice options.
   nova: {
-    ask: {
-      placeholder: "Nova fragen",
-      listening: "Ich höre zu…",
-      speak: "Sprechen",
-      stopListening: "Zuhören beenden",
-      send: "Senden",
-      working: "Nova arbeitet…",
-      expand: "Mehr anzeigen",
-      collapse: "Weniger anzeigen",
-      openSession: "Sitzung öffnen",
-      settingsTitle: "Einstellungen für Nova fragen",
-      coordinatorGroup: "Nova-Sitzung des Tages",
-      coordinatorFooter: "Anfragen gehen an eine normale Happier-Sitzung auf diesem Rechner und in diesem Ordner, die beim ersten Mal erstellt wird.",
-      machineTitle: "Rechner",
-      directoryTitle: "Ordner",
-      dailyTitle: "Jeden Tag eine neue Sitzung",
-      dailySubtitle: "Sonst bleibt die letzte Nova-Sitzung",
-      errorMachine: "Der Nova-Rechner wurde nicht gefunden. Prüfe die Einstellungen.",
-      errorOffline: "Der Nova-Rechner ist offline.",
-      errorGeneric: ({ code }: { code: string }) => `Nova-Fehler (${code})`,
-    },
     artefacts: {
       title: "Artefakte",
       reload: "Neu laden",

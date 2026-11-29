@@ -415,14 +415,6 @@ const RootLayoutShell = React.memo(function RootLayoutShell(): React.ReactElemen
                 }}
             />
             <Stack.Screen
-                name="nova/settings"
-                options={{
-                    headerShown: true,
-                    headerTitle: t('nova.ask.settingsTitle'),
-                    headerBackTitle: t('common.back'),
-                }}
-            />
-            <Stack.Screen
                 name="artifacts/index"
                 options={{
                     headerShown: true,

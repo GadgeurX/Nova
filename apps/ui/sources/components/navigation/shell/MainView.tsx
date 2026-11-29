@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { View, Pressable } from 'react-native';
-import { NovaHomePrimaryPane, NovaHomeTop, NovaSidebarEntry } from '@/nova/NovaHome';
+import { NovaArtefactsSidebarEntry } from '@/nova/NovaArtefactsEntry';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useSocketStatus } from '@/sync/domains/state/storage';
 import { ActivitySpinner, HERO_SPINNER_SIZE } from '@/components/ui/feedback/ActivitySpinner';
@@ -319,7 +319,7 @@ const SidebarMainViewContent = React.memo(function SidebarMainViewContent({
 
     const storageChrome = (
         <>
-            <NovaSidebarEntry pathname={pathname} />
+            <NovaArtefactsSidebarEntry pathname={pathname} />
             <SessionsListStorageChrome
                 directSessionsEnabled={directSessionsEnabled}
                 storageKind={storageKind}
@@ -451,20 +451,14 @@ const PhoneTabbedMainViewContent = React.memo(function PhoneTabbedMainViewConten
     if (isTablet) {
         const buildPolicyDecision = getFeatureBuildPolicyDecision(SESSION_GETTING_STARTED_GUIDANCE_FEATURE_ID);
         if (buildPolicyDecision !== 'deny') {
-            return (
-                <NovaHomePrimaryPane>
-                    <SessionGettingStartedGuidance variant="primaryPane" />
-                </NovaHomePrimaryPane>
-            );
+            return <SessionGettingStartedGuidance variant="primaryPane" />;
         }
         return (
-            <NovaHomePrimaryPane>
-                <View testID="mainview-tablet-primary-pane-fallback" style={styles.primaryPaneFallback}>
-                    <Text style={styles.primaryPaneFallbackText}>
-                        {t('components.emptyMainScreen.readyToCode')}
-                    </Text>
-                </View>
-            </NovaHomePrimaryPane>
+            <View testID="mainview-tablet-primary-pane-fallback" style={styles.primaryPaneFallback}>
+                <Text style={styles.primaryPaneFallbackText}>
+                    {t('components.emptyMainScreen.readyToCode')}
+                </Text>
+            </View>
         );
     }
 
@@ -480,7 +474,6 @@ const PhoneTabbedMainViewContent = React.memo(function PhoneTabbedMainViewConten
                     headerTransparent={true}
                 />
                 {voiceEnabled ? <VoiceSurface variant="sidebar" /> : null}
-                {effectiveActiveTab === 'sessions' ? <NovaHomeTop /> : null}
             </View>
             {renderTabContent()}
         </View>

@@ -90,33 +90,15 @@ Limites connues : en mode `direct_session`, la phrase est dite quand le tour de 
 agent garde sa propre lecture en flux (le mode Phrase résumée ne s'y applique pas, Désactivée oui). Sur iPhone le Whisper
 reste en appui pour parler, sans texte partiel (le texte en direct marche avec Device STT).
 
-## Demander à Nova et artefacts (phase 6)
+## Mode vocal Agent et artefacts
 
-Code isolé dans `apps/ui/sources/nova/`, affiché seulement dans une build Nova
-(`EXPO_PUBLIC_NOVA_VOICE_DEFAULTS=1`).
-
-- **Barre « Demander à Nova »** en tête de l'accueil (téléphone : onglet Sessions ; Mac et tablette :
-  au-dessus du panneau principal). Texte ou micro (texte en direct de la 5.2, envoi à la fin de la
-  phrase). La demande part dans **la session Nova du jour** : une session Happier ordinaire sur la
-  machine coordinatrice (défaut `DESKTOP-RNU4KGO`) dans le dossier coordinateur (défaut
-  `C:\Users\romai\assistant`). Au premier message du jour, l'app la crée par le chemin de création
-  natif (le même que l'action vocale `session.spawn_new`), la nomme « Nova du <date> » et lui met
-  l'étiquette `nova-coordinateur` ; ensuite elle y envoie les messages (`sync.submitMessage`). Une
-  session du jour déjà créée depuis l'autre appareil (même machine, même dossier) est réutilisée.
-  La dernière réponse de l'agent s'affiche sous la barre (repliable) avec « Ouvrir la session ».
-  Depuis le micro, la consigne `🔊` part avec le message et la phrase orale est lue à la fin du tour
-  (selon « Lecture des réponses »).
-- **Réglages** (lien sous la barre, écran `/nova/settings`, par appareil) : machine (identifiant,
-  nom d'hôte ou nom affiché), dossier, nouvelle session chaque jour oui/non, adresse des artefacts.
-- **Artefacts** : pages HTML servies par le PC, listées depuis `<adresse>/index.json`
-  (`[{nom, titre, modifie}]`, les plus récentes d'abord) et affichées dans l'app (iframe sur Mac et
-  web, WebView sur iPhone). Accès : lien « Artefacts » sous la barre (écran `/nova/artefacts`) et
-  onglet « Artefacts » du volet droit d'une session sur grand écran.
-
-Points d'accroche : `components/navigation/shell/MainView.tsx` (barre),
-`components/sessions/panes/sessionRightPanelTabs.ts` et `SessionRightPanel.tsx` (onglet),
-`app/(app)/_layout.tsx` et `app/(app)/nova/*` (écrans), `text/translations/*` (`nova.ask.*`,
-`nova.artefacts.*`).
+« Demander à Nova » passe par le mode vocal Agent de Happier (la barre d'accueil du fork est retirée).
+Builds Nova : l'agent vocal tourne dans `C:\Users\romai\assistant` sur `DESKTOP-RNU4KGO` (réglages
+« Dossier du mode Agent » et « Machine du mode Agent », dans Réglages > Voix ; machine indisponible =
+erreur visible, jamais une autre machine). Il y lit le CLAUDE.md de coordinatrice et le MCP
+nova-sessions. La fin d'une exécution de l'agent vocal n'est plus renvoyée dans sa session.
+Artefacts : entrée en haut de la barre latérale (écrans larges) et dans Réglages (téléphone) ; adresse
+des pages et compagnon flottant dans le groupe « Compagnon » des réglages Voix Nova.
 
 ## Compagnon hors de l'app
 

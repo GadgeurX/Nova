@@ -614,27 +614,6 @@ function plural({
 export const pl: TranslationStructure = {
   // Nova (fork) voice options.
   nova: {
-    ask: {
-      placeholder: "Zapytaj Novę",
-      listening: "Słucham…",
-      speak: "Mów",
-      stopListening: "Przestań słuchać",
-      send: "Wyślij",
-      working: "Nova pracuje…",
-      expand: "Pokaż więcej",
-      collapse: "Pokaż mniej",
-      openSession: "Otwórz sesję",
-      settingsTitle: "Ustawienia Zapytaj Novę",
-      coordinatorGroup: "Dzisiejsza sesja Nova",
-      coordinatorFooter: "Prośby trafiają do zwykłej sesji Happier na tym komputerze i w tym folderze, tworzonej przy pierwszym użyciu.",
-      machineTitle: "Komputer",
-      directoryTitle: "Folder",
-      dailyTitle: "Nowa sesja każdego dnia",
-      dailySubtitle: "W przeciwnym razie zostaje ostatnia sesja Nova",
-      errorMachine: "Nie znaleziono komputera Nova. Sprawdź ustawienia.",
-      errorOffline: "Komputer Nova jest offline.",
-      errorGeneric: ({ code }: { code: string }) => `Błąd Novy (${code})`,
-    },
     artefacts: {
       title: "Artefakty",
       reload: "Odśwież",

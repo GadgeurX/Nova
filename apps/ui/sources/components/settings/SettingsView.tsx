@@ -1,4 +1,6 @@
 import { brandLogotypeSource } from '@/nova/brand/brandImages';
+import { NOVA_ARTEFACTS_ROUTE } from '@/nova/NovaArtefactsEntry';
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { View, Pressable, Platform, Linking, useWindowDimensions } from 'react-native';
 import { useOpenExternalUrl } from '@/hooks/ui/useOpenExternalUrl';
 import { Image } from 'expo-image';
@@ -265,6 +267,13 @@ export const SettingsView = React.memo(function SettingsView() {
                 icon={<Icon name="hard-drive-download" size={29} color={theme.colors.accent.blue} />}
                 onPress={() => pushRoute('/settings/updates')}
             />
+            {isNovaVoiceBuild() ? (
+                <Item
+                    title={t('nova.artefacts.title')}
+                    icon={<Icon name="files" size={29} color={theme.colors.accent.indigo} />}
+                    onPress={() => pushRoute(NOVA_ARTEFACTS_ROUTE)}
+                />
+            ) : null}
             <Item
                 title={t('settings.appearance')}
                 subtitle={t('settings.appearanceSubtitle')}

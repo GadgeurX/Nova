@@ -652,27 +652,6 @@ function plural({
 export const pt: TranslationStructure = {
   // Nova (fork) voice options.
   nova: {
-    ask: {
-      placeholder: "Perguntar ao Nova",
-      listening: "A ouvir…",
-      speak: "Falar",
-      stopListening: "Parar de ouvir",
-      send: "Enviar",
-      working: "O Nova está a trabalhar…",
-      expand: "Mostrar mais",
-      collapse: "Mostrar menos",
-      openSession: "Abrir a sessão",
-      settingsTitle: "Definições de Perguntar ao Nova",
-      coordinatorGroup: "Sessão Nova do dia",
-      coordinatorFooter: "Os pedidos vão para uma sessão normal do Happier nesta máquina e pasta, criada na primeira utilização.",
-      machineTitle: "Máquina",
-      directoryTitle: "Pasta",
-      dailyTitle: "Nova sessão todos os dias",
-      dailySubtitle: "Caso contrário, mantém-se a última sessão Nova",
-      errorMachine: "Máquina Nova não encontrada. Verifique as definições.",
-      errorOffline: "A máquina Nova está offline.",
-      errorGeneric: ({ code }: { code: string }) => `Falha do Nova (${code})`,
-    },
     artefacts: {
       title: "Artefactos",
       reload: "Recarregar",
