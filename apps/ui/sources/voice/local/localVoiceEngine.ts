@@ -43,6 +43,7 @@ import { createNovaWhisperInput } from '@/voice/nova/novaWhisperInput';
 import { createNovaAppleSttController } from '@/voice/nova/fred/NovaAppleSttController';
 import { isNovaAppleSpeechAvailable, isNovaAppleSpeechSelected, novaSpeechDiag } from '@/voice/nova/fred/novaAppleSpeech';
 import { resolveNovaSttRouting } from '@/voice/nova/fred/novaSttRouting';
+import { isNovaDirectSessionVoice } from '@/voice/nova/novaSessionVoiceRoute';
 
 export type { LocalVoiceState, LocalVoiceStatus } from './localVoiceState';
 export { getLocalVoiceState, useLocalVoiceStatus, subscribeLocalVoiceState } from './localVoiceState';
@@ -437,7 +438,11 @@ async function stopDeviceSpeechRecognitionAndSend(sessionId: string): Promise<vo
   const text = await trackInputShutdown(deviceSttController.stop(sessionId));
   novaSpeechDiag(`voice turn: dictation stopped, ${text.length} chars for session ${sessionId}`);
   if (!text) {
-    if (deviceSttController.isHandsFreeSession(sessionId) && isHandsFreeSttEnabled(storage.getState().settings)) {
+    if (
+      !isNovaDirectSessionVoice(sessionId)
+      && (novaAgentConversationContinues(sessionId)
+        || (deviceSttController.isHandsFreeSession(sessionId) && isHandsFreeSttEnabled(storage.getState().settings)))
+    ) {
       await startLocalVoiceInput(sessionId, 'device');
       return;
     }
@@ -454,9 +459,27 @@ async function stopDeviceSpeechRecognitionAndSend(sessionId: string): Promise<vo
     }),
   );
 
-  if (bargedIn || (deviceSttController.isHandsFreeSession(sessionId) && isHandsFreeSttEnabled(storage.getState().settings))) {
+  // Nova: a session's composer mic is one shot (one dictation, sent, then the mic stops).
+  if (isNovaDirectSessionVoice(sessionId)) {
+    novaSpeechDiag('voice turn: session one shot, microphone stopped');
+    if (getLocalVoiceState().sessionId === sessionId) await stopLocalVoiceSession();
+    return;
+  }
+  if (
+    bargedIn
+    || novaAgentConversationContinues(sessionId)
+    || (deviceSttController.isHandsFreeSession(sessionId) && isHandsFreeSttEnabled(storage.getState().settings))
+  ) {
+    novaSpeechDiag('voice turn: listening again');
     await startLocalVoiceInput(sessionId, 'device');
   }
+}
+
+/** Nova: the voice agent (Assistant vocal) is a conversation: after each reply, listen again until stopped. */
+function novaAgentConversationContinues(sessionId: string): boolean {
+  if (!isNovaVoiceBuild() || sessionId !== VOICE_AGENT_GLOBAL_SESSION_ID) return false;
+  const current = getLocalVoiceState();
+  return current.sessionId === sessionId && !current.error;
 }
 
 async function stopSherpaSpeechRecognitionAndSend(sessionId: string): Promise<void> {
