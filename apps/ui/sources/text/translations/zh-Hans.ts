@@ -9461,6 +9461,7 @@ settingsSession: {
         },
         permissionPolicy: {
           readOnlySubtitle: "可查看上下文，但不能运行工具。",
+          fullAccessSubtitle: '可像普通会话一样运行工具和命令（需要 Nova CLI）',
           noToolsSubtitle: "应避免工具请求，并且绝不运行工具。",
         },
         chatModelSource: {
@@ -9547,6 +9548,7 @@ settingsSession: {
       mediatorPermissionPolicy: "中介权限",
       mediatorPermissionPolicySubtitle: "在中介对话中限制工具使用",
       mediatorPermissionReadOnly: "只读",
+      mediatorPermissionFullAccess: '完全访问',
       mediatorPermissionNoTools: "不使用工具",
       mediatorVerbosity: "中介详细程度",
       mediatorVerbositySubtitle: "中介回复的详细程度",

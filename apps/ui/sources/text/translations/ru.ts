@@ -9752,6 +9752,7 @@ settingsSession: {
         },
         permissionPolicy: {
           readOnlySubtitle: "Видит контекст, но не может запускать инструменты.",
+          fullAccessSubtitle: 'Может запускать инструменты и команды как обычная сессия (нужен CLI Nova)',
           noToolsSubtitle:
             "Должен избегать запросов инструментов и никогда не запускать инструменты.",
         },
@@ -9858,6 +9859,7 @@ settingsSession: {
       mediatorPermissionPolicySubtitle:
         "Ограничьте использование инструментов во время медиации",
       mediatorPermissionReadOnly: "Только чтение",
+      mediatorPermissionFullAccess: 'Полный доступ',
       mediatorPermissionNoTools: "Без инструментов",
       mediatorVerbosity: "Подробность медиатора",
       mediatorVerbositySubtitle: "Насколько подробным должен быть медиатор",

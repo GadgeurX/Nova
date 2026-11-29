@@ -9315,6 +9315,7 @@ settingsSession: {
                 },
                 permissionPolicy: {
                     readOnlySubtitle: 'Can see context, but cannot run tools.',
+                    fullAccessSubtitle: 'Can run tools and commands like an ordinary session (needs the Nova CLI)',
                     noToolsSubtitle: 'Should avoid tool requests and never run tools.',
                 },
                 chatModelSource: {
@@ -9398,6 +9399,7 @@ settingsSession: {
             mediatorPermissionPolicy: 'Voice agent permissions',
             mediatorPermissionPolicySubtitle: 'Restrict tool usage while running the voice agent',
             mediatorPermissionReadOnly: 'Read-only',
+            mediatorPermissionFullAccess: 'Full access',
             mediatorPermissionNoTools: 'No tools',
             mediatorVerbosity: 'Voice agent verbosity',
             mediatorVerbositySubtitle: 'How verbose the voice agent should be',

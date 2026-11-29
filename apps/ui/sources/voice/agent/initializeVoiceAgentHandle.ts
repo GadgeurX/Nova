@@ -51,7 +51,7 @@ export async function initializeVoiceAgentHandle({
     const voiceCfg = settings?.voice?.adapters?.local_conversation ?? null;
     const agentCfg = voiceCfg?.agent ?? null;
     const requestedBackend = (agentCfg?.backend ?? 'daemon') as 'daemon' | 'openai_compat';
-    const permissionPolicy = (agentCfg?.permissionPolicy ?? 'read_only') as 'no_tools' | 'read_only';
+    const permissionPolicy = (agentCfg?.permissionPolicy ?? 'read_only') as 'no_tools' | 'read_only' | 'full_access';
     const idleTtlSeconds = Number(agentCfg?.idleTtlSeconds ?? 300);
     const verbosity = (agentCfg?.verbosity ?? 'short') as 'short' | 'balanced';
     const agentSource = (agentCfg?.agentSource ?? 'session') as 'session' | 'agent';

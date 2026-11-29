@@ -197,7 +197,7 @@ describe('voiceSettings', () => {
             bargeInEnabled: false,
           },
           handsFree: { enabled: true, endpointing: { silenceMs: 1200, minSpeechMs: 'adaptive' } },
-          agent: { permissionPolicy: 'full_access', chatModelId: 'claude-custom', maxWarmRoots: 5 },
+          agent: { permissionPolicy: 'future_policy', chatModelId: 'claude-custom', maxWarmRoots: 5 },
         },
       },
     });

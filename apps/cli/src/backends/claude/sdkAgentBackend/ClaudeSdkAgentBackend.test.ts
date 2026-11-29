@@ -251,6 +251,22 @@ describe('ClaudeSdkAgentBackend', () => {
     }
   });
 
+  it('refuses a policy-denied tool without ending the turn, so Claude can still answer', async () => {
+    const handleToolCall = vi.fn(async () => ({ decision: 'denied' as const }));
+    const { ClaudeSdkAgentBackend } = await import('./ClaudeSdkAgentBackend');
+    const backend = new ClaudeSdkAgentBackend({
+      cwd: process.cwd(),
+      modelId: 'chat-model',
+      permissionHandler: { handleToolCall },
+    });
+    const result = await (backend as any).buildCanCallTool()('PowerShell', { command: 'Get-Date' }, {
+      signal: new AbortController().signal,
+      toolUseId: 'toolu_denied_1',
+    });
+
+    expect(result).toMatchObject({ behavior: 'deny', interrupt: false });
+  });
+
   it('uses the exact Claude tool-use id and releases its pending decision when cancelled', async () => {
     let resolvePermission!: (result: { decision: 'abort' }) => void;
     const handleToolCall = vi.fn(() => new Promise<{ decision: 'abort' }>((resolve) => {

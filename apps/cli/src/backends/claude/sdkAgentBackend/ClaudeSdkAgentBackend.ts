@@ -336,8 +336,12 @@ export class ClaudeSdkAgentBackend implements AgentBackend {
           throw new Error('Claude permission request cancelled');
         }
         const result = await this.opts.permissionHandler.handleToolCall(toolUseId, toolName, input);
-        if (result.decision === 'denied' || result.decision === 'abort') {
+        if (result.decision === 'abort') {
           return { behavior: 'deny', message: `Tool denied by execution-run policy: ${toolName}`, interrupt: true };
+        }
+        if (result.decision === 'denied') {
+          // A refused tool is reported to Claude, which answers without it; the turn goes on.
+          return { behavior: 'deny', message: `Tool denied by execution-run policy: ${toolName}`, interrupt: false };
         }
         const updatedInput = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
         return { behavior: 'allow', updatedInput };

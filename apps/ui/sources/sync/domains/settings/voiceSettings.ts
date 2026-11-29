@@ -198,7 +198,7 @@ const VoiceLocalConversationSchema = z.object({
 		       */
 		      voiceHomeDirectory: z.string().nullable().default(null),
 		      voiceHomeMachine: z.string().nullable().default(null),
-			      permissionPolicy: z.enum(['no_tools', 'read_only']).default('read_only'),
+			      permissionPolicy: z.enum(['no_tools', 'read_only', 'full_access']).default('read_only'),
 			      idleTtlSeconds: z.number().int().min(60).max(21600).default(1800),
 			      bootstrapTimeoutMs: z.number().int().min(1000).max(300000).default(60000),
 			      prewarmOnConnect: z.boolean().default(true),
@@ -317,6 +317,9 @@ function withNovaVoiceDefaults(base: VoiceSettings, rawVoice: unknown): VoiceSet
     }
     if (lacksStoredValue(rawAgent, 'voiceHomeMachine')) {
       base.adapters.local_conversation.agent.voiceHomeMachine = NOVA_VOICE_HOME.machine;
+    }
+    if (lacksStoredValue(rawAgent, 'permissionPolicy')) {
+      base.adapters.local_conversation.agent.permissionPolicy = 'full_access';
     }
   }
   return base;

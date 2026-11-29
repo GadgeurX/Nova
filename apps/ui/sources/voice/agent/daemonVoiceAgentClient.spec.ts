@@ -145,6 +145,31 @@ describe('DaemonVoiceAgentClient', () => {
     );
   });
 
+  it('runs the voice agent with full tool access when the policy says so', async () => {
+    const { sessionRpcWithServerScope } = await import('@/sync/runtime/orchestration/serverScopedRpc/serverScopedSessionRpc');
+    vi.mocked(sessionRpcWithServerScope).mockResolvedValueOnce({ ok: true, runId: 'run_1', created: true } as any);
+
+    const { DaemonVoiceAgentClient } = await import('./daemonVoiceAgentClient');
+    const client = new DaemonVoiceAgentClient();
+    await client.start({
+      sessionId: 's1',
+      agentSource: 'agent',
+      agentId: 'claude',
+      verbosity: 'short',
+      chatModelId: 'default',
+      commitModelId: 'default',
+      permissionPolicy: 'full_access',
+      idleTtlSeconds: 300,
+      initialContext: 'ctx',
+    });
+
+    expect(vi.mocked(sessionRpcWithServerScope)).toHaveBeenCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({
+        start: expect.objectContaining({ intent: 'voice_agent', permissionMode: 'yolo' }),
+      }),
+    }));
+  });
+
   it('forwards replay seed requests through the ensureOrStart start payload', async () => {
     const { sessionRpcWithServerScope } = await import('@/sync/runtime/orchestration/serverScopedRpc/serverScopedSessionRpc');
     vi.mocked(sessionRpcWithServerScope).mockResolvedValueOnce({ ok: true, runId: 'run_1', created: true } as any);

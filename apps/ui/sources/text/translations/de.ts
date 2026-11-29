@@ -9283,6 +9283,7 @@ settingsSession: {
                 },
                 permissionPolicy: {
                     readOnlySubtitle: 'Kann den Kontext sehen, aber keine Tools ausführen.',
+                    fullAccessSubtitle: 'Kann Werkzeuge und Befehle wie eine normale Sitzung ausführen (Nova-CLI nötig)',
                     noToolsSubtitle: 'Sollte keine Tools anfragen und nie Tools ausführen.',
                 },
                 chatModelSource: {
@@ -9366,6 +9367,7 @@ settingsSession: {
             mediatorPermissionPolicy: 'Berechtigungen des Voice-Agents',
             mediatorPermissionPolicySubtitle: 'Die Tool-Nutzung beim Voice-Agent einschränken',
             mediatorPermissionReadOnly: 'Nur lesend',
+            mediatorPermissionFullAccess: 'Vollzugriff',
             mediatorPermissionNoTools: 'Keine Tools',
             mediatorVerbosity: 'Ausführlichkeit des Voice-Agents',
             mediatorVerbositySubtitle: 'Wie ausführlich der Voice-Agent sein soll',

@@ -9215,6 +9215,7 @@ settingsSession: {
                 },
                 permissionPolicy: {
                     readOnlySubtitle: 'Pot veure el context, però no pot executar eines.',
+                    fullAccessSubtitle: 'Pot fer servir eines i ordres com una sessió normal (cal la CLI de Nova)',
                     noToolsSubtitle: 'Ha d’evitar sol·licituds d’eines i no executar-ne mai.',
                 },
                 chatModelSource: {
@@ -9298,6 +9299,7 @@ settingsSession: {
             mediatorPermissionPolicy: 'Permisos del mediador',
             mediatorPermissionPolicySubtitle: 'Restringeix l’ús d’eines durant la mediació',
             mediatorPermissionReadOnly: 'Només lectura',
+            mediatorPermissionFullAccess: 'Accés complet',
             mediatorPermissionNoTools: 'Sense eines',
             mediatorVerbosity: 'Verbositats del mediador',
             mediatorVerbositySubtitle: 'Com de detallat ha de ser el mediador',

@@ -806,6 +806,12 @@ export function LocalConversationSection(props: {
               icon: <Icon name="eye" size={20} color={theme.colors.text.secondary} />,
             },
             {
+              id: 'full_access',
+              title: t('settingsVoice.local.mediatorPermissionFullAccess'),
+              subtitle: t('settingsVoice.local.conversation.permissionPolicy.fullAccessSubtitle'),
+              icon: <Icon name="lightning" size={20} color={theme.colors.text.secondary} />,
+            },
+            {
               id: 'no_tools',
               title: t('settingsVoice.local.mediatorPermissionNoTools'),
               subtitle: t('settingsVoice.local.conversation.permissionPolicy.noToolsSubtitle'),

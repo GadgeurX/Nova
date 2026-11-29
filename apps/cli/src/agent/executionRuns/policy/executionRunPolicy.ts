@@ -85,8 +85,12 @@ export function isSafePermissionModeForIntent(intent: ExecutionRunIntent, permis
     raw === 'no_tools' || raw === 'read_only' || raw === 'workspace_write'
       ? raw
       : parsePermissionIntentAlias(raw);
-  if (intent === 'review' || intent === 'plan' || intent === 'voice_agent' || intent === 'memory_hints') {
-    return mode === 'no_tools' || mode === 'read_only' || mode === 'read-only';
+  const readOnly = mode === 'no_tools' || mode === 'read_only' || mode === 'read-only';
+  // A voice agent may also run with full access when its settings ask for it (the user's own
+  // voice assistant doing real work); review-like intents stay read-only.
+  if (intent === 'voice_agent') return readOnly || mode === 'yolo';
+  if (intent === 'review' || intent === 'plan' || intent === 'memory_hints') {
+    return readOnly;
   }
   return true;
 }

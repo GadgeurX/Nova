@@ -15,4 +15,11 @@ describe('isSafePermissionModeForIntent', () => {
     expect(isSafePermissionModeForIntent('voice_agent' as any, 'readonly')).toBe(true);
     expect(isSafePermissionModeForIntent('review' as any, 'safe-yolo')).toBe(false);
   });
+
+  it('lets a voice agent run with full access when its settings ask for it, but keeps review-like intents safe', () => {
+    expect(isSafePermissionModeForIntent('voice_agent' as any, 'yolo')).toBe(true);
+    expect(isSafePermissionModeForIntent('voice_agent' as any, 'workspace_write')).toBe(false);
+    expect(isSafePermissionModeForIntent('review' as any, 'yolo')).toBe(false);
+    expect(isSafePermissionModeForIntent('plan' as any, 'yolo')).toBe(false);
+  });
 });

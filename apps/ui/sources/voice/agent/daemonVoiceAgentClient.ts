@@ -78,7 +78,8 @@ export class DaemonVoiceAgentClient implements VoiceAgentClient {
     const startPayload = {
       intent: 'voice_agent',
       backendTarget: { kind: 'builtInAgent', agentId: backendId },
-      permissionMode: params.permissionPolicy,
+      // Full access runs the agent like an ordinary session in yolo mode (daemon of the Nova fork).
+      permissionMode: params.permissionPolicy === 'full_access' ? 'yolo' : params.permissionPolicy,
       retentionPolicy: params.retentionPolicy ?? 'ephemeral',
       runClass: 'long_lived',
       ioMode: 'streaming',

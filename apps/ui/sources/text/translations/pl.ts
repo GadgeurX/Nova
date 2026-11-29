@@ -9778,6 +9778,7 @@ settingsSession: {
         permissionPolicy: {
           readOnlySubtitle:
             "Może widzieć kontekst, ale nie może uruchamiać narzędzi.",
+          fullAccessSubtitle: 'Może używać narzędzi i poleceń jak zwykła sesja (wymaga CLI Nova)',
           noToolsSubtitle:
             "Powinien unikać próśb o narzędzia i nigdy ich nie uruchamiać.",
         },
@@ -9885,6 +9886,7 @@ settingsSession: {
       mediatorPermissionPolicySubtitle:
         "Ogranicz użycie narzędzi podczas działania agenta głosowego",
       mediatorPermissionReadOnly: "Tylko odczyt",
+      mediatorPermissionFullAccess: 'Pełny dostęp',
       mediatorPermissionNoTools: "Brak narzędzi",
       mediatorVerbosity: "Szczegółowość agenta głosowego",
       mediatorVerbositySubtitle: "Jak szczegółowy ma być agent głosowy",

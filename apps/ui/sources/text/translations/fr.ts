@@ -9270,6 +9270,7 @@ settingsSession: {
                 },
                 permissionPolicy: {
                     readOnlySubtitle: 'Peut voir le contexte, mais ne peut pas exécuter d’outils.',
+                    fullAccessSubtitle: 'Peut lancer outils et commandes comme une session ordinaire (CLI Nova requis)',
                     noToolsSubtitle: 'Doit éviter les demandes d’outils et ne jamais en exécuter.',
                 },
                 chatModelSource: {
@@ -9353,6 +9354,7 @@ settingsSession: {
             mediatorPermissionPolicy: 'Permissions de l’agent vocal',
             mediatorPermissionPolicySubtitle: 'Restreindre l’usage des outils pendant l’exécution de l’agent vocal',
             mediatorPermissionReadOnly: 'Lecture seule',
+            mediatorPermissionFullAccess: 'Accès complet',
             mediatorPermissionNoTools: 'Aucun outil',
             mediatorVerbosity: 'Verbosité de l’agent vocal',
             mediatorVerbositySubtitle: 'À quel point l’agent vocal doit être verbeux',

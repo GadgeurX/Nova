@@ -9891,6 +9891,7 @@ settingsSession: {
         permissionPolicy: {
           readOnlySubtitle:
             "Pode ver o contexto, mas não pode executar ferramentas.",
+          fullAccessSubtitle: 'Pode usar ferramentas e comandos como uma sessão comum (requer a CLI do Nova)',
           noToolsSubtitle:
             "Deve evitar pedidos de ferramentas e nunca executá-las.",
         },
@@ -9997,6 +9998,7 @@ settingsSession: {
       mediatorPermissionPolicySubtitle:
         "Restringe o uso de ferramentas durante a mediação",
       mediatorPermissionReadOnly: "Somente leitura",
+      mediatorPermissionFullAccess: 'Acesso total',
       mediatorPermissionNoTools: "Sem ferramentas",
       mediatorVerbosity: "Verbosidade do mediador",
       mediatorVerbositySubtitle: "Quão detalhado o mediador deve ser",

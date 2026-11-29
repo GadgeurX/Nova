@@ -5,7 +5,7 @@ import type {
   VoiceAssistantAction,
 } from '@happier-dev/protocol';
 
-export type VoiceAgentPermissionPolicy = 'no_tools' | 'read_only';
+export type VoiceAgentPermissionPolicy = 'no_tools' | 'read_only' | 'full_access';
 export type VoiceAgentAgentSource = 'session' | 'agent';
 export type VoiceAgentVerbosity = 'short' | 'balanced';
 export type VoiceAgentTranscriptPersistenceMode = 'ephemeral' | 'persistent';

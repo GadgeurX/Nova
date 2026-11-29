@@ -10019,6 +10019,7 @@ settingsSession: {
         permissionPolicy: {
           readOnlySubtitle:
             "コンテキストは参照できますが、ツールは実行できません。",
+          fullAccessSubtitle: '通常のセッションと同様にツールやコマンドを実行できます（Nova CLI が必要）',
           noToolsSubtitle:
             "ツール要求を避け、ツールは実行しません。",
         },
@@ -10124,6 +10125,7 @@ settingsSession: {
       mediatorPermissionPolicy: "メディエーター権限",
       mediatorPermissionPolicySubtitle: "メディエーション中のツール利用を制限",
       mediatorPermissionReadOnly: "読み取り専用",
+      mediatorPermissionFullAccess: 'フルアクセス',
       mediatorPermissionNoTools: "ツールなし",
       mediatorVerbosity: "メディエーターの詳細さ",
       mediatorVerbositySubtitle: "メディエーターの返答の詳しさ",
