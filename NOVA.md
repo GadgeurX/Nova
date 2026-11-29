@@ -188,3 +188,28 @@ git fetch upstream --tags
 ```
 
 puis rebase ou merge de `nova` sur le prochain tag stable `ui-desktop-v*` / `ui-mobile-v*`.
+
+## CLI du fork sur le PC (agent vocal en accès complet)
+
+L'agent vocal en « Accès complet » a besoin de deux corrections du CLI : la politique d'exécution accepte `yolo` pour `voice_agent`, et un outil refusé par la politique ne coupe plus le tour. Le CLI installé est un exécutable Bun qui embarque son JS : remplacer `package-dist` ne change rien, il faut recompiler l'exécutable.
+
+Compiler (Node 24) :
+
+```bash
+node scripts/pipeline/release/build-cli-binaries.mjs --targets windows-x64 --version 0.2.22-nova.1 --channel stable
+```
+
+La fin du script échoue sur `@img/sharp-win32-x64` absent du Mac, mais `happier.exe` est déjà compilé dans `dist/release-assets/.tmp-cli-binaries/build-*/happier-v0.2.22-nova.1-windows-x64/`. On ne pose que `happier.exe` et `package-dist` ; le reste du dossier de version vient d'une copie de `versions\0.2.22`.
+
+Installé sur DESKTOP-RNU4KGO le 29/11/2026 :
+
+- `C:\Users\romai\.happier\cli\versions\0.2.22-nova.1` (sha256 de `happier.exe` : `c01a4a65435a375ae8e451110f6464f25d7e91778c5e3684fab76669250821e2`)
+- `cli\current` est une jonction vers ce dossier, `cli\current.version` contient `0.2.22-nova.1`
+- `bin\happier.exe` est un lien physique vers le nouvel exécutable ; l'ancien est gardé en `bin\happier.exe.0.2.22.bak` (et reste dans `versions\0.2.22`)
+- variable utilisateur `HAPPIER_CLI_UPDATE_CHECK=0` (coupe la vérification et l'avis de mise à jour). Le CLI n'installe jamais de mise à jour seul : seul `happier self update` ou le bouton de mise à jour de l'app le font. Ne pas les utiliser sur le PC tant que le fork n'est pas fusionné avec l'officiel. Le script du service est régénéré par `service start`, on n'y ajoute donc rien.
+
+Retour arrière (PowerShell sur le PC) :
+
+```powershell
+$h='C:\Users\romai\.happier'; $c="$h\cli"; & "$h\bin\happier.exe" service stop; Remove-Item "$h\bin\happier.exe"; New-Item -ItemType HardLink -Path "$h\bin\happier.exe" -Target "$c\versions\0.2.22\happier.exe"; cmd /c rmdir "$c\current"; cmd /c mklink /J "$c\current" "$c\versions\0.2.22"; [IO.File]::WriteAllText("$c\current.version","0.2.22`n"); & "$h\bin\happier.exe" service start
+```
