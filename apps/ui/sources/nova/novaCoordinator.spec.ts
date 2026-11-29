@@ -55,21 +55,20 @@ describe('Nova session of the day', () => {
       session('autre', 'pc', 'C:\\Users\\romai\\lexium', now),
       session('archivee', 'pc', 'C:\\Users\\romai\\assistant', now, { archivedAt: 1 }),
     ];
-    const base = { machineId: 'pc', directory: 'C:\\Users\\romai\\assistant', now, record: null };
+    const base = { machineId: 'pc', directory: 'C:\\Users\\romai\\assistant', now };
     expect(findNovaCoordinatorSession({ ...base, sessions, dailyRenewal: true })).toBeNull();
     expect(findNovaCoordinatorSession({ ...base, sessions, dailyRenewal: false })?.id).toBe('hier');
     const today = [...sessions, session('aujourdhui', 'pc', 'c:/users/romai/assistant', now)];
     expect(findNovaCoordinatorSession({ ...base, sessions: today, dailyRenewal: true })?.id).toBe('aujourdhui');
   });
 
-  it('prefers the session this device created when several match', () => {
+  it('makes every device use the same session when two were created today: the first one', () => {
     const sessions = [
       session('a', 'pc', 'C:\\Users\\romai\\assistant', new Date(2026, 10, 29, 9)),
       session('b', 'pc', 'C:\\Users\\romai\\assistant', new Date(2026, 10, 29, 11)),
     ];
     const params = { sessions, machineId: 'pc', directory: 'C:\\Users\\romai\\assistant', dailyRenewal: true, now };
-    expect(findNovaCoordinatorSession({ ...params, record: null })?.id).toBe('b');
-    expect(findNovaCoordinatorSession({ ...params, record: { sessionId: 'a', day: localDayKey(now) } })?.id).toBe('a');
+    expect(findNovaCoordinatorSession(params)?.id).toBe('a');
   });
 
   it('titles the session with the date', () => {

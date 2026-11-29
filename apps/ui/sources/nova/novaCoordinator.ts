@@ -45,8 +45,9 @@ export type NovaCoordinatorRecord = Readonly<{ sessionId: string; day: string }>
 
 /**
  * The coordinator session to talk to, or null when one must be created. With daily renewal only a
- * session created today counts. The session this device created is preferred; otherwise the most
- * recent match (for example one created from the other device) is used.
+ * session created today counts, and the first one of the day wins; without renewal the most recent
+ * one does. Every device applies the same rule, so they all talk to the same session even if two
+ * were created.
  */
 export function findNovaCoordinatorSession(params: Readonly<{
   sessions: readonly Session[];
@@ -54,7 +55,6 @@ export function findNovaCoordinatorSession(params: Readonly<{
   directory: string;
   dailyRenewal: boolean;
   now: Date;
-  record: NovaCoordinatorRecord | null;
 }>): Session | null {
   const today = localDayKey(params.now);
   const directory = normalizeNovaPath(params.directory);
@@ -64,7 +64,6 @@ export function findNovaCoordinatorSession(params: Readonly<{
     && normalizeNovaPath(session.metadata?.path ?? '') === directory
     && (!params.dailyRenewal || localDayKey(new Date(session.createdAt)) === today));
   if (candidates.length === 0) return null;
-  const recorded = params.record ? candidates.find((session) => session.id === params.record!.sessionId) : undefined;
-  if (recorded) return recorded;
-  return [...candidates].sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+  const order = params.dailyRenewal ? 1 : -1;
+  return [...candidates].sort((a, b) => order * (a.createdAt - b.createdAt) || a.id.localeCompare(b.id))[0] ?? null;
 }

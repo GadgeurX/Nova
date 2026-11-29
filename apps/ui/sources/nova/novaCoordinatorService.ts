@@ -78,7 +78,6 @@ function findTodaysCoordinator(now: Date): { session: Session | null; machine: M
     directory: prefs.coordinatorDirectory,
     dailyRenewal: prefs.dailyRenewal,
     now,
-    record: readRecord(),
   });
   return { session, machine };
 }
