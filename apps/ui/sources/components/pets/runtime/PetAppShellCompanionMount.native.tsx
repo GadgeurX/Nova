@@ -55,6 +55,7 @@ import { createDefaultActionExecutor } from '@/sync/ops/actions/defaultActionExe
 import { useApplyLocalSettings } from '@/sync/store/settingsWriters';
 import { useKeyboardHeight } from '@/hooks/ui/useKeyboardHeight';
 import { useRuntimeActive } from '@/hooks/runtime/useRuntimeActive';
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { useReducedMotionPreference } from '@/hooks/ui/useReducedMotionPreference';
 
 const PET_TAP_REACTION_STATE = 'jumping' satisfies PetAnimationStateV1;
@@ -318,7 +319,9 @@ function NativePetCompanionActivityLayer(props: Readonly<{
     );
 }
 
-export function PetAppShellCompanionMount(): React.ReactElement {
+export function PetAppShellCompanionMount(): React.ReactElement | null {
+    // Nova builds: the companion is for when you are away from the app, so it never draws in-app.
+    if (isNovaVoiceBuild()) return null;
     return (
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
             <PetNoDragRegionProvider>

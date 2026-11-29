@@ -240,6 +240,19 @@ describe('PetAppShellCompanionMount.native', () => {
         expect(rootStyle.transform[1].translateY).toBeCloseTo(522.68, 2);
     });
 
+    it('stays hidden inside the Nova app, where the companion is not shown in-app', async () => {
+        vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+        try {
+            const { PetAppShellCompanionMount } = await import('./PetAppShellCompanionMount.native');
+
+            const screen = await renderScreen(<PetAppShellCompanionMount />);
+
+            expect(screen.findByTestId('pet-app-shell-companion-root')).toBeNull();
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
     it('applies the local companion size scale to native root and sprite dimensions', async () => {
         settingsState.local = {
             ...settingsState.local,
