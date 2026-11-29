@@ -12,10 +12,19 @@ function run(vad: ReturnType<typeof createFredVad>, rms: number, seconds: number
 }
 
 describe('Fred end of speech', () => {
+  it('does not end on noise alone: the end of speech counts only once text was recognized', () => {
+    const vad = createFredVad({ endSilence: 3, noSpeechTimeout: 20 });
+    expect(run(vad, 0.08, 1)).toEqual(['speechStarted']);
+    expect(run(vad, 0.004, 10)).toEqual([]);
+    vad.noteTranscript('Quelle heure est-il à Paris ?');
+    expect(run(vad, 0.004, 3.1)).toEqual(['endOfSpeech']);
+  });
+
   it('ends after 3 s of silence following speech, even with background noise', () => {
     const vad = createFredVad({ endSilence: 3 });
     expect(run(vad, 0.004, 1)).toEqual([]);
     expect(run(vad, 0.08, 1)).toEqual(['speechStarted']);
+    vad.noteTranscript('Lance le build.');
     expect(run(vad, 0.006, 2.5)).toEqual([]);
     expect(run(vad, 0.006, 1)).toEqual(['endOfSpeech']);
   });

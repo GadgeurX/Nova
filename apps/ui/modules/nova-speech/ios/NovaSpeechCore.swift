@@ -65,6 +65,9 @@ public final class NovaSpeechCore {
     lastText = ""; joiner.reset(); finishing = false; delivered = false
     lock.unlock()
     loggedFirstBuffer = false
+    monoConverter = nil
+    monoFormat = nil
+    blocksSent = 0
     log("recognizer fr-FR onDevice=\(recognizer.supportsOnDeviceRecognition)")
     do {
       try startMicrophone(voiceProcessing: voiceProcessing)
@@ -165,12 +168,45 @@ public final class NovaSpeechCore {
     teardownEngine()
   }
 
+  private var monoConverter: AVAudioConverter?
+  private var monoFormat: AVAudioFormat?
+
+  /// The recognizer is given mono Float32: with Apple's voice processing the input node can deliver
+  /// several channels, which the recognizer silently ignores (no text at all).
+  private func recognizerBuffer(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer {
+    let format = buffer.format
+    if format.channelCount == 1, format.commonFormat == .pcmFormatFloat32 { return buffer }
+    if monoFormat?.sampleRate != format.sampleRate || monoConverter?.inputFormat != format {
+      monoFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: format.sampleRate, channels: 1, interleaved: false)
+      monoConverter = monoFormat.flatMap { AVAudioConverter(from: format, to: $0) }
+    }
+    guard let converter = monoConverter, let monoFormat,
+          let out = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: buffer.frameLength) else { return buffer }
+    var consumed = false
+    var error: NSError?
+    converter.convert(to: out, error: &error) { _, status in
+      if consumed { status.pointee = .noDataNow; return nil }
+      consumed = true
+      status.pointee = .haveData
+      return buffer
+    }
+    return error == nil && out.frameLength > 0 ? out : buffer
+  }
+
+  private var blocksSent = 0
+
   private func append(_ buffer: AVAudioPCMBuffer) {
+    let mono = recognizerBuffer(buffer)
     lock.lock(); let r = request; lock.unlock()
-    r?.append(buffer)
+    if let r {
+      r.append(mono)
+      blocksSent += 1
+      if blocksSent % 200 == 0 { log("audio blocks sent to the recognizer: \(blocksSent)") }
+    }
     if !loggedFirstBuffer {
       loggedFirstBuffer = true
-      log("first audio buffer: \(buffer.frameLength) frames at \(Int(buffer.format.sampleRate)) Hz")
+      let f = buffer.format
+      log("first audio buffer: \(buffer.frameLength) frames at \(Int(f.sampleRate)) Hz, \(f.channelCount) channel(s), format \(f.commonFormat.rawValue), interleaved \(f.isInterleaved); recognizer gets \(mono.format.channelCount) channel(s)")
     }
     guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
     let count = Int(buffer.frameLength)
@@ -249,6 +285,7 @@ public final class NovaSpeechCore {
     lock.unlock()
     t?.cancel()
     stopMicrophone()
+    log("delivered after \(blocksSent) audio blocks")
     DispatchQueue.main.async { [weak self] in self?.onEvent?(.final(text)) }
   }
 }

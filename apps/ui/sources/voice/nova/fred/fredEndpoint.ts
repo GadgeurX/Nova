@@ -30,6 +30,7 @@ export function createFredVad(params: Readonly<{
   let speechRun = 0;
   let sinceProgress = 0;
   let extraSilence = 0;
+  let hasText = false;
   let finished = false;
 
   const threshold = () => {
@@ -41,6 +42,7 @@ export function createFredVad(params: Readonly<{
   return {
     noteTranscript: (partial) => {
       sinceProgress = 0;
+      if (partial.trim()) hasText = true;
       extraSilence = unfinishedPhraseExtraSilence(partial);
     },
     feed: (rms, duration) => {
@@ -53,7 +55,8 @@ export function createFredVad(params: Readonly<{
         speechRun = 0;
         if (speechStarted) {
           silence += duration;
-          if (silence >= params.endSilence + extraSilence) {
+          // Noise can pass the energy threshold: the sentence ends only once text was recognized.
+          if (hasText && silence >= params.endSilence + extraSilence) {
             finished = true;
             return 'endOfSpeech';
           }
@@ -68,14 +71,14 @@ export function createFredVad(params: Readonly<{
           return 'speechStarted';
         }
       }
-      if (speechStarted) {
+      if (speechStarted && hasText) {
         sinceProgress += duration;
         if (sinceProgress >= stallTimeout) {
           finished = true;
           return 'endOfSpeech';
         }
       }
-      if (!speechStarted && elapsed >= noSpeechTimeout) {
+      if (!hasText && elapsed >= noSpeechTimeout) {
         finished = true;
         return 'noSpeech';
       }

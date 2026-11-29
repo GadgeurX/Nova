@@ -36,7 +36,7 @@ type IosNovaSpeechModule = Readonly<{
 
 const LOCALE = 'fr-FR';
 /** No speech at all after this long (s): the dictation ends empty. */
-const NO_SPEECH_TIMEOUT_S = 8;
+const NO_SPEECH_TIMEOUT_S = 12;
 /** Starting includes the system permission prompts; past this, the start is reported as failed. */
 const START_TIMEOUT_MS = 30_000;
 
@@ -124,7 +124,7 @@ export async function startNovaAppleSpeech(params: Readonly<{
     ? createFredVad({ endSilence: FRED_END_SILENCE_S, noSpeechTimeout: NO_SPEECH_TIMEOUT_S })
     : null;
   let done = false;
-  let loggedPartial = false;
+  let partialCount = 0;
   let stopListening: () => void = () => {};
   let finishNative: () => void = () => {};
   let cancelNative: () => void = () => {};
@@ -138,10 +138,8 @@ export async function startNovaAppleSpeech(params: Readonly<{
     if (event.type === 'log') {
       novaSpeechDiag(`native: ${event.text ?? ''}`);
     } else if (event.type === 'partial' && event.text) {
-      if (!loggedPartial) {
-        loggedPartial = true;
-        novaSpeechDiag('first partial text');
-      }
+      partialCount += 1;
+      if (partialCount === 1 || partialCount % 10 === 0) novaSpeechDiag(`partial #${partialCount}: ${event.text.length} chars`);
       const text = vocabulary.correct(event.text);
       vad?.noteTranscript(text);
       params.onPartial(text);
