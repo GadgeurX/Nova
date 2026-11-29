@@ -26,4 +26,9 @@ describe('novaVoicePrefs', () => {
     expect(parseNovaVoicePrefs({ sttEngine: 'settings' }, defaultNovaVoicePrefs('web', true)).sttEngine).toBe('settings');
     expect(parseNovaVoicePrefs({ sttEngine: 'whatever' }, defaultNovaVoicePrefs('web', true)).sttEngine).toBe('apple');
   });
+
+  it("uses Apple's microphone voice processing on iPhone only, like Fred on Mac", () => {
+    expect(defaultNovaVoicePrefs('ios', true).speechVoiceProcessing).toBe(true);
+    expect(defaultNovaVoicePrefs('web', true).speechVoiceProcessing).toBe(false);
+  });
 });

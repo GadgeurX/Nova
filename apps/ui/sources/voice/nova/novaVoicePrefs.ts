@@ -70,7 +70,9 @@ export function defaultNovaVoicePrefs(
     voiceInterrupt: false,
     speechMode: novaBuild ? 'summary' : 'original',
     sttEngine: novaBuild ? 'apple' : 'settings',
-    speechVoiceProcessing: true,
+    // Mac: plain microphone like Fred (Apple's voice processing gives a 7-channel input there and
+    // cancels any sound the Mac plays itself). iPhone: echo cancellation and noise reduction.
+    speechVoiceProcessing: platformOs !== 'web',
     speechTerms: '',
     speechCorrections: '',
   };
