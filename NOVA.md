@@ -42,6 +42,52 @@ Aucun secret (clé, mot de passe, jeton) ne doit être versionné.
   suspendu hors geste ; les réponses vocales arrivent en asynchrone, longtemps après le geste qui a lancé
   la conversation, donc la synthèse vocale restait muette. Sans effet là où la lecture est déjà permise.
 
+## Voix Nova (phase 5.2)
+
+Code isolé dans `apps/ui/sources/voice/nova/`, avec des points d'accroche courts dans le code Happier.
+Les réglages sont propres à chaque appareil (MMKV, clé `nova-voice-prefs-v1`), dans
+**Réglages > Voix**, groupe **Voix Nova** sous les réglages STT/TTS du mode local.
+
+| Réglage | Défaut Nova | Effet |
+|---|---|---|
+| Texte en direct | oui | La dictée s'affiche dans la barre de saisie pendant qu'on parle. Device STT : résultats intermédiaires. Whisper (web et Mac) : toutes les 1,2 s l'audio cumulé part vers `/stt`, une requête à la fois, réponses périmées ignorées. Le texte tapé avant la dictée est gardé et rendu à la fin. |
+| Mains libres avec Whisper | oui sur web et Mac, non sur iPhone | Détecteur de fin de parole par énergie micro (AnalyserNode, seuil adaptatif au bruit) : envoi automatique, puis réécoute une fois la réponse vocale finie (jamais pendant la lecture). Un appui sur le micro envoie tout de suite et sort du mains libres. |
+| Délai de silence (ms) | 800 | Silence qui termine une phrase en mains libres (200 à 5000). |
+| Couper la réponse en parlant | non | Pendant la lecture, parler 300 ms coupe la réponse et réécoute. Pas encore d'annulation d'écho : à utiliser au casque. |
+| Lecture phrase par phrase | oui | Une requête TTS par phrase ; la phrase suivante est synthétisée pendant que la précédente joue. |
+| Voix Edge (Henri) | bouton | Passe le TTS sur `https://nova.tail9bf1b2.ts.net/tts-edge/v1`, voix `fr-FR-HenriNeural`. |
+
+TTS Edge par défaut : dans une build Nova, un adaptateur vocal local dont les réglages n'ont encore
+aucun choix TTS enregistré prend Edge (`sync/domains/settings/novaVoiceDefaults.ts`). Un choix existant
+(Kokoro par exemple) n'est jamais écrasé : utiliser le bouton « Voix Edge (Henri) ».
+
+Tout est piloté par `EXPO_PUBLIC_NOVA_VOICE_DEFAULTS=1` dans `nova/nova.env`. Sans cette variable
+(build Happier officielle), chaque option vaut « non » par défaut et Happier se comporte comme avant.
+Pour désactiver une fonction : couper son interrupteur dans Réglages > Voix > Voix Nova. Couper à la
+fois « Texte en direct » et « Mains libres » rend aussi l'enregistreur Whisper d'origine (expo-audio).
+
+Points d'accroche dans le code Happier :
+
+- `voice/local/localVoiceEngine.ts` : entrée Whisper Nova sur web, réécoute mains libres, interruption.
+- `voice/input/DeviceSttController.ts` : rappel optionnel `onTranscript` (texte intermédiaire).
+- `voice/input/HttpSttController.ts` : extension du fichier selon le type réel du blob (mp4 dans la WKWebView).
+- `voice/output/speakAssistantText.ts`, `voice/output/speakBufferedSpeech.ts` : lecture phrase par phrase.
+- `components/sessions/shell/SessionView.tsx` : texte en direct dans la barre de saisie.
+- `voice/settings/panels/Local*Section.tsx` : groupe de réglages Voix Nova.
+- `sync/domains/settings/voiceSettings.ts` : TTS Edge par défaut (build Nova seulement).
+- `text/translations/*.ts` : clés `nova.voice.*`.
+
+Limites connues : en mode `direct_session`, la réponse est lue quand le tour de la session se termine
+(phrase par phrase à partir de là) ; le mode agent lit déjà pendant le flux. Sur iPhone le Whisper
+reste en appui pour parler, sans texte partiel (le texte en direct marche avec Device STT).
+
+## Icône Nova
+
+Source `apps/ui/nova/icone/nova-icon.svg`, rendu opaque 1024 `nova-icon-1024.png` (sharp). Mac :
+`src-tauri/nova/icons` (généré par `tauri icon`), référencé par `tauri.nova.conf.json`, et
+`NOVA_DISABLE_RUNTIME_DOCK_ICON=1` garde cette icône dans le Dock. iOS : `EXPO_APP_ICON` dans
+`nova/nova.env`. Les icônes d'Happier ne sont pas touchées.
+
 ## Construire
 
 App Mac (local, signée avec l'identité « Apple Development » de Romain trouvée dans le trousseau) :
