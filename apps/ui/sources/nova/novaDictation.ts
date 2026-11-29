@@ -4,8 +4,10 @@ import { resolveLocalSttProvider } from '@/voice/local/localVoiceSettings';
 import { createEnergyEndpointDetector } from '@/voice/nova/energyEndpointDetector';
 import { NOVA_PARTIAL_INTERVAL_MS } from '@/voice/nova/novaWhisperInput';
 import { getNovaVoicePrefs } from '@/voice/nova/novaVoicePrefs';
+import { isNovaAppleSpeechAvailable, isNovaAppleSpeechSelected, startNovaAppleSpeech } from '@/voice/nova/fred/novaAppleSpeech';
 import { createPartialTranscriber } from '@/voice/nova/partialTranscriber';
 import { isNovaWebMicCaptureSupported, startNovaWebMicCapture } from '@/voice/nova/novaWebMicCapture';
+import { Platform } from 'react-native';
 import { requestMicrophonePermission, showMicrophonePermissionDeniedAlert } from '@/utils/platform/microphonePermissions';
 
 /**
@@ -154,11 +156,28 @@ async function startDeviceDictation(callbacks: Callbacks): Promise<NovaDictation
   };
 }
 
+/** Fred's on-device dictation: live text, end of sentence on its own on Mac, push to talk on iPhone. */
+async function startAppleDictation(callbacks: Callbacks): Promise<NovaDictation> {
+  return startNovaAppleSpeech({
+    autoEnd: Platform.OS === 'web',
+    onPartial: callbacks.onPartial,
+    onFinal: callbacks.onFinal,
+  });
+}
+
 export async function startNovaDictation(callbacks: Callbacks): Promise<NovaDictation | null> {
   const permission = await requestMicrophonePermission();
   if (!permission.granted) {
     showMicrophonePermissionDeniedAlert(permission.canAskAgain);
     return null;
+  }
+  if (isNovaAppleSpeechSelected() && await isNovaAppleSpeechAvailable()) {
+    try {
+      return await startAppleDictation(callbacks);
+    } catch (error) {
+      // Apple's recognizer refused to start: the voice settings' provider takes over for this time.
+      console.warn(`[Nova] Apple dictation unavailable: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
   const useWhisper = resolveLocalSttProvider(readSettings()) === 'openai_compat' && isNovaWebMicCaptureSupported();
   return useWhisper ? startWhisperDictation(callbacks) : startDeviceDictation(callbacks);

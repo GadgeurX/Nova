@@ -15,9 +15,14 @@ import { resolveConfiguredLocalSttProvider, resolveEffectiveLocalSttProvider } f
 
 import { clampNovaSilenceMs } from './energyEndpointDetector';
 import { isNovaWebMicCaptureSupported } from './novaWebMicCapture';
-import { setNovaVoicePrefs, useNovaVoicePrefs, type NovaSpeechMode } from './novaVoicePrefs';
+import { setNovaVoicePrefs, useNovaVoicePrefs, type NovaSpeechMode, type NovaSttEngine } from './novaVoicePrefs';
 
 type LocalTts = VoiceSettings['adapters']['local_conversation']['tts'];
+
+const STT_ENGINE_OPTIONS: ReadonlyArray<{ engine: NovaSttEngine; title: () => string; subtitle: () => string }> = [
+  { engine: 'apple', title: () => t('nova.voice.sttApple'), subtitle: () => t('nova.voice.sttAppleSubtitle') },
+  { engine: 'settings', title: () => t('nova.voice.sttSettings'), subtitle: () => t('nova.voice.sttSettingsSubtitle') },
+];
 
 const SPEECH_MODE_OPTIONS: ReadonlyArray<{ mode: NovaSpeechMode; title: () => string; subtitle?: () => string }> = [
   { mode: 'summary', title: () => t('nova.voice.speechSummary'), subtitle: () => t('nova.voice.speechSummarySubtitle') },
@@ -51,8 +56,47 @@ export function NovaVoiceSettingsGroup(props: {
     })(), { tag: 'NovaVoiceSettingsGroup.promptSilence' });
   };
 
+  const promptList = (key: 'speechTerms' | 'speechCorrections', title: string, placeholder: string) => {
+    fireAndForget((async () => {
+      const current = prefs[key].split(/\r?\n/u).map((line) => line.trim()).filter(Boolean).join('; ');
+      const raw = await Modal.prompt(title, undefined, { defaultValue: current, placeholder });
+      if (raw === null) return;
+      const lines = String(raw).split(/;|\r?\n/u).map((line) => line.trim()).filter(Boolean);
+      setNovaVoicePrefs({ [key]: lines.join('\n') });
+    })(), { tag: `NovaVoiceSettingsGroup.${key}` });
+  };
+  const countLines = (text: string) => String(text.split(/\r?\n/u).filter((line) => line.trim()).length);
+
   return (
     <>
+    <ItemGroup title={t('nova.voice.sttTitle')}>
+      {STT_ENGINE_OPTIONS.map((option) => (
+        <Item
+          key={option.engine}
+          title={option.title()}
+          subtitle={option.subtitle()}
+          rightElement={prefs.sttEngine === option.engine ? <Icon name="check" size={20} color={theme.colors.accent.blue} /> : null}
+          showChevron={false}
+          onPress={() => setNovaVoicePrefs({ sttEngine: option.engine })}
+        />
+      ))}
+      {prefs.sttEngine === 'apple' ? (
+        <>
+          <Item
+            title={t('nova.voice.vocabularyTitle')}
+            subtitle={t('nova.voice.vocabularySubtitle')}
+            detail={countLines(prefs.speechTerms)}
+            onPress={() => promptList('speechTerms', t('nova.voice.vocabularyTitle'), 'GitHub; Xcode')}
+          />
+          <Item
+            title={t('nova.voice.correctionsTitle')}
+            subtitle={t('nova.voice.correctionsSubtitle')}
+            detail={countLines(prefs.speechCorrections)}
+            onPress={() => promptList('speechCorrections', t('nova.voice.correctionsTitle'), 'cloud code → Claude Code')}
+          />
+        </>
+      ) : null}
+    </ItemGroup>
     <ItemGroup title={t('nova.voice.groupTitle')} footer={t('nova.voice.groupFooter')}>
       <Item
         title={t('nova.voice.liveTextTitle')}

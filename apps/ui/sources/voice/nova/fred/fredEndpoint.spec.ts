@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+
+import { createFredVad, unfinishedPhraseExtraSilence } from './fredEndpoint';
+
+function run(vad: ReturnType<typeof createFredVad>, rms: number, seconds: number) {
+  const events: string[] = [];
+  for (let t = 0; t < seconds; t += 0.02) {
+    const event = vad.feed(rms, 0.02);
+    if (event) events.push(event);
+  }
+  return events;
+}
+
+describe('Fred end of speech', () => {
+  it('ends after 3 s of silence following speech, even with background noise', () => {
+    const vad = createFredVad({ endSilence: 3 });
+    expect(run(vad, 0.004, 1)).toEqual([]);
+    expect(run(vad, 0.08, 1)).toEqual(['speechStarted']);
+    expect(run(vad, 0.006, 2.5)).toEqual([]);
+    expect(run(vad, 0.006, 1)).toEqual(['endOfSpeech']);
+  });
+
+  it('waits longer when the sentence is visibly unfinished', () => {
+    const vad = createFredVad({ endSilence: 3 });
+    run(vad, 0.08, 1);
+    vad.noteTranscript('tu peux lancer les tests sur');
+    expect(run(vad, 0.004, 5)).toEqual([]);
+    expect(run(vad, 0.004, 1.5)).toEqual(['endOfSpeech']);
+  });
+
+  it('grants extra silence like Fred', () => {
+    expect(unfinishedPhraseExtraSilence('Tu peux ouvrir la session ?')).toBe(0);
+    expect(unfinishedPhraseExtraSilence('Lance le build, voilà.')).toBe(0);
+    expect(unfinishedPhraseExtraSilence('Il faut regarder,')).toBe(2);
+    expect(unfinishedPhraseExtraSilence('Je voudrais que tu regardes et')).toBe(3);
+    expect(unfinishedPhraseExtraSilence('Bonjour')).toBe(1.5);
+  });
+});

@@ -19,4 +19,11 @@ describe('novaVoicePrefs', () => {
     });
     expect(parseNovaVoicePrefs({ speechMode: 'full' }, defaults).speechMode).toBe('full');
   });
+
+  it('uses Apple on-device dictation by default in Nova builds only, and keeps a stored choice', () => {
+    expect(defaultNovaVoicePrefs('ios', true).sttEngine).toBe('apple');
+    expect(defaultNovaVoicePrefs('web', false).sttEngine).toBe('settings');
+    expect(parseNovaVoicePrefs({ sttEngine: 'settings' }, defaultNovaVoicePrefs('web', true)).sttEngine).toBe('settings');
+    expect(parseNovaVoicePrefs({ sttEngine: 'whatever' }, defaultNovaVoicePrefs('web', true)).sttEngine).toBe('apple');
+  });
 });

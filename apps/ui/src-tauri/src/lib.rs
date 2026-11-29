@@ -20,6 +20,9 @@ mod tray;
 mod pet_overlay;
 
 #[cfg(desktop)]
+mod nova_speech;
+
+#[cfg(desktop)]
 mod system_tasks;
 
 #[cfg(desktop)]
@@ -156,7 +159,11 @@ pub fn run() {
                 desktop_notification::desktop_take_pending_notification_data,
                 window_chrome::desktop_show_main_window,
                 window_chrome::desktop_start_window_dragging,
-                shutdown::desktop_finish_shutdown
+                shutdown::desktop_finish_shutdown,
+                nova_speech::nova_speech_is_available,
+                nova_speech::nova_speech_start,
+                nova_speech::nova_speech_finish,
+                nova_speech::nova_speech_cancel
             ]);
     }
 

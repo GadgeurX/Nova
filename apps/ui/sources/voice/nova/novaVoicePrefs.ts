@@ -24,7 +24,20 @@ export type NovaVoicePrefs = Readonly<{
    * `off`: nothing is spoken. `original`: Happier's own behavior, untouched.
    */
   speechMode: NovaSpeechMode;
+  /**
+   * Speech to text. `apple`: Apple's on-device recognition copied from Fred (live text, Apple's
+   * microphone filtering, automatic end of sentence on Mac). `settings`: the provider chosen in the
+   * voice settings (Whisper, device dictation, as in Happier).
+   */
+  sttEngine: NovaSttEngine;
+  /** Dictation vocabulary (one term per line), favored by Apple's recognizer. */
+  speechTerms: string;
+  /** Dictation corrections, one per line: "heard → meant". Kept on this device only. */
+  speechCorrections: string;
 }>;
+
+export const NOVA_STT_ENGINES = ['apple', 'settings'] as const;
+export type NovaSttEngine = (typeof NOVA_STT_ENGINES)[number];
 
 export const NOVA_SPEECH_MODES = ['summary', 'full', 'off', 'original'] as const;
 export type NovaSpeechMode = (typeof NOVA_SPEECH_MODES)[number];
@@ -54,6 +67,9 @@ export function defaultNovaVoicePrefs(
     silenceMs: NOVA_DEFAULT_SILENCE_MS,
     voiceInterrupt: false,
     speechMode: novaBuild ? 'summary' : 'original',
+    sttEngine: novaBuild ? 'apple' : 'settings',
+    speechTerms: '',
+    speechCorrections: '',
   };
 }
 
@@ -69,6 +85,11 @@ export function parseNovaVoicePrefs(raw: unknown, defaults: NovaVoicePrefs = def
     speechMode: (NOVA_SPEECH_MODES as readonly unknown[]).includes(obj.speechMode)
       ? (obj.speechMode as NovaSpeechMode)
       : defaults.speechMode,
+    sttEngine: (NOVA_STT_ENGINES as readonly unknown[]).includes(obj.sttEngine)
+      ? (obj.sttEngine as NovaSttEngine)
+      : defaults.sttEngine,
+    speechTerms: typeof obj.speechTerms === 'string' ? obj.speechTerms : defaults.speechTerms,
+    speechCorrections: typeof obj.speechCorrections === 'string' ? obj.speechCorrections : defaults.speechCorrections,
   };
 }
 

@@ -42,6 +42,7 @@ fn main() {
     } else {
         build_hsetup_sidecar().expect("failed to build bundled hsetup sidecar");
     }
+    build_nova_speech();
     tauri_build::try_build(
         Attributes::new().app_manifest(AppManifest::new().commands(APP_TAURI_COMMANDS)),
     )
@@ -182,4 +183,61 @@ fn write_linux_hsetup_gzip(source_path: &PathBuf) -> Result<(), String> {
     let gz = encoder.finish().map_err(|error| error.to_string())?;
     fs::write(&gzip_path, gz).map_err(|error| error.to_string())?;
     Ok(())
+}
+
+/// Nova builds on Mac (`NOVA_NATIVE_SPEECH=1`): compiles Fred's dictation engine (Swift) into a static
+/// library linked into the app, and enables `cfg(nova_speech)`. Other builds are left unchanged.
+fn build_nova_speech() {
+    println!("cargo::rustc-check-cfg=cfg(nova_speech)");
+    println!("cargo:rerun-if-env-changed=NOVA_NATIVE_SPEECH");
+    let target = env::var("TARGET").unwrap_or_default();
+    if !is_truthy_env("NOVA_NATIVE_SPEECH") || !target.ends_with("apple-darwin") {
+        return;
+    }
+    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let sources = [
+        manifest_dir.join("../modules/nova-speech/ios/NovaSpeechCore.swift"),
+        manifest_dir.join("nova/speech/NovaSpeechBridge.swift"),
+    ];
+    for source in &sources {
+        println!("cargo:rerun-if-changed={}", source.display());
+    }
+    let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
+    let library = out_dir.join("libnovaspeech.a");
+    let arch = if target.starts_with("aarch64") { "arm64" } else { "x86_64" };
+    let sdk = std::process::Command::new("xcrun")
+        .args(["--sdk", "macosx", "--show-sdk-path"])
+        .output()
+        .expect("xcrun --show-sdk-path");
+    let sdk = String::from_utf8_lossy(&sdk.stdout).trim().to_string();
+    let status = std::process::Command::new("xcrun")
+        .arg("swiftc")
+        .args(["-emit-library", "-static", "-parse-as-library", "-O", "-module-name", "NovaSpeech"])
+        .args(["-target", &format!("{arch}-apple-macosx13.0"), "-sdk", &sdk])
+        .arg("-o")
+        .arg(&library)
+        .args(&sources)
+        .status()
+        .expect("swiftc");
+    assert!(status.success(), "swiftc failed for the Nova speech engine");
+
+    let swiftc = std::process::Command::new("xcrun")
+        .args(["--find", "swiftc"])
+        .output()
+        .expect("xcrun --find swiftc");
+    let swiftc = PathBuf::from(String::from_utf8_lossy(&swiftc.stdout).trim());
+    let toolchain_swift = swiftc
+        .parent()
+        .and_then(|bin| bin.parent())
+        .map(|usr| usr.join("lib/swift/macosx"))
+        .expect("swift toolchain");
+    println!("cargo:rustc-link-search=native={}", out_dir.display());
+    println!("cargo:rustc-link-lib=static=novaspeech");
+    println!("cargo:rustc-link-search=native={}", toolchain_swift.display());
+    println!("cargo:rustc-link-search=native=/usr/lib/swift");
+    println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
+    for framework in ["Foundation", "AVFoundation", "Speech"] {
+        println!("cargo:rustc-link-lib=framework={framework}");
+    }
+    println!("cargo:rustc-cfg=nova_speech");
 }

@@ -5,6 +5,9 @@ import type { NovaMicCapture } from './novaWebMicCapture';
 import type { NovaVoicePrefs } from './novaVoicePrefs';
 
 const prefs: NovaVoicePrefs = {
+  sttEngine: 'settings',
+  speechTerms: '',
+  speechCorrections: '',
   liveText: false,
   whisperHandsFree: true,
   silenceMs: 800,

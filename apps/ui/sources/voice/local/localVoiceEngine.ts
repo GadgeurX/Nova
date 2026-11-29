@@ -4,7 +4,7 @@ import { requestMicrophonePermission, showMicrophonePermissionDeniedAlert } from
 import { fireAndForget } from '@/utils/system/fireAndForget';
 import { storage } from '@/sync/domains/state/storage';
 import { isRpcMethodNotAvailableError, isRpcMethodNotFoundError, type RpcErrorCarrier } from '@/sync/runtime/rpcErrors';
-import { createDeviceSttController } from '@/voice/input/DeviceSttController';
+import { createDeviceSttController, type DeviceSttController } from '@/voice/input/DeviceSttController';
 import { createSherpaStreamingSttController } from '@/voice/input/SherpaStreamingSttController';
 import { MissingGeminiApiKeyError, MissingSttBaseUrlError, transcribeRecordedAudioWithProvider } from '@/voice/input/transcribeRecordedAudioWithProvider';
 import { resolveSttFailureCode } from '@/voice/input/sttRequestError';
@@ -40,6 +40,8 @@ import { setNovaLiveTranscript } from '@/voice/nova/novaLiveTranscript';
 import { getNovaVoicePrefs } from '@/voice/nova/novaVoicePrefs';
 import { armNovaVoiceInterrupt } from '@/voice/nova/novaVoiceInterrupt';
 import { createNovaWhisperInput } from '@/voice/nova/novaWhisperInput';
+import { createNovaAppleSttController } from '@/voice/nova/fred/NovaAppleSttController';
+import { isNovaAppleSpeechAvailable, isNovaAppleSpeechSelected } from '@/voice/nova/fred/novaAppleSpeech';
 
 export type { LocalVoiceState, LocalVoiceStatus } from './localVoiceState';
 export { getLocalVoiceState, useLocalVoiceStatus, subscribeLocalVoiceState } from './localVoiceState';
@@ -52,7 +54,7 @@ let inputShutdown: Promise<unknown> | null = null;
 let activeTurnAbortController: AbortController | null = null;
 let activeTurnAbortSessionId: string | null = null;
 
-const deviceSttController = createDeviceSttController({
+const expoDeviceSttController = createDeviceSttController({
   setState: patchLocalVoiceState,
   getSettings: () => storage.getState().settings as any,
   onTranscript: setNovaLiveTranscript,
@@ -69,6 +71,51 @@ const deviceSttController = createDeviceSttController({
       });
   },
 });
+// Nova: Fred's on-device dictation (Apple), chosen in the Nova voice settings, takes the place of the
+// device recognizer whatever STT provider the voice settings name.
+const novaAppleSttController = createNovaAppleSttController({
+  setState: patchLocalVoiceState,
+  onTranscript: setNovaLiveTranscript,
+  canAutoStopTurn: () => !inFlight,
+  onAutoStopTurn: (sessionId: string) => {
+    if (inFlight) return;
+    inFlight = stopDeviceSpeechRecognitionAndSend(sessionId)
+      .catch((error) => {
+        patchLocalVoiceState({ status: 'idle', ...resolveLocalVoiceError(error, 'stt_failed') });
+      })
+      .finally(() => {
+        inFlight = null;
+      });
+  },
+});
+let novaAppleSpeechAvailable = false;
+void isNovaAppleSpeechAvailable().then((available) => {
+  novaAppleSpeechAvailable = available;
+});
+function isNovaAppleSttInUse(): boolean {
+  return novaAppleSpeechAvailable && isNovaAppleSpeechSelected();
+}
+const deviceSttController: DeviceSttController = {
+  start: (sessionId) => (isNovaAppleSttInUse() ? novaAppleSttController : expoDeviceSttController).start(sessionId),
+  stop: async (sessionId) => {
+    const [apple, device] = await Promise.all([novaAppleSttController.stop(sessionId), expoDeviceSttController.stop(sessionId)]);
+    return apple || device;
+  },
+  setHandsFreeSession: (sessionId) => {
+    novaAppleSttController.setHandsFreeSession(sessionId);
+    expoDeviceSttController.setHandsFreeSession(sessionId);
+  },
+  clearHandsFreeSession: (sessionId) => {
+    novaAppleSttController.clearHandsFreeSession(sessionId);
+    expoDeviceSttController.clearHandsFreeSession(sessionId);
+  },
+  isHandsFreeSession: (sessionId) =>
+    novaAppleSttController.isHandsFreeSession(sessionId) || expoDeviceSttController.isHandsFreeSession(sessionId),
+};
+/** The STT provider to run: the device input when Fred's dictation is in use. */
+function resolveEngineSttProvider(settings: unknown): ReturnType<typeof resolveLocalSttProvider> {
+  return isNovaAppleSttInUse() ? 'device' : resolveLocalSttProvider(settings as any);
+}
 const sherpaSttController = createSherpaStreamingSttController({
   setState: patchLocalVoiceState,
   getSettings: () => storage.getState().settings as any,
@@ -259,7 +306,7 @@ async function stopAndSendRecordedTurn(sessionId: string): Promise<void> {
       signal,
     }),
   );
-  if (bargedIn) await startLocalVoiceInput(sessionId, resolveLocalSttProvider(storage.getState().settings));
+  if (bargedIn) await startLocalVoiceInput(sessionId, resolveEngineSttProvider(storage.getState().settings));
 }
 
 /**
@@ -659,7 +706,7 @@ export async function toggleLocalVoiceTurn(sessionId: string): Promise<void> {
     const settings = storage.getState().settings as any;
     const { config } = resolveLocalVoiceAdapterSettings(settings);
     prewarmLocalVoiceAgentOnConnect({ settings, config });
-    const sttProvider = resolveLocalSttProvider(settings);
+    const sttProvider = resolveEngineSttProvider(settings);
     const useDeviceStt = sttProvider === 'device';
     const useSherpaStt = sttProvider === 'local_neural';
     deviceSttController.setHandsFreeSession(useDeviceStt && config?.handsFree?.enabled === true ? sessionId : null);
@@ -681,7 +728,7 @@ export async function toggleLocalVoiceTurn(sessionId: string): Promise<void> {
 
     const settings = storage.getState().settings as any;
     const { config } = resolveLocalVoiceAdapterSettings(settings);
-    const sttProvider = resolveLocalSttProvider(settings);
+    const sttProvider = resolveEngineSttProvider(settings);
     const useDeviceStt = sttProvider === 'device';
     const useSherpaStt = sttProvider === 'local_neural';
     if (useDeviceStt) {
