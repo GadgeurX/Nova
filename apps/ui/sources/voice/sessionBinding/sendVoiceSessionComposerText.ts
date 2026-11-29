@@ -67,6 +67,8 @@ export async function submitDurableVoiceTextTurn(params: Readonly<{
   dispatch: (params: Readonly<{
     localId: string;
     handoffMode: 'interrupt_and_send';
+    /** Nova: the user transcript was already committed from the Pending row; the agent must not write it again. */
+    transcriptCommitted?: boolean;
   }>) => Promise<void>;
 }>): Promise<DurableVoiceTextTurnResult> {
   const requestedLocalId = typeof params.localId === 'string' && params.localId.trim().length > 0
@@ -126,10 +128,31 @@ export async function submitDurableVoiceTextTurn(params: Readonly<{
     };
   }
 
+  // Nova: commit the user's words from the Pending row before the agent answers, so the question
+  // sits above the reply in the transcript and the row never lingers as pending, blocked or dismissed.
+  // The agent run is then told not to write the user transcript itself (it would conflict).
+  let transcriptCommitted = false;
+  if (isNovaVoiceBuild()) {
+    try {
+      await pendingPort.markPendingDeliveryHandled({
+        conversationSessionId: params.conversationSessionId,
+        localId,
+      });
+      transcriptCommitted = true;
+    } catch {
+      // Fall back to the upstream order (dispatch, then settle).
+    }
+  }
+
   let handoffAcknowledged = false;
   try {
-    await params.dispatch({ localId, handoffMode: 'interrupt_and_send' });
+    await params.dispatch({
+      localId,
+      handoffMode: 'interrupt_and_send',
+      ...(transcriptCommitted ? { transcriptCommitted: true } : {}),
+    });
     handoffAcknowledged = true;
+    if (transcriptCommitted) return { ok: true, localId, disposition: 'handoff_acknowledged' };
     // External voice handoffs have no runner claim to settle. Reuse the Pending
     // owner to commit the user transcript and retire this exact row atomically.
     await pendingPort.markPendingDeliveryHandled({
@@ -137,6 +160,15 @@ export async function submitDurableVoiceTextTurn(params: Readonly<{
       localId,
     });
   } catch (error) {
+    if (transcriptCommitted) {
+      // The row is already settled as the user's message; only the reply failed.
+      return {
+        ok: false,
+        reason: 'send_failed',
+        localId,
+        ...(error instanceof Error && error.message.trim().length > 0 ? { message: error.message } : {}),
+      };
+    }
     const providerEffectIsDefinitelyFalse = !handoffAcknowledged && isRpcMethodNotAvailableError(error);
     const message = error instanceof Error && error.message.trim().length > 0
       ? error.message

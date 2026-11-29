@@ -470,11 +470,34 @@ describe('sendVoiceSessionComposerText', () => {
     });
   });
 
+  it('commits the Nova user transcript from the Pending row before the agent answers', async () => {
+    vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+    try {
+      const port = createAcceptedPendingPort();
+      const order: string[] = [];
+      port.markPendingDeliveryHandled.mockImplementation(async () => { order.push('handled'); });
+      const dispatch = vi.fn(async () => { order.push('dispatch'); });
+      const result = await submitDurableVoiceTextTurn({
+        conversationSessionId: 'voice-s1',
+        text: 'Quelle est la météo ?',
+        localId: 'voice-local-3',
+        pendingPort: port,
+        dispatch,
+      });
+      expect(result).toEqual({ ok: true, localId: 'voice-local-3', disposition: 'handoff_acknowledged' });
+      expect(order).toEqual(['handled', 'dispatch']);
+      expect(dispatch).toHaveBeenCalledWith({ localId: 'voice-local-3', handoffMode: 'interrupt_and_send', transcriptCommitted: true });
+      expect(port.blockPendingDelivery).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('retires an acknowledged Nova turn whose transcript commit conflicts instead of leaving it ambiguous', async () => {
     vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
     try {
       const port = createAcceptedPendingPort();
-      port.markPendingDeliveryHandled.mockRejectedValueOnce(new Error('Failed to mark pending delivery handled (409)'));
+      port.markPendingDeliveryHandled.mockRejectedValue(new Error('Failed to mark pending delivery handled (409)'));
       const dismissPendingDelivery = vi.fn(async () => undefined);
       const result = await submitDurableVoiceTextTurn({
         conversationSessionId: 'voice-s1',

@@ -64,6 +64,8 @@ export async function sendVoiceTextTurn(params: {
   durableDispatch?: Readonly<{
     localId: string;
     handoffMode: 'interrupt_and_send';
+    /** Nova: the user transcript was already committed from the Pending row; the agent must not write it again. */
+    transcriptCommitted?: boolean;
   }>;
 }): Promise<void> {
   const { sessionId, playbackController, voiceAgentSessions, ...input } = params;
@@ -246,6 +248,7 @@ async function dispatchVoiceTextTurn(
         sessionId,
         userText,
         durableLocalId,
+        transcriptCommitted: params.durableDispatch?.transcriptCommitted === true,
         currentToolSessionId,
         voiceAgentSessions: params.voiceAgentSessions,
         signal: params.signal,

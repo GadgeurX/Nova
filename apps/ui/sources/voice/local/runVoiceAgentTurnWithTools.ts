@@ -302,6 +302,8 @@ export async function runVoiceAgentTurnWithTools(params: Readonly<{
   sessionId: string;
   userText: string;
   durableLocalId: string;
+  /** Nova: the user transcript is already in the conversation (committed from the Pending row). */
+  transcriptCommitted?: boolean;
   currentToolSessionId?: string | null;
   voiceAgentSessions: VoiceAgentSessionsLike;
   signal?: AbortSignal;
@@ -338,16 +340,18 @@ export async function runVoiceAgentTurnWithTools(params: Readonly<{
   });
 
   const directPermissionDecision = resolveDirectPermissionDecision(params.userText);
-  let outerTranscriptCommitted = false;
+  let outerTranscriptCommitted = params.transcriptCommitted === true;
   if (directPermissionDecision) {
-    if (!params.voiceAgentSessions.commitUserTranscript) {
-      throw new Error('voice_user_transcript_commit_required');
+    if (!outerTranscriptCommitted) {
+      if (!params.voiceAgentSessions.commitUserTranscript) {
+        throw new Error('voice_user_transcript_commit_required');
+      }
+      await params.voiceAgentSessions.commitUserTranscript(
+        params.sessionId,
+        params.userText,
+        params.durableLocalId,
+      );
     }
-    await params.voiceAgentSessions.commitUserTranscript(
-      params.sessionId,
-      params.userText,
-      params.durableLocalId,
-    );
     outerTranscriptCommitted = true;
     const permissionShortcutResult = parseToolResult(
       await (tools as any).processPermissionRequest({ decision: directPermissionDecision, currentSessionOnly: true }),

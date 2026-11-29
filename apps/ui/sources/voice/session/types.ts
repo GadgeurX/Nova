@@ -28,6 +28,8 @@ export type VoiceAdapterController = Readonly<{
   }>) => (dispatch: Readonly<{
     localId: string;
     handoffMode: 'interrupt_and_send';
+    /** Nova: the user transcript was already committed from the Pending row; the agent must not write it again. */
+    transcriptCommitted?: boolean;
   }>) => Promise<void>;
   getSnapshot: () => VoiceSessionSnapshot;
   subscribe?: (listener: () => void) => () => void;
