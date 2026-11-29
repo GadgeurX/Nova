@@ -20,7 +20,7 @@ import {
   sendToNovaCoordinator,
   speakNovaCoordinatorReply,
 } from './novaCoordinatorService';
-import { lastNovaReplyText } from './novaReply';
+import { lastNovaReplyText, novaReplyDisplayText } from './novaReply';
 
 type Phase = 'idle' | 'listening' | 'sending' | 'error';
 
@@ -175,15 +175,15 @@ export function AskNovaBar(props: Readonly<{
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       {sessionId && (reply.text || reply.working) ? (
-        <View style={[styles.reply, fill ? styles.replyFill : null]}>
+        <View style={[styles.reply, fill ? styles.replyFit : null]}>
           {reply.text && fill ? (
             <ScrollView style={styles.replyScroll} contentContainerStyle={styles.replyScrollContent}>
-              <MarkdownView markdown={reply.text} textStyle={styles.replyText} />
+              <MarkdownView markdown={novaReplyDisplayText(reply.text)} textStyle={styles.replyText} />
             </ScrollView>
           ) : reply.text ? (
             <Pressable onPress={() => setExpanded((value) => !value)} accessibilityRole="button">
               <View style={expanded ? null : styles.replyCollapsed}>
-                <MarkdownView markdown={reply.text} textStyle={styles.replyText} />
+                <MarkdownView markdown={novaReplyDisplayText(reply.text)} textStyle={styles.replyText} />
               </View>
             </Pressable>
           ) : null}
@@ -265,8 +265,14 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     minHeight: 0,
   },
+  // Wide pane: the reply card wraps a short answer and grows up to the pane height for a long one.
+  replyFit: {
+    flexShrink: 1,
+    minHeight: 0,
+  },
   replyScroll: {
-    flex: 1,
+    flexGrow: 0,
+    flexShrink: 1,
   },
   replyScrollContent: {
     paddingBottom: 8,
