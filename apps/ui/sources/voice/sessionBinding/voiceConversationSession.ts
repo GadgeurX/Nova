@@ -418,20 +418,32 @@ export async function ensureVoiceConversationSessionForVoiceHome(): Promise<stri
   }
 
   await retireLegacyVoiceConversationSessions(target).catch(() => {});
-  const state: any = storage.getState();
+  let state: any = storage.getState();
 
-  let bestExisting: { id: string; updatedAt: number } | null = null;
-  for (const session of Object.values(state.sessions ?? {}) as any[]) {
-    if (!session || typeof session.id !== 'string') continue;
-    if (!isVoiceConversationSystemSessionMetadata(session.metadata ?? null)) continue;
-    if (normalizeNonEmptyString(session.metadata?.machineId) !== target.machineId) continue;
-    if (normalizeNonEmptyString(session.metadata?.path) !== target.directory) continue;
-    if (!matchesVoiceConversationScope(session.metadata ?? null, { kind: 'voice_home' })) continue;
-    if (!isReusableVoiceConversationRuntimeSession(session)) continue;
-    const updatedAt = typeof session.updatedAt === 'number' && Number.isFinite(session.updatedAt) ? session.updatedAt : 0;
-    if (!bestExisting || updatedAt > bestExisting.updatedAt || (updatedAt === bestExisting.updatedAt && session.id < bestExisting.id)) {
-      bestExisting = { id: session.id, updatedAt };
+  const findExisting = (current: any): { id: string; updatedAt: number } | null => {
+    let best: { id: string; updatedAt: number } | null = null;
+    for (const session of Object.values(current.sessions ?? {}) as any[]) {
+      if (!session || typeof session.id !== 'string') continue;
+      if (!isVoiceConversationSystemSessionMetadata(session.metadata ?? null)) continue;
+      if (normalizeNonEmptyString(session.metadata?.machineId) !== target.machineId) continue;
+      if (normalizeNonEmptyString(session.metadata?.path) !== target.directory) continue;
+      if (!matchesVoiceConversationScope(session.metadata ?? null, { kind: 'voice_home' })) continue;
+      if (!isReusableVoiceConversationRuntimeSession(session)) continue;
+      const updatedAt = typeof session.updatedAt === 'number' && Number.isFinite(session.updatedAt) ? session.updatedAt : 0;
+      if (!best || updatedAt > best.updatedAt || (updatedAt === best.updatedAt && session.id < best.id)) {
+        best = { id: session.id, updatedAt };
+      }
     }
+    return best;
+  };
+
+  let bestExisting = findExisting(state);
+  if (!bestExisting) {
+    // Right after the app starts, the session list may not hold the existing voice-home session yet:
+    // load it once before spawning, so each activation does not create another session.
+    await Promise.resolve(sync.refreshSessions()).catch(() => {});
+    state = storage.getState();
+    bestExisting = findExisting(state);
   }
 
   if (bestExisting) {

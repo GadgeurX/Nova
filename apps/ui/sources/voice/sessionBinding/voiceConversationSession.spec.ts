@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildSystemSessionMetadataV1 } from '@happier-dev/protocol';
 import { createStorageModuleStub } from '@/dev/testkit/mocks/storage';
 import { installVoiceSessionBindingCommonModuleMocks } from './voiceSessionBindingTestHelpers';
 
@@ -159,6 +160,25 @@ describe('ensureVoiceConversationSessionForVoiceHome', () => {
       machineId: 'pc',
       directory: 'C:\\Users\\romai\\assistant',
     }));
+  });
+
+  it('reuses the existing voice-home session once the session list is loaded, instead of spawning another', async () => {
+    refreshSessions.mockImplementation(async () => {
+      state.sessions['existing-voice'] = {
+        id: 'existing-voice',
+        active: true,
+        updatedAt: 5,
+        metadata: {
+          machineId: 'machine-1',
+          path: '/Users/test/.happier/voice-agent',
+          ...buildSystemSessionMetadataV1({ key: 'voice_conversation', hidden: true }),
+        },
+      };
+    });
+    const { ensureVoiceConversationSessionForVoiceHome } = await import('./voiceConversationSession');
+
+    await expect(ensureVoiceConversationSessionForVoiceHome()).resolves.toBe('existing-voice');
+    expect(machineSpawnNewSession).not.toHaveBeenCalled();
   });
 
   it('fails visibly instead of moving to another machine when the configured voice-home machine is unavailable', async () => {

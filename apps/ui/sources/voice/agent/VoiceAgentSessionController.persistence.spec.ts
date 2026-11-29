@@ -1152,6 +1152,8 @@ describe('VoiceAgentSessionController (persistence)', () => {
       .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(true);
     refreshSessions.mockImplementation(async () => {
+      // The new hidden session only exists once it was spawned (a refresh before spawning finds nothing).
+      if (spawnSession.mock.calls.length === 0) return;
       state.sessions.sys_voice_new = {
         id: 'sys_voice_new',
         updatedAt: 11,
@@ -1256,6 +1258,8 @@ describe('VoiceAgentSessionController (persistence)', () => {
       state.machineListByServerId['server-a'] = [state.machines.m_old, state.machines.m_new];
     });
     refreshSessions.mockImplementation(async () => {
+      // The new hidden session only exists once it was spawned (a refresh before spawning finds nothing).
+      if (spawnSession.mock.calls.length === 0) return;
       state.sessions.sys_voice_new = {
         id: 'sys_voice_new',
         updatedAt: 11,
