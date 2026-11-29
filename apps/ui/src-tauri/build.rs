@@ -189,11 +189,14 @@ fn write_linux_hsetup_gzip(source_path: &PathBuf) -> Result<(), String> {
 /// library linked into the app, and enables `cfg(nova_speech)`. Other builds are left unchanged.
 fn build_nova_speech() {
     println!("cargo::rustc-check-cfg=cfg(nova_speech)");
+    println!("cargo::rustc-check-cfg=cfg(nova_app)");
     println!("cargo:rerun-if-env-changed=NOVA_NATIVE_SPEECH");
     let target = env::var("TARGET").unwrap_or_default();
     if !is_truthy_env("NOVA_NATIVE_SPEECH") || !target.ends_with("apple-darwin") {
         return;
     }
+    // Nova Mac build marker for behaviors that are not speech (the pet over full-screen apps).
+    println!("cargo:rustc-cfg=nova_app");
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let sources = [
         manifest_dir.join("../modules/nova-speech/ios/NovaSpeechCore.swift"),

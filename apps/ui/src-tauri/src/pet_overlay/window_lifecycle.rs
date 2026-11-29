@@ -262,8 +262,35 @@ fn apply_pet_overlay_macos_mouse_settings<R: Runtime>(
     let ns_window_ptr = window.ns_window().map_err(|error| error.to_string())?;
     let ns_window: &objc2_app_kit::NSWindow = unsafe { &*ns_window_ptr.cast() };
     ns_window.setAcceptsMouseMovedEvents(settings.accepts_mouse_moved_events);
+    apply_nova_pet_overlay_over_full_screen(ns_window);
     Ok(())
 }
+
+/// Nova: the pet also shows over full-screen apps and on every Space, without taking focus.
+#[cfg(all(target_os = "macos", nova_app))]
+pub(crate) fn apply_nova_pet_overlay_over_full_screen(ns_window: &objc2_app_kit::NSWindow) {
+    use objc2_app_kit::NSWindowCollectionBehavior as B;
+    ns_window.setCollectionBehavior(
+        B::CanJoinAllSpaces | B::FullScreenAuxiliary | B::Stationary | B::IgnoresCycle,
+    );
+    ns_window.setLevel(objc2_app_kit::NSStatusWindowLevel);
+    ns_window.setHidesOnDeactivate(false);
+}
+
+#[cfg(all(target_os = "macos", not(nova_app)))]
+pub(crate) fn apply_nova_pet_overlay_over_full_screen(_ns_window: &objc2_app_kit::NSWindow) {}
+
+/// Re-applies the Nova full-screen placement after `set_always_on_top` reset the window level.
+#[cfg(target_os = "macos")]
+pub(crate) fn reapply_nova_pet_overlay_level<R: Runtime>(window: &WebviewWindow<R>) {
+    if let Ok(ptr) = window.ns_window() {
+        let ns_window: &objc2_app_kit::NSWindow = unsafe { &*ptr.cast() };
+        apply_nova_pet_overlay_over_full_screen(ns_window);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn reapply_nova_pet_overlay_level<R: Runtime>(_window: &WebviewWindow<R>) {}
 
 #[cfg(not(target_os = "macos"))]
 fn apply_pet_overlay_macos_mouse_settings<R: Runtime>(

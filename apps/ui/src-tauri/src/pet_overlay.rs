@@ -1240,6 +1240,9 @@ fn apply_desktop_pet_overlay_payload<R: Runtime>(
         effective_window_size.height,
     )?;
     let _ = window.set_always_on_top(payload.policy.always_on_top);
+    if payload.policy.always_on_top {
+        window_lifecycle::reapply_nova_pet_overlay_level(&window);
+    }
     let _ = window.set_ignore_cursor_events(resolve_pet_overlay_ignore_cursor_events(
         payload.policy.input_locked,
     ));
