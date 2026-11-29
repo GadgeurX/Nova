@@ -172,7 +172,9 @@ apps/ui/nova/build-desktop.sh            # build release, bundle .app
 apps/ui/nova/build-desktop.sh --no-sign  # premier essai sans signature
 ```
 
-Résultat : `apps/ui/src-tauri/target/release/bundle/macos/Nova.app`.
+Résultat : `apps/ui/src-tauri/target/release/bundle/macos/Nova.app`. Pour l'installer :
+`apps/ui/nova/install-desktop.sh` (ferme Nova, remplace `/Applications/Nova.app`, vérifie la signature,
+efface la copie de compilation pour qu'une seule Nova apparaisse, puis relance Nova).
 
 Prérequis du build Mac : Bun 1.4.4 (version de la CI, pour le binaire `hsetup` ;
 `npm install -g bun@1.4.4` sous Node 24). Le script force la toolchain Rust `stable` : la 1.94.1
