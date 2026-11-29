@@ -458,11 +458,13 @@ const PhoneTabbedMainViewContent = React.memo(function PhoneTabbedMainViewConten
             );
         }
         return (
-            <View testID="mainview-tablet-primary-pane-fallback" style={styles.primaryPaneFallback}>
-                <Text style={styles.primaryPaneFallbackText}>
-                    {t('components.emptyMainScreen.readyToCode')}
-                </Text>
-            </View>
+            <NovaHomePrimaryPane>
+                <View testID="mainview-tablet-primary-pane-fallback" style={styles.primaryPaneFallback}>
+                    <Text style={styles.primaryPaneFallbackText}>
+                        {t('components.emptyMainScreen.readyToCode')}
+                    </Text>
+                </View>
+            </NovaHomePrimaryPane>
         );
     }
 
