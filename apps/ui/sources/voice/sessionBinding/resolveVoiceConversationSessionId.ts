@@ -8,6 +8,7 @@ import { recoverUnavailableGlobalVoiceAutoMachine } from '@/voice/agent/recoverU
 import { applyRecoveredGlobalVoiceMachineDecision } from '@/voice/agent/applyRecoveredGlobalVoiceMachineDecision';
 import { shouldRecoverUnavailableGlobalVoiceAutoMachine } from '@/voice/agent/shouldRecoverUnavailableGlobalVoiceAutoMachine';
 import { normalizeNonEmptyString } from '@/voice/shared/normalizeNonEmptyString';
+import { isNovaDirectSessionVoice } from '@/voice/nova/novaSessionVoiceRoute';
 
 import type { VoiceConversationBindingResolution } from './voiceSessionBindingTypes';
 
@@ -75,6 +76,7 @@ export async function ensureVoiceConversationBindingResolution(params: Readonly<
   }
 
   if (params.providerId === 'local_conversation') {
+    if (isNovaDirectSessionVoice(controlSessionId)) return null;
     const transcriptMode = resolveLocalConversationTranscriptMode(params.settings);
     if (!transcriptMode) return null;
     const conversationSessionId = await resolveConversationSessionId();

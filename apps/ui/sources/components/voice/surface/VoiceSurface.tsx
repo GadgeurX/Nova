@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { clearNovaSessionVoiceStart } from '@/voice/nova/novaSessionVoiceRoute';
 import { Platform, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { usePathname } from 'expo-router';
 
@@ -251,6 +252,7 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
     }
     const resolvedStartSessionId = allowsGlobalStart ? (startSessionId ?? '') : startSessionId;
     if (!resolvedStartSessionId && !allowsGlobalStart) return;
+    clearNovaSessionVoiceStart();
     fireAndForget(voiceSessionManager.toggle(resolvedStartSessionId ?? ''), { tag: 'VoiceSurface.toggle' });
   };
 

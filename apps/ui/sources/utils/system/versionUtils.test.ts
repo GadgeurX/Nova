@@ -27,6 +27,12 @@ describe('versionUtils', () => {
             expect(compareVersions('1.9.9', '2.0.0')).toBe(-1);
         });
 
+        it('compares Nova fork builds as the stable release they were cut from', () => {
+            expect(compareVersions('0.2.22-nova.1', '0.2.22')).toBe(0);
+            expect(compareVersions('0.2.22-nova.1', '0.2.10-dev.76')).toBe(1);
+            expect(isVersionSupported('0.2.22-nova.1', MINIMUM_CLI_VERSION)).toBe(true);
+        });
+
         it('rejects unsupported prerelease channels', () => {
             expect(() => compareVersions('0.10.0-1', '0.10.0')).toThrow();
             expect(() => compareVersions('0.10.0-beta', '0.10.0')).toThrow();

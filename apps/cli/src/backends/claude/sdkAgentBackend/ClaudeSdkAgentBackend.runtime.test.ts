@@ -449,6 +449,36 @@ describe('ClaudeSdkAgentBackend runtime bootstrap', () => {
     }
   });
 
+  it('settles a later prompt whose result reports fewer API round trips than an earlier one', async () => {
+    // Claude reports num_turns per prompt (its API round trips), not per session: a short answer
+    // after a long one must still settle its turn instead of being dropped as stale.
+    queryMock.mockImplementation((params: any) => {
+      const promptIterator = (params?.prompt as AsyncIterable<unknown>)[Symbol.asyncIterator]();
+      return {
+        async *[Symbol.asyncIterator]() {
+          yield { type: 'system', subtype: 'init', session_id: 'sess_turns' };
+          await promptIterator.next();
+          yield { type: 'result', subtype: 'success', num_turns: 4, session_id: 'sess_turns', result: 'long', is_error: false };
+          await promptIterator.next();
+          yield { type: 'result', subtype: 'success', num_turns: 1, session_id: 'sess_turns', result: 'short', is_error: false };
+        },
+        interrupt: vi.fn(async () => {}),
+      };
+    });
+
+    const { ClaudeSdkAgentBackend } = await import('./ClaudeSdkAgentBackend');
+    const backend = new ClaudeSdkAgentBackend({ cwd: '/tmp', modelId: 'default', permissionHandler: noToolsPermissionHandler() });
+    try {
+      const { sessionId } = await backend.startSession();
+      await backend.sendPrompt(sessionId, 'first');
+      await backend.waitForResponseComplete(2_000);
+      await backend.sendPrompt(sessionId, 'second');
+      await expect(backend.waitForResponseComplete(2_000)).resolves.toBeUndefined();
+    } finally {
+      await backend.dispose();
+    }
+  });
+
   it('keeps the backend working but accepts another prompt after a result with a background task', async () => {
     const resultProcessed = createDeferred<void>();
     const releaseBackgroundTask = createDeferred<void>();

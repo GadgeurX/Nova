@@ -1,4 +1,5 @@
 import { canUseDirectPendingDeliveryActions } from '@/components/sessions/pending/pendingMessageVisualState';
+import { markNovaSessionVoiceStart } from '@/voice/nova/novaSessionVoiceRoute';
 import { sendPendingMessageWithIntent } from '@/components/sessions/pending/pendingMessageSendActions';
 import { useNovaLiveTranscriptInComposer } from '@/voice/nova/novaLiveComposerMirror';
 import { resolveNewSessionCapabilityProbeContext } from '@/components/sessions/new/modules/newSessionCapabilityProbeContext';
@@ -4882,6 +4883,7 @@ function SessionViewLoaded({
     // Handle microphone button press - memoized to prevent button flashing
     const handleMicrophonePress = React.useCallback(async () => {
         try {
+            markNovaSessionVoiceStart(sessionId);
             await voiceSessionManager.toggle(sessionId);
             tracking?.capture('voice_session_toggled', { sessionId, providerId: voiceProviderId });
         } catch (error) {

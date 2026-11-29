@@ -38,6 +38,11 @@ function normalizeComparableVersion(version: string): {
 
     const suffixParts = rawSuffix.split('.');
     const channel = suffixParts[0];
+    // Nova fork builds (`0.2.22-nova.1`) carry the stable base they were cut from, plus fork
+    // fixes: they compare as that stable release, never as an older or unknown build.
+    if (channel === 'nova') {
+        return { baseParts, prereleaseChannel: null, prereleaseNumbers: [] };
+    }
     if (channel !== 'dev' && channel !== 'preview') {
         throw new Error('Unsupported prerelease channel');
     }

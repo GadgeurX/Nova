@@ -127,7 +127,7 @@ export type ExecutionRunState = Readonly<{
     chatModelId: string;
     commitModelId: string;
     commitIsolation: boolean;
-    permissionPolicy: 'no_tools' | 'read_only';
+    permissionPolicy: 'no_tools' | 'read_only' | 'yolo';
     idleTtlSeconds: number;
     initialContext: string;
     initialContextMode: 'bootstrap' | 'first_turn';

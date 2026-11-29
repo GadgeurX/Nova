@@ -618,7 +618,7 @@ describe('VoiceAgentManager', () => {
     const seen: Array<{
       agentId: AgentId;
       modelId: string;
-      permissionPolicy: 'no_tools' | 'read_only';
+      permissionPolicy: 'no_tools' | 'read_only' | 'yolo';
       start?: { intent: 'voice_agent' };
     }> = [];
     const backend = createDeterministicBackend('chat');

@@ -49,6 +49,9 @@ export class ClaudeSdkAgentBackend implements AgentBackend {
   private ignoreNextNonSuccessResult = false;
   private currentTurnOrdinal = 0;
   private settledTurnOrdinal = 0;
+  // Results still owed by turns this backend already settled without one (cancel). Claude reports
+  // `num_turns` per prompt (its API round trips), not per session, so it cannot order results.
+  private staleResultsToSkip = 0;
 
   constructor(
     private readonly opts: Readonly<{
@@ -241,6 +244,7 @@ export class ClaudeSdkAgentBackend implements AgentBackend {
     const hadPendingTurn = Boolean(this.pendingTurn);
     if (hadPendingTurn) {
       this.ignoreNextNonSuccessResult = true;
+      this.staleResultsToSkip += 1;
       const pending = this.pendingTurn;
       this.pendingTurn = null;
       this.pendingTurnCompletion = null;
@@ -568,7 +572,9 @@ export class ClaudeSdkAgentBackend implements AgentBackend {
 
     if (type === 'result') {
       const result = msg as SDKResultMessage;
-      if (result.num_turns <= this.settledTurnOrdinal) {
+      if (this.staleResultsToSkip > 0) {
+        // The result of a turn that was already settled by cancellation.
+        this.staleResultsToSkip -= 1;
         if (this.ignoreNextNonSuccessResult) {
           this.ignoreNextNonSuccessResult = false;
         }

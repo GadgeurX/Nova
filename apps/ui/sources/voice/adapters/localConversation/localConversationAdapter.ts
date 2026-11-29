@@ -13,6 +13,7 @@ import { voiceAgentSessions } from '@/voice/agent/voiceAgentSessions';
 import type { VoiceAdapterController, VoiceSessionMode, VoiceSessionSnapshot, VoiceSessionStatus } from '@/voice/session/types';
 import { voiceSessionBindingManager } from '@/voice/sessionBinding/voiceSessionBindingRuntime';
 import { localVoicePlaybackController } from '@/voice/runtime/VoicePlaybackController';
+import { clearNovaSessionVoiceStart, resolveLocalConversationModeForSession } from '@/voice/nova/novaSessionVoiceRoute';
 
 function mapLocalStatus(status: any): { status: VoiceSessionStatus; mode: VoiceSessionMode } {
   switch (status) {
@@ -37,7 +38,7 @@ export function createLocalConversationVoiceAdapter(): VoiceAdapterController {
 
   const resolveConversationSessionId = (sessionId: string): string => {
     const settings: any = storage.getState().settings;
-    const mode = settings?.voice?.adapters?.local_conversation?.conversationMode ?? 'direct_session';
+    const mode = resolveLocalConversationModeForSession(settings?.voice?.adapters?.local_conversation, sessionId);
     return mode === 'agent' ? VOICE_AGENT_GLOBAL_SESSION_ID : sessionId;
   };
 
@@ -62,8 +63,8 @@ export function createLocalConversationVoiceAdapter(): VoiceAdapterController {
 
   const toggle = async (opts: Readonly<{ sessionId: string }>) => {
     const settings: any = storage.getState().settings;
-    const mode = settings?.voice?.adapters?.local_conversation?.conversationMode ?? 'direct_session';
     const startSessionId = String(opts.sessionId ?? '').trim();
+    const mode = resolveLocalConversationModeForSession(settings?.voice?.adapters?.local_conversation, startSessionId);
 
     const resolvedSessionId = mode === 'agent' ? VOICE_AGENT_GLOBAL_SESSION_ID : opts.sessionId;
     if (mode === 'agent') {
@@ -88,6 +89,7 @@ export function createLocalConversationVoiceAdapter(): VoiceAdapterController {
 
   const stop = async (_opts: Readonly<{ sessionId: string }>) => {
     await stopLocalVoiceSession();
+    clearNovaSessionVoiceStart();
   };
 
   const interrupt = async (opts: Readonly<{ sessionId: string }>) => {
@@ -107,7 +109,7 @@ export function createLocalConversationVoiceAdapter(): VoiceAdapterController {
       voiceAgentSessions,
     });
     return async (durableDispatch) => {
-      if ((config?.conversationMode ?? 'direct_session') !== 'agent') {
+      if (resolveLocalConversationModeForSession(config, opts.controlSessionId) !== 'agent') {
         throw new Error('voice_session_native_send_only');
       }
       await dispatch({ settings, userText: opts.text, durableDispatch });

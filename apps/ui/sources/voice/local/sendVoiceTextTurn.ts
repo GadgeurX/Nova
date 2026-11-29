@@ -28,6 +28,7 @@ import { resolveLocalVoiceAdapterSettings } from './localVoiceSettings';
 import { runVoiceAgentTurnWithTools, type LocalVoiceAgentToolResultEntry } from './runVoiceAgentTurnWithTools';
 import { novaSpeechDiag } from '@/voice/nova/fred/novaAppleSpeech';
 import { getNovaVoicePrefs } from '@/voice/nova/novaVoicePrefs';
+import { resolveLocalConversationModeForSession } from '@/voice/nova/novaSessionVoiceRoute';
 import { selectNovaSpokenText, withNovaSpokenLineInstruction } from '@/voice/nova/novaSpokenSummary';
 
 type VoicePlaybackControllerLike = Readonly<{
@@ -87,7 +88,7 @@ async function dispatchVoiceTextTurn(
   const { adapterId, config } = resolveLocalVoiceAdapterSettings(settings);
   const networkTimeoutMs = resolveVoiceNetworkTimeoutMs(config?.networkTimeoutMs, 15_000);
   const conversationMode =
-    adapterId === 'local_conversation' ? ((config?.conversationMode ?? 'direct_session') as 'direct_session' | 'agent') : 'direct_session';
+    adapterId === 'local_conversation' ? resolveLocalConversationModeForSession(config, sessionId) : 'direct_session';
   const sessionBinding =
     resolveVoiceSessionBindingByControlSessionId({ controlSessionId: sessionId })
     ?? resolveVoiceSessionBindingByConversationSessionId({ conversationSessionId: sessionId })
