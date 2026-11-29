@@ -1,3 +1,4 @@
+import { brandDisplayText } from '@/nova/brand/novaBrand';
 import type {
     ConnectionHealthKind,
     ConnectionHealthMachineLabelKey,
@@ -100,7 +101,7 @@ const COUNT_PLACEHOLDER = '{count}';
 
 export function buildDesktopTrayLabels(t: Translate): DesktopTrayLabels {
     return {
-        title: 'Happier',
+        title: brandDisplayText('Happier'),
         open: t('settingsDesktop.trayOpen'),
         openInHappier: t('settingsDesktop.trayOpenInHappier'),
         settings: t('settingsDesktop.traySettings'),

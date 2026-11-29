@@ -1,6 +1,7 @@
 import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGE_CODES, SUPPORTED_LANGUAGES, getLanguageEnglishName, getLanguageNativeName, type SupportedLanguage } from './_all';
 import type { TranslationStructure, Translations } from './_types';
 import { getDeviceLocales } from './deviceLocales';
+import { brandDisplayText } from '@/nova/brand/novaBrand';
 import { ca } from './translations/ca';
 import { de } from './translations/de';
 import { en } from './translations/en';
@@ -183,11 +184,11 @@ export function t<K extends TranslationKey>(
 ): string {
     const callable = resolveCallableTranslation(key);
     if (callable) {
-        return callable(params[0] as never);
+        return brandDisplayText(callable(params[0] as never));
     }
-    return resolveStringValue(key);
+    return brandDisplayText(resolveStringValue(key));
 }
 
 export function tLoose(key: string): string {
-    return resolveStringValue(key);
+    return brandDisplayText(resolveStringValue(key));
 }

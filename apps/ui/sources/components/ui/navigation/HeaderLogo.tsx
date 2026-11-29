@@ -1,3 +1,4 @@
+import { brandLogoSource } from '@/nova/brand/brandImages';
 import * as React from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
@@ -10,9 +11,7 @@ import { useUnistyles } from 'react-native-unistyles';
  */
 export const HeaderLogo = React.memo(() => {
     const { rt } = useUnistyles();
-    const source = rt.themeName === 'dark'
-        ? require('@/assets/images/logo-white.png')
-        : require('@/assets/images/logo-black.png');
+    const source = brandLogoSource(rt.themeName === 'dark');
     return (
         <View style={{
             width: 32,

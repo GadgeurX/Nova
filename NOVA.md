@@ -143,6 +143,26 @@ Source `apps/ui/nova/icone/nova-icon.svg`, rendu opaque 1024 `nova-icon-1024.png
 `NOVA_DISABLE_RUNTIME_DOCK_ICON=1` garde cette icône dans le Dock. iOS : `EXPO_APP_ICON` dans
 `nova/nova.env`. Les icônes d'Happier ne sont pas touchées.
 
+## Marque Nova dans l'interface
+
+Build Nova seulement (`EXPO_PUBLIC_NOVA_BRAND=1` dans `nova/nova.env`) ; la build Happier officielle
+ne change pas.
+
+- Textes : `t()` et `tLoose()` (`sources/text/i18n.ts`) passent par `brandDisplayText`
+  (`sources/nova/brand/novaBrand.ts`) qui remplace le mot `Happier` par `Nova` dans toutes les langues
+  (« d’Happier » devient « de Nova »). Les noms en minuscules (commande `happier`, `happier.dev`,
+  schémas d'URL, clés de stockage, en-têtes `X-Happier-*`) ne sont jamais touchés. Titre du menu de
+  la barre des menus : `buildDesktopTrayState.ts`.
+- Logos : `sources/nova/brand/brandImages.ts` choisit la tuile et le logotype Nova
+  (`sources/assets/images/nova/`, générés par `node nova/marque/generate.mjs` depuis
+  `nova/icone/nova-icon.svg`). Points d'appel : en-têtes, barre latérale, accueil sans session,
+  réglages, écran de blocage, accueil non connecté.
+- Mac : icône de la barre des menus `src-tauri/nova/icons/tray/tray-template.png` (choisie quand
+  l'identifiant est `fr.gadgeurx.nova`), infobulle et « Quitter » du menu tirés du nom du produit.
+- Laissés tels quels exprès : identifiant `dev.happier.*` côté officiel, schéma `happier-nova`
+  (QR de liaison), commande et paquets `happier`, serveur officiel « Happier Cloud » (c'est son nom),
+  écrans de développement (`app/(app)/dev`), messages de journal et de débogage.
+
 ## Construire
 
 App Mac (local, signée avec l'identité « Apple Development » de Romain trouvée dans le trousseau) :

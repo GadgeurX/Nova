@@ -1,3 +1,4 @@
+import { brandLogoIsTintable, brandLogoSource } from '@/nova/brand/brandImages';
 import { Header } from '@/components/navigation/Header';
 import { StatusDot } from '@/components/ui/status/StatusDot';
 import { Typography } from '@/constants/Typography';
@@ -91,10 +92,10 @@ function HeaderLeft() {
             justifyContent: 'center',
         }}>
             <Image
-                source={require('@/assets/images/logo-black.png')}
+                source={brandLogoSource(false)}
                 contentFit="contain"
                 style={[{ width: 24, height: 24 }]}
-                tintColor={theme.colors.chrome.header.foreground}
+                tintColor={brandLogoIsTintable() ? theme.colors.chrome.header.foreground : undefined}
             />
         </View>
     );

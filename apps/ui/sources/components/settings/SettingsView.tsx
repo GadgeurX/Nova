@@ -1,3 +1,4 @@
+import { brandLogotypeSource } from '@/nova/brand/brandImages';
 import { View, Pressable, Platform, Linking, useWindowDimensions } from 'react-native';
 import { useOpenExternalUrl } from '@/hooks/ui/useOpenExternalUrl';
 import { Image } from 'expo-image';
@@ -333,7 +334,7 @@ export const SettingsView = React.memo(function SettingsView() {
                         // Logo view: Original logo + version
                         <>
                             <Image
-                                source={theme.dark ? require('@/assets/images/logotype-light.png') : require('@/assets/images/logotype-dark.png')}
+                                source={brandLogotypeSource(theme.dark)}
                                 contentFit="contain"
                                 style={{ width: 300, height: 90 }}
                             />

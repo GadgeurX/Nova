@@ -46,12 +46,13 @@ const TRAY_ICON_ID: &str = "main";
 /// `node scripts/generateDesktopIcons.mjs`.
 #[cfg(target_os = "macos")]
 const TRAY_ICON: Image<'static> = tauri::include_image!("./icons/tray/tray-template.png");
+/// Nova fork: the Nova mark (ring and star) as a template image, from `nova/marque/generate.mjs`.
+#[cfg(target_os = "macos")]
+const NOVA_TRAY_ICON: Image<'static> = tauri::include_image!("./nova/icons/tray/tray-template.png");
 #[cfg(all(desktop, not(target_os = "macos")))]
 const TRAY_ICON_FOR_LIGHT_TRAY: Image<'static> = tauri::include_image!("./icons/tray/tray.png");
 #[cfg(all(desktop, not(target_os = "macos")))]
 const TRAY_ICON_FOR_DARK_TRAY: Image<'static> = tauri::include_image!("./icons/tray/tray-dark.png");
-#[cfg(desktop)]
-const TRAY_TOOLTIP: &str = "Happier";
 /// The tray is how Windows and Linux reach Quit at all: they get no app menu, and closing the main
 /// window only hides it. It is also the only way to bring that window back on those platforms, and
 /// in menu-bar mode it is all that remains of the app.
@@ -198,7 +199,7 @@ pub fn register(app: &mut App) -> tauri::Result<()> {
     app.manage(state);
 
     #[cfg(target_os = "macos")]
-    let icon = TRAY_ICON;
+    let icon = if is_nova_build(app.handle()) { NOVA_TRAY_ICON } else { TRAY_ICON };
     #[cfg(target_os = "windows")]
     let icon = tray_icon_for(windows_tray_theme());
     // The portal answers asynchronously; until it does the theme is unknown.
@@ -212,7 +213,7 @@ pub fn register(app: &mut App) -> tauri::Result<()> {
     TrayIconBuilder::with_id(TRAY_ICON_ID)
         .icon(icon)
         .icon_as_template(true)
-        .tooltip(TRAY_TOOLTIP)
+        .tooltip(app.package_info().name.clone())
         .menu(&build_native_menu(app.handle(), &initial_model)?)
         .show_menu_on_left_click(true)
         .on_tray_icon_event(|tray, event| {
@@ -514,6 +515,12 @@ fn write_persisted_state(path: &std::path::Path, state: &PersistedTrayState) {
     if let Err(error) = result {
         log::warn!("failed to persist the tray state for menu-bar mode: {error}");
     }
+}
+
+/// Nova fork: the bundle identifier set by `tauri.nova.conf.json` (`fr.gadgeurx.nova`).
+#[cfg(target_os = "macos")]
+fn is_nova_build<R: tauri::Runtime>(app: &AppHandle<R>) -> bool {
+    app.config().identifier.starts_with("fr.gadgeurx.nova")
 }
 
 #[cfg(desktop)]

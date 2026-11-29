@@ -1,3 +1,4 @@
+import { brandLogoSource } from '@/nova/brand/brandImages';
 import * as React from 'react';
 import { Pressable, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
@@ -29,7 +30,7 @@ export const SidebarLogoButton = React.memo((props: SidebarLogoButtonProps) => {
             style={props.style}
         >
             <Image
-                source={theme.dark ? require('@/assets/images/logo-white.png') : require('@/assets/images/logo-black.png')}
+                source={brandLogoSource(theme.dark)}
                 contentFit="contain"
                 style={[SIDEBAR_LOGO_IMAGE_STYLE]}
             />

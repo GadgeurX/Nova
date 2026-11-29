@@ -1,3 +1,4 @@
+import { brandLogotypeSource } from '@/nova/brand/brandImages';
 import * as React from 'react';
 import { Image } from 'expo-image';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
@@ -23,12 +24,7 @@ export const BrandWordmark = React.memo(function BrandWordmark(props: BrandWordm
     return (
         <Image
             testID={props.testID ?? 'brand-wordmark'}
-            // eslint-disable-next-line @typescript-eslint/no-require-imports
-            source={theme.dark
-                // eslint-disable-next-line @typescript-eslint/no-require-imports
-                ? require('@/assets/images/logotype-light.png')
-                // eslint-disable-next-line @typescript-eslint/no-require-imports
-                : require('@/assets/images/logotype-dark.png')}
+            source={brandLogotypeSource(theme.dark)}
             contentFit="contain"
             style={[styles.image, { height, width }]}
         />

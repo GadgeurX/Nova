@@ -1,3 +1,4 @@
+import { brandLogotypeSource } from '@/nova/brand/brandImages';
 import * as React from 'react';
 import { Appearance, Image, Platform, Pressable, ScrollView, View, type StyleProp, type TextStyle } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -139,7 +140,7 @@ export function AppBlockingScreen(props: Readonly<{
         <View style={styles.blockingHeader}>
           <Image
             testID="app-blocking-logo"
-            source={theme.dark ? require('@/assets/images/logotype-light.png') : require('@/assets/images/logotype-dark.png')}
+            source={brandLogotypeSource(theme.dark)}
             resizeMode="contain"
             style={styles.logo}
           />

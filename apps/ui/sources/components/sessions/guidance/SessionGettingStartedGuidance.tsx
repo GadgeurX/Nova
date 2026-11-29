@@ -1,3 +1,4 @@
+import { brandLogoSource } from '@/nova/brand/brandImages';
 import * as React from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
@@ -469,7 +470,7 @@ function SessionGettingStartedGuidanceViewImpl(props: SessionGettingStartedGuida
             {showLogo && model.kind !== 'select_session' ? (
                 <Image
                     testID="session-getting-started-logo"
-                    source={theme.dark ? require('@/assets/images/logo-white.png') : require('@/assets/images/logo-black.png')}
+                    source={brandLogoSource(theme.dark)}
                     contentFit="contain"
                     style={styles.logo}
                 />

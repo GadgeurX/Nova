@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { en } from './translations/en';
 import { ru } from './translations/ru';
+import { applyNovaBrandName } from '@/nova/brand/novaBrand';
 import { hasTranslation, setPreferredLanguageFromSettings, t, tLoose } from './i18n';
 
 describe('text/i18n', () => {
@@ -45,5 +46,30 @@ describe('text/i18n', () => {
     it('ignores an unsupported preferred language instead of losing translations', () => {
         setPreferredLanguageFromSettings('kl');
         expect(t('tabs.inbox')).toBe(en.tabs.inbox);
+    });
+});
+
+describe('text/i18n Nova brand', () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+        setPreferredLanguageFromSettings(null);
+    });
+
+    it('keeps the Happier name in the official build', () => {
+        expect(t('settingsDesktop.trayQuit')).toBe(en.settingsDesktop.trayQuit);
+    });
+
+    it('shows Nova instead of Happier in a Nova build, French elision included', () => {
+        vi.stubEnv('EXPO_PUBLIC_NOVA_BRAND', '1');
+        expect(t('settingsDesktop.trayQuit')).toBe('Quit Nova');
+        setPreferredLanguageFromSettings('fr');
+        expect(t('settingsDesktop.trayQuit')).toBe('Quitter Nova');
+        expect(tLoose('settingsDesktop.trayQuit')).toBe('Quitter Nova');
+    });
+
+    it('rewrites the elided French form and leaves lower-case technical names alone', () => {
+        vi.stubEnv('EXPO_PUBLIC_NOVA_BRAND', '1');
+        expect(applyNovaBrandName('le comportement d’Happier, qu\'Happier lance')).toBe('le comportement de Nova, que Nova lance');
+        expect(applyNovaBrandName('npm i -g happier · happier.dev · HappierCli')).toBe('npm i -g happier · happier.dev · HappierCli');
     });
 });
