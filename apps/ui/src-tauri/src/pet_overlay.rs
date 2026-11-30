@@ -135,6 +135,10 @@ struct DesktopPetOverlayRuntimeState {
     drag_offset_loaded: bool,
     active_pointer_id: Option<String>,
     momentum_generation: u64,
+    /// Nova: how far the pet moved during the current drag (sum of |dx| + |dy|, in points).
+    drag_moved_points: f64,
+    /// Nova: when the last drag that really moved the pet ended (a click right after is the drag's release).
+    last_moving_drag_end: Option<std::time::Instant>,
     #[cfg(target_os = "macos")]
     last_native_mouse_payload: Option<DesktopPetOverlayNativeMousePayload>,
 }
@@ -657,6 +661,7 @@ pub fn desktop_pet_overlay_start_drag_session<R: Runtime>(
     require_enabled_overlay_interaction(&guard)?;
     guard.active_pointer_id = Some(payload.pointer_id);
     guard.momentum_generation = guard.momentum_generation.wrapping_add(1);
+    guard.drag_moved_points = 0.0;
     Ok(())
 }
 
@@ -684,6 +689,7 @@ pub fn desktop_pet_overlay_apply_drag_delta<R: Runtime>(
         ensure_drag_offset_loaded(&app, &mut guard);
         require_enabled_overlay_interaction(&guard)?;
         require_active_pointer(&guard, &payload.pointer_id)?;
+        guard.drag_moved_points += payload.dx.abs() + payload.dy.abs();
         let current_drag_offset = guard
             .last_sync_payload
             .as_ref()
@@ -813,7 +819,26 @@ pub fn desktop_pet_overlay_end_drag_session<R: Runtime>(
     require_enabled_overlay_interaction(&guard)?;
     require_active_pointer(&guard, &payload.pointer_id)?;
     guard.active_pointer_id = None;
+    if guard.drag_moved_points >= PET_DRAG_MOVE_THRESHOLD_POINTS {
+        guard.last_moving_drag_end = Some(std::time::Instant::now());
+        crate::nova_speech::append_log_line(&format!(
+            "pet: dragged {:.0} points, Nova stays in the background",
+            guard.drag_moved_points
+        ));
+    }
     Ok(())
+}
+
+/// Nova: movement (points) past which a press on the pet is a drag, never a click that opens Nova.
+const PET_DRAG_MOVE_THRESHOLD_POINTS: f64 = 4.0;
+/// Nova: a "click" reported this soon after a drag that moved the pet is that drag's release.
+const PET_CLICK_AFTER_DRAG_GUARD: std::time::Duration = std::time::Duration::from_millis(800);
+
+pub(crate) fn is_click_from_recent_pet_drag(
+    last_moving_drag_end: Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> bool {
+    last_moving_drag_end.is_some_and(|ended| now.saturating_duration_since(ended) < PET_CLICK_AFTER_DRAG_GUARD)
 }
 
 #[tauri::command]
@@ -883,6 +908,7 @@ pub fn emit_desktop_pet_overlay_interaction_result<R: Runtime>(
 #[tauri::command]
 pub fn desktop_pet_overlay_show_main_window<R: Runtime>(
     app: AppHandle<R>,
+    state: State<'_, DesktopPetOverlayState>,
     payload: DesktopPetOverlayShowMainWindowPayload,
     caller_window: WebviewWindow<R>,
 ) -> Result<(), String> {
@@ -890,6 +916,18 @@ pub fn desktop_pet_overlay_show_main_window<R: Runtime>(
         "desktop_pet_overlay_show_main_window",
         caller_window.label(),
     )?;
+    if payload.reason == DesktopPetOverlayShowMainWindowReason::MascotClick {
+        let recent_drag = state
+            .0
+            .lock()
+            .map(|guard| is_click_from_recent_pet_drag(guard.last_moving_drag_end, std::time::Instant::now()))
+            .unwrap_or(false);
+        if recent_drag {
+            crate::nova_speech::append_log_line("pet: click ignored, it ended a drag (Nova not opened)");
+            return Ok(());
+        }
+        crate::nova_speech::append_log_line("pet: click, opening Nova");
+    }
     if let Some(window) = app.get_webview_window("main") {
         window
             .emit(
@@ -1410,6 +1448,14 @@ mod tests {
     use super::*;
     use serde_json::{json, Value};
     use std::{fs, path::PathBuf};
+
+    #[test]
+    fn nova_click_right_after_a_moving_drag_does_not_open_nova() {
+        let now = std::time::Instant::now();
+        assert!(!super::is_click_from_recent_pet_drag(None, now));
+        assert!(super::is_click_from_recent_pet_drag(Some(now), now + std::time::Duration::from_millis(100)));
+        assert!(!super::is_click_from_recent_pet_drag(Some(now), now + std::time::Duration::from_millis(900)));
+    }
 
     fn read_capability_file(name: &str) -> Value {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

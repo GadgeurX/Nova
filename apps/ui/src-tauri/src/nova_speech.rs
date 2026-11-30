@@ -139,7 +139,7 @@ pub fn nova_speech_log(line: String) {
 }
 
 #[cfg_attr(not(nova_speech), allow(dead_code))]
-fn append_log_line(line: &str) {
+pub(crate) fn append_log_line(line: &str) {
     #[cfg(nova_speech)]
     {
         use std::io::Write;
