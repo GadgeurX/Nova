@@ -50,6 +50,8 @@ function setState(next: NovaSessionDictationState): void {
 }
 
 let speech: NovaAppleSpeech | null = null;
+/** Longest wait for the session's reply to read it (the microphone is already off). */
+const REPLY_WAIT_MS = 180_000;
 let run = 0;
 
 /** True when the session composer mic uses this one-shot dictation (Nova build, Fred's dictation chosen and available). */
@@ -76,10 +78,15 @@ export async function toggleNovaSessionDictation(sessionId: string): Promise<voi
     speech.finish();
     return;
   }
-  if (current.phase !== 'idle') {
+  if (current.phase === 'listening') {
     novaSpeechDiag('session dictation: stopped by the user');
     stopNovaSessionDictation();
     return;
+  }
+  if (current.phase !== 'idle') {
+    // The microphone is already off (the reply is awaited or read): a new press stops that and dictates again.
+    novaSpeechDiag('session dictation: reply reading stopped, new dictation');
+    stopNovaSessionDictation();
   }
 
   // One microphone at a time: a running voice assistant is ended (its pill goes off).
@@ -144,9 +151,15 @@ async function sendOnce(sessionId: string, text: string, myRun: number): Promise
     return;
   }
   const abort = new AbortController();
-  const stopIfCancelled = setInterval(() => { if (run !== myRun) abort.abort(); }, 250);
+  const startedAt = Date.now();
+  // The wait for the reply ends with the dictation run, or after REPLY_WAIT_MS at most.
+  const stopIfCancelled = setInterval(() => {
+    if (run !== myRun || Date.now() - startedAt > REPLY_WAIT_MS) abort.abort();
+  }, 250);
   try {
+    novaSpeechDiag('session dictation: waiting for the reply');
     const reply = await waitForTurnFinalAssistantText({ sessionId, baseline, signal: abort.signal, submittedUserLocalId });
+    novaSpeechDiag(`session dictation: reply ${reply ? `received (${reply.length} chars)` : 'not received'}`);
     if (!reply || run !== myRun) return;
     setState({ sessionId, phase: 'speaking' });
     const spokenText = speechMode === 'summary' ? selectNovaSpokenText(reply) : reply;
@@ -158,10 +171,12 @@ async function sendOnce(sessionId: string, text: string, myRun: number): Promise
       registerPlaybackStopper: localVoicePlaybackController.registerStopper,
       onSpeaking: () => {},
     });
-  } catch {
+  } catch (error) {
     // The reply stays on screen; reading it is best effort.
+    novaSpeechDiag(`session dictation: reply not read (${error instanceof Error ? error.message : String(error)})`);
   } finally {
     clearInterval(stopIfCancelled);
     if (run === myRun) setState(IDLE);
+    novaSpeechDiag('session dictation: done, microphone and reading off');
   }
 }

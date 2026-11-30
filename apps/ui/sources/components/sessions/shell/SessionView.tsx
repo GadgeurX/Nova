@@ -4919,7 +4919,7 @@ function SessionViewLoaded({
                     ? handleMicrophonePress
                     : undefined,
             isMicActive: novaDictationUsable
-                ? (novaDictation.sessionId === sessionId && novaDictation.phase !== 'idle')
+                ? (novaDictation.sessionId === sessionId && novaDictation.phase === 'listening')
                 : voiceSnap.status !== 'disconnected',
         }),
         [handleMicrophonePress, voiceProviderId, voiceSnap.status, novaDictationUsable, novaDictation.sessionId, novaDictation.phase, sessionId],
