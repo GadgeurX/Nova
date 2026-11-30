@@ -1555,6 +1555,91 @@ describe('local voice engine agent behavior', () => {
         expect(events.some((event) => event.kind === 'assistant.text' && String(event.text).includes('Permission summary'))).toBe(true);
     });
 
+    it('Nova: a session event never cuts the turn in flight, it joins the next turn', async () => {
+        const { vi } = await import('vitest');
+        vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+        try {
+        useVoiceActivityStore.setState((state) => ({ ...state, eventsBySessionId: {} }));
+
+        const storage = await getStorage();
+        storage.__setState({
+            settings: {
+                ...storage.getState().settings,
+                voice: {
+                    ...storage.getState().settings.voice,
+                    providerId: 'local_conversation',
+                    adapters: {
+                        ...storage.getState().settings.voice.adapters,
+                        local_conversation: {
+                            ...storage.getState().settings.voice.adapters.local_conversation,
+                            conversationMode: 'agent',
+                            tts: {
+                                ...storage.getState().settings.voice.adapters.local_conversation.tts,
+                                autoSpeakReplies: false,
+                            },
+                            agent: {
+                                ...storage.getState().settings.voice.adapters.local_conversation.agent,
+                                backend: 'daemon',
+                            },
+                            streaming: {
+                                ...storage.getState().settings.voice.adapters.local_conversation.streaming,
+                                enabled: true,
+                            },
+                        },
+                    },
+                },
+            },
+            sessions: {
+                ...storage.getState().sessions,
+                s1: { id: 's1', active: true, presence: 'online', modelMode: 'default', metadata: { flavor: 'claude' } },
+            },
+        });
+
+        daemonVoiceAgentStart.mockResolvedValueOnce({ voiceAgentId: 'va1' });
+
+        let resolveFirstRead: (value: VoiceAgentTurnStreamReadResult) => void = () => {
+            throw new Error('Expected first stream read resolver');
+        };
+        const firstReadPromise = new Promise<VoiceAgentTurnStreamReadResult>((resolve) => {
+            resolveFirstRead = resolve;
+        });
+        daemonVoiceAgentStartTurnStream
+            .mockResolvedValueOnce({ streamId: 'stream-1' })
+            .mockResolvedValueOnce({ streamId: 'stream-2' });
+        daemonVoiceAgentReadTurnStream.mockImplementation(async ({ streamId }: any) => {
+            if (streamId === 'stream-1') {
+                return await firstReadPromise;
+            }
+            return {
+                streamId,
+                events: [{ t: 'done', assistantText: 'Permission summary', actions: [] }],
+                nextCursor: 1,
+                done: true,
+            };
+        });
+
+        const { sendLocalVoiceAgentTextUpdate } = localVoiceEngine;
+
+        const first = sendLocalVoiceAgentTextUpdate('s1', 'Initial coding request');
+        await waitForMockCalls(daemonVoiceAgentStartTurnStream, 1);
+
+        const second = sendLocalVoiceAgentTextUpdate('s1', 'Session FirstFantasy is ready.');
+        await expect(second).resolves.toBeUndefined();
+        expect(daemonVoiceAgentCancelTurnStream).not.toHaveBeenCalled();
+
+        resolveFirstRead({
+            streamId: 'stream-1',
+            events: [{ t: 'done', assistantText: 'First answer', actions: [] }],
+            nextCursor: 1,
+            done: true,
+        });
+        await expect(first).resolves.toBeUndefined();
+        expect(daemonVoiceAgentStartTurnStream).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
     it('streams agent deltas into chunked device TTS playback when enabled', async () => {
         const storage = await getStorage();
         storage.__setState({

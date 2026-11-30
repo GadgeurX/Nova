@@ -637,6 +637,14 @@ export async function sendLocalVoiceAgentTextUpdate(sessionId: string, update: s
   const text = update.trim();
   if (!text) return;
 
+  // Nova: a session event (another session ready, online, offline...) never cuts a turn the user
+  // started. While a turn runs, the event joins the context of the next turn instead.
+  if (isNovaVoiceBuild() && activeTurnAbortController) {
+    novaSpeechDiag(`voice turn: session event kept for the next turn (${text.length} chars), the current turn goes on`);
+    voiceAgentSessions.appendContextUpdate(sessionId, text);
+    return;
+  }
+
   const settings = storage.getState().settings as any;
   await runVoiceTurnWithSendFailureHandling(sessionId, (signal) =>
     sendVoiceTextTurnImpl({
