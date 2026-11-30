@@ -653,6 +653,8 @@ export const pl: TranslationStructure = {
       silenceTitle: "Opóźnienie ciszy (ms)",
       interruptTitle: "Przerwij odpowiedź, mówiąc",
       interruptSubtitle: "Brak jeszcze redukcji echa: używaj słuchawek",
+      wakeWordTitle: "Słowo wybudzające „Nova”",
+      wakeWordSubtitle: "Asystent głosowy na Macu: nic nie jest wysyłane przed „Nova”. Wyłączone: wysyłane jest każde zdanie.",
       speechTitle: "Czytanie odpowiedzi",
       speechSummary: "Krótkie zdanie",
       speechSummarySubtitle: "Czytane jest tylko krótkie zdanie; szczegóły i kod zostają na ekranie",

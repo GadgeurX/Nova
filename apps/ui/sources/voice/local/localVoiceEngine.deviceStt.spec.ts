@@ -244,6 +244,66 @@ describe('local voice engine device STT (experimental)', () => {
         expect(getLocalVoiceState().status).toBe('recording');
     });
 
+    it('Nova: a session composer mic sends one dictation once, then stops listening (no loop, no double send)', async () => {
+        const { vi } = await import('vitest');
+        vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+        try {
+            const storage = await getStorage();
+            storage.__setState({
+                settings: {
+                    ...storage.getState().settings,
+                    voice: {
+                        ...storage.getState().settings.voice,
+                        providerId: 'local_direct',
+                        adapters: {
+                            ...storage.getState().settings.voice.adapters,
+                            local_direct: {
+                                ...storage.getState().settings.voice.adapters.local_direct,
+                                stt: {
+                                    ...storage.getState().settings.voice.adapters.local_direct.stt,
+                                    useDeviceStt: true,
+                                    baseUrl: null,
+                                },
+                                tts: {
+                                    ...storage.getState().settings.voice.adapters.local_direct.tts,
+                                    autoSpeakReplies: false,
+                                },
+                                handsFree: {
+                                    ...storage.getState().settings.voice.adapters.local_direct.handsFree,
+                                    enabled: true,
+                                    endpointing: { silenceMs: 0, minSpeechMs: 0 },
+                                },
+                            },
+                        },
+                    },
+                },
+            });
+
+            const { setNovaVoicePrefs } = await import('@/voice/nova/novaVoicePrefs');
+            setNovaVoicePrefs({ sttEngine: 'settings', speechMode: 'original' });
+            const { markNovaSessionVoiceStart } = await import('@/voice/nova/novaSessionVoiceRoute');
+            const { toggleLocalVoiceTurn, getLocalVoiceState } = await import('./localVoiceEngine');
+            markNovaSessionVoiceStart('s1');
+            await toggleLocalVoiceTurn('s1');
+            expect(speechRecStart).toHaveBeenCalledTimes(1);
+
+            emitSpeechRecEvent('result', { isFinal: true, results: [{ transcript: 'il fait quel temps', confidence: 0.9, segments: [] }] });
+            await waitForCallCount(speechRecStop, 1);
+            emitSpeechRecEvent('end', {});
+            await waitForCallCount(submitMessage, 1);
+
+            const deadline = Date.now() + 500;
+            while (getLocalVoiceState().sessionId !== null && Date.now() < deadline) await sleep(5);
+            await sleep(30);
+            expect(submitMessage).toHaveBeenCalledTimes(1);
+            expect(speechRecStart).toHaveBeenCalledTimes(1);
+            expect(getLocalVoiceState().sessionId).toBeNull();
+            expect(getLocalVoiceState().status).toBe('idle');
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
     it('manual toggle while hands-free recording stops recognition and disables loop', async () => {
         const storage = await getStorage();
         storage.__setState({

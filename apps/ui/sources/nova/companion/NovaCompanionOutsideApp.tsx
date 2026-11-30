@@ -17,6 +17,7 @@ import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { useNovaAppPrefs } from '../novaAppPrefs';
 import { buildNovaCompanionActivityContent, buildNovaCompanionPipContent } from './novaCompanionActivity';
 import { novaCompanionNative } from './novaCompanionNative';
+import { sendNovaActivityToken } from './novaCompanionPushTokens';
 
 const SPRITE_ROWS = PET_ANIMATION_ROWS_V1.map((row) => ({
   state: row.state,
@@ -70,7 +71,7 @@ function NovaCompanionActive(props: Readonly<{ source: SelectedPetPackageSource 
   const { dismissedTrayItemKeys } = usePetCompanionTrayDismissals();
   const model = usePetCompanionActivityModel({ dismissedTrayItemKeys });
   const spritesheet = usePetSpritesheetSource(props.source, DEFAULT_BUILT_IN_PET_ID);
-  const pipEnabled = useNovaAppPrefs().companionPip;
+  const { companionPip: pipEnabled, artefactsUrl } = useNovaAppPrefs();
   const petName = props.source.kind === 'builtIn' ? resolveBuiltInPetPackage(props.source.petId).manifest.displayName : '';
 
   React.useEffect(() => {
@@ -109,10 +110,23 @@ function NovaCompanionActive(props: Readonly<{ source: SelectedPetPackageSource 
       return;
     }
     // The native side skips an update whose content did not change.
-    fireAndForget(native.updateActivity({ ...content, petName }).then((error) => {
+    fireAndForget(native.updateActivity({ ...content, petName }).then(async (error) => {
       if (error) console.warn(`[NovaCompanion] Live Activity: ${error}`);
+      else await native.observeActivityPushTokens?.();
     }), { tag: 'NovaCompanion.updateActivity' });
   }, [native, content, petName]);
+
+  // The PC keeps the Live Activity current (and can start one) while the app sleeps: it needs the tokens.
+  React.useEffect(() => {
+    if (!native?.observeActivityPushTokens) return;
+    const subscription = native.addListener('onActivityPushToken', (token) => {
+      fireAndForget(sendNovaActivityToken(artefactsUrl, token, petName || 'Nova').then((ok) => {
+        if (!ok) console.warn('[NovaCompanion] the PC did not take the Live Activity token');
+      }), { tag: 'NovaCompanion.sendActivityToken' });
+    });
+    fireAndForget(native.observeActivityPushTokens(), { tag: 'NovaCompanion.observeActivityPushTokens' });
+    return () => subscription.remove();
+  }, [native, artefactsUrl, petName]);
 
   React.useEffect(() => {
     if (!native) return;

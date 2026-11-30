@@ -458,6 +458,8 @@ export const de: TranslationStructure = {
       silenceTitle: "Stille-Verzögerung (ms)",
       interruptTitle: "Antwort durch Sprechen unterbrechen",
       interruptSubtitle: "Noch keine Echounterdrückung: mit Kopfhörern verwenden",
+      wakeWordTitle: "Aktivierungswort „Nova“",
+      wakeWordSubtitle: "Sprachassistent auf dem Mac: Vor „Nova“ wird nichts gesendet. Aus: Jeder Satz wird gesendet.",
       speechTitle: "Antworten vorlesen",
       speechSummary: "Kurzer gesprochener Satz",
       speechSummarySubtitle: "Nur ein kurzer Satz wird vorgelesen; Details und Code bleiben auf dem Bildschirm",

@@ -36,6 +36,11 @@ export type NovaVoicePrefs = Readonly<{
   speechTerms: string;
   /** Dictation corrections, one per line: "heard → meant". Kept on this device only. */
   speechCorrections: string;
+  /**
+   * Voice agent (Assistant vocal, Mac): wait for the wake word « Nova » before a turn is sent, as
+   * in Fred. Off: every sentence heard is sent (continuous conversation).
+   */
+  agentWakeWord: boolean;
 }>;
 
 export const NOVA_STT_ENGINES = ['apple', 'settings'] as const;
@@ -75,12 +80,13 @@ export function defaultNovaVoicePrefs(
     speechVoiceProcessing: platformOs !== 'web',
     speechTerms: '',
     speechCorrections: '',
+    agentWakeWord: novaBuild,
   };
 }
 
 export function parseNovaVoicePrefs(raw: unknown, defaults: NovaVoicePrefs = defaultNovaVoicePrefs()): NovaVoicePrefs {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const bool = (key: 'liveText' | 'whisperHandsFree' | 'voiceInterrupt'): boolean =>
+  const bool = (key: 'liveText' | 'whisperHandsFree' | 'voiceInterrupt' | 'agentWakeWord'): boolean =>
     typeof obj[key] === 'boolean' ? (obj[key] as boolean) : (defaults[key] as boolean);
   return {
     liveText: bool('liveText'),
@@ -96,6 +102,7 @@ export function parseNovaVoicePrefs(raw: unknown, defaults: NovaVoicePrefs = def
     speechVoiceProcessing: typeof obj.speechVoiceProcessing === 'boolean' ? obj.speechVoiceProcessing : defaults.speechVoiceProcessing,
     speechTerms: typeof obj.speechTerms === 'string' ? obj.speechTerms : defaults.speechTerms,
     speechCorrections: typeof obj.speechCorrections === 'string' ? obj.speechCorrections : defaults.speechCorrections,
+    agentWakeWord: bool('agentWakeWord'),
   };
 }
 

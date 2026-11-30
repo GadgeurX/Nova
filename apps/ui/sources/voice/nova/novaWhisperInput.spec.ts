@@ -9,6 +9,7 @@ const prefs: NovaVoicePrefs = {
   speechVoiceProcessing: true,
   speechTerms: '',
   speechCorrections: '',
+  agentWakeWord: false,
   liveText: false,
   whisperHandsFree: true,
   silenceMs: 800,

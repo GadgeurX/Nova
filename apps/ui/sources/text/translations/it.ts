@@ -640,6 +640,8 @@ export const it: TranslationStructure = {
       silenceTitle: "Ritardo di silenzio (ms)",
       interruptTitle: "Interrompi la risposta parlando",
       interruptSubtitle: "Nessuna cancellazione dell’eco per ora: usa le cuffie",
+      wakeWordTitle: "Parola di attivazione «Nova»",
+      wakeWordSubtitle: "Assistente vocale su Mac: nulla viene inviato prima di «Nova». Disattivato: ogni frase viene inviata.",
       speechTitle: "Lettura delle risposte",
       speechSummary: "Frase riassuntiva",
       speechSummarySubtitle: "Viene letta solo una frase breve; dettagli e codice restano sullo schermo",

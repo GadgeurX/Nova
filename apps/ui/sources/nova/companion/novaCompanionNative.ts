@@ -9,6 +9,8 @@ export type NovaCompanionSpriteConfig = Readonly<{
   rows: ReadonlyArray<Readonly<{ state: string; row: number; frames: number; durationsMs: readonly number[] }>>;
 }>;
 
+export type NovaCompanionPushToken = Readonly<{ type: 'activite' | 'demarrage'; token: string; env: 'sandbox' | 'production' }>;
+
 export type NovaCompanionPipStatus = Readonly<{ status: string; error?: string | null }>;
 
 /** The NovaCompanion iOS module (modules/nova-companion). Absent on other platforms and in Happier. */
@@ -21,6 +23,9 @@ type NovaCompanionNativeModule = Readonly<{
   setPipEnabled(enabled: boolean): Promise<string | null>;
   setPipContent(content: NovaCompanionPipContent): Promise<void>;
   addListener(event: 'onPipStatus', listener: (status: NovaCompanionPipStatus) => void): EventSubscription;
+  addListener(event: 'onActivityPushToken', listener: (token: NovaCompanionPushToken) => void): EventSubscription;
+  /** Absent from builds made before the PC kept the Live Activity current. */
+  observeActivityPushTokens?(): Promise<void>;
 }>;
 
 let cached: NovaCompanionNativeModule | null | undefined;

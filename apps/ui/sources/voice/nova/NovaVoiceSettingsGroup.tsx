@@ -127,6 +127,13 @@ export function NovaVoiceSettingsGroup(props: {
           />
         </>
       ) : null}
+      {Platform.OS === 'web' ? (
+        <Item
+          title={t('nova.voice.wakeWordTitle')}
+          subtitle={t('nova.voice.wakeWordSubtitle')}
+          rightElement={<Switch value={prefs.agentWakeWord} onValueChange={(v) => setNovaVoicePrefs({ agentWakeWord: v })} />}
+        />
+      ) : null}
       {isNovaWebMicCaptureSupported() ? (
         <Item
           title={t('nova.voice.interruptTitle')}

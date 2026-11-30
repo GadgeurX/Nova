@@ -640,6 +640,8 @@ export const zhHans: TranslationStructure = {
       silenceTitle: "静音延迟（毫秒）",
       interruptTitle: "说话即可打断回复",
       interruptSubtitle: "尚无回声消除：请使用耳机",
+      wakeWordTitle: "唤醒词“Nova”",
+      wakeWordSubtitle: "Mac 上的语音助手:说“Nova”之前不发送任何内容。关闭:每句话都会发送。",
       speechTitle: "朗读回复",
       speechSummary: "简短语句",
       speechSummarySubtitle: "只朗读一句简短的话；细节和代码留在屏幕上",

@@ -632,6 +632,8 @@ export const ca: TranslationStructure = {
       silenceTitle: "Retard de silenci (ms)",
       interruptTitle: "Interromp la resposta parlant",
       interruptSubtitle: "Encara sense cancel·lació d’eco: fes servir auriculars",
+      wakeWordTitle: "Paraula d’activació «Nova»",
+      wakeWordSubtitle: "Assistent de veu al Mac: no s’envia res abans de «Nova». Desactivat: s’envia cada frase.",
       speechTitle: "Lectura de les respostes",
       speechSummary: "Frase resumida",
       speechSummarySubtitle: "Només es llegeix una frase curta; els detalls i el codi queden a la pantalla",

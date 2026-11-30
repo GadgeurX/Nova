@@ -458,6 +458,8 @@ export const fr: TranslationStructure = {
       silenceTitle: "Délai de silence (ms)",
       interruptTitle: "Couper la réponse en parlant",
       interruptSubtitle: "Pas encore d’annulation d’écho : à utiliser avec un casque",
+      wakeWordTitle: "Mot de réveil « Nova »",
+      wakeWordSubtitle: "Assistant vocal sur Mac : rien n’est envoyé avant « Nova ». Coupé : chaque phrase part.",
       speechTitle: "Lecture des réponses",
       speechSummary: "Phrase résumée",
       speechSummarySubtitle: "Seule une phrase courte est lue ; détails et code restent à l’écran",

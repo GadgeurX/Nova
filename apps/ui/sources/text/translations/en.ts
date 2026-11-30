@@ -456,6 +456,8 @@ export const en = {
       silenceTitle: "Silence delay (ms)",
       interruptTitle: "Interrupt the reply by speaking",
       interruptSubtitle: "No echo cancellation yet: use headphones",
+      wakeWordTitle: "Wake word “Nova”",
+      wakeWordSubtitle: "Voice assistant on Mac: nothing is sent before “Nova”. Off: every sentence is sent.",
       speechTitle: "Reading replies aloud",
       speechSummary: "Short spoken sentence",
       speechSummarySubtitle: "Only a short sentence is read; details and code stay on screen",

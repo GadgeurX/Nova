@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { AudioModule, RecordingPresets } from 'expo-audio';
 
 import { requestMicrophonePermission, showMicrophonePermissionDeniedAlert } from '@/utils/platform/microphonePermissions';
@@ -43,7 +44,9 @@ import { createNovaWhisperInput } from '@/voice/nova/novaWhisperInput';
 import { createNovaAppleSttController } from '@/voice/nova/fred/NovaAppleSttController';
 import { isNovaAppleSpeechAvailable, isNovaAppleSpeechSelected, novaSpeechDiag } from '@/voice/nova/fred/novaAppleSpeech';
 import { resolveNovaSttRouting } from '@/voice/nova/fred/novaSttRouting';
-import { isNovaDirectSessionVoice } from '@/voice/nova/novaSessionVoiceRoute';
+import { extractNovaWakeRequest, containsNovaWakeWord } from '@/voice/nova/novaWakeWord';
+import { playNovaWakeChime } from '@/voice/nova/novaWakeChime';
+import { clearNovaSessionVoiceStart, isNovaDirectSessionVoice } from '@/voice/nova/novaSessionVoiceRoute';
 
 export type { LocalVoiceState, LocalVoiceStatus } from './localVoiceState';
 export { getLocalVoiceState, useLocalVoiceStatus, subscribeLocalVoiceState } from './localVoiceState';
@@ -77,7 +80,7 @@ const expoDeviceSttController = createDeviceSttController({
 // device recognizer whatever STT provider the voice settings name.
 const novaAppleSttController = createNovaAppleSttController({
   setState: patchLocalVoiceState,
-  onTranscript: setNovaLiveTranscript,
+  onTranscript: (sessionId: string, text: string) => setNovaLiveTranscript(sessionId, novaWakeLiveText(sessionId, text)),
   canAutoStopTurn: () => !inFlight,
   onAutoStopTurn: (sessionId: string) => {
     if (inFlight) return;
@@ -435,8 +438,18 @@ async function stopDeviceSpeechRecognitionAndSend(sessionId: string): Promise<vo
   const dispatch = prepareLocalVoiceTextTurn(sessionId);
   patchLocalVoiceState({ status: 'transcribing', error: null });
 
-  const text = await trackInputShutdown(deviceSttController.stop(sessionId));
-  novaSpeechDiag(`voice turn: dictation stopped, ${text.length} chars for session ${sessionId}`);
+  const heard = await trackInputShutdown(deviceSttController.stop(sessionId));
+  novaSpeechDiag(`voice turn: dictation stopped, ${heard.length} chars for session ${sessionId}`);
+  const text = resolveNovaWakeTurnText(sessionId, heard);
+  if (text === null) {
+    // Nova: no wake word yet, nothing leaves the Mac; listen again.
+    await startLocalVoiceInput(sessionId, 'device');
+    return;
+  }
+  if (!text && isNovaDirectSessionVoice(sessionId)) {
+    endNovaSessionOneShot(sessionId);
+    return;
+  }
   if (!text) {
     if (
       !isNovaDirectSessionVoice(sessionId)
@@ -461,8 +474,7 @@ async function stopDeviceSpeechRecognitionAndSend(sessionId: string): Promise<vo
 
   // Nova: a session's composer mic is one shot (one dictation, sent, then the mic stops).
   if (isNovaDirectSessionVoice(sessionId)) {
-    novaSpeechDiag('voice turn: session one shot, microphone stopped');
-    if (getLocalVoiceState().sessionId === sessionId) await stopLocalVoiceSession();
+    endNovaSessionOneShot(sessionId);
     return;
   }
   if (
@@ -475,9 +487,78 @@ async function stopDeviceSpeechRecognitionAndSend(sessionId: string): Promise<vo
   }
 }
 
+/**
+ * Nova: a session's composer mic is one shot. The voice ends right after the turn: no listening loop
+ * (hands-free included), the composer and the global pill go back to off. The stop runs once this
+ * turn's own in-flight work has settled (stopping from inside it would wait on itself).
+ */
+function endNovaSessionOneShot(sessionId: string): void {
+  deviceSttController.clearHandsFreeSession(sessionId);
+  sherpaSttController.clearHandsFreeSession(sessionId);
+  novaWhisperInput.clearHandsFreeSession(sessionId);
+  setTimeout(() => {
+    void (async () => {
+      if (getLocalVoiceState().sessionId === sessionId) await stopLocalVoiceSession().catch(() => {});
+      if (getLocalVoiceState().sessionId === sessionId) {
+        patchLocalVoiceState({ status: 'idle', sessionId: null, error: null });
+      }
+      clearNovaSessionVoiceStart();
+      novaSpeechDiag(`voice turn: session one shot, microphone stopped (state ${getLocalVoiceState().status}, session ${getLocalVoiceState().sessionId ?? 'none'})`);
+    })();
+  }, 0);
+}
+
+/** Nova: the voice agent waits for « Nova » (Mac, Fred's behavior); a turn after the bare name is the request. */
+let novaWakeArmed = false;
+function novaWakeWordApplies(sessionId: string): boolean {
+  return isNovaVoiceBuild()
+    && sessionId === VOICE_AGENT_GLOBAL_SESSION_ID
+    && Platform.OS === 'web'
+    && getNovaVoicePrefs().agentWakeWord;
+}
+/**
+ * The text to send for this dictation: `null` to send nothing and listen again (no wake word, or
+ * only « Nova » was said, which arms the next sentence), otherwise the request (possibly empty).
+ */
+function resolveNovaWakeTurnText(sessionId: string, heard: string): string | null {
+  if (!novaWakeWordApplies(sessionId)) return heard;
+  if (novaWakeArmed) {
+    if (!heard) return null;
+    novaWakeArmed = false;
+    novaSpeechDiag(`wake: request after the name (${heard.length} chars)`);
+    return heard;
+  }
+  const request = extractNovaWakeRequest(heard);
+  if (request === null) {
+    if (heard) novaSpeechDiag(`wake: ignored, no « Nova » (${heard.length} chars, nothing sent)`);
+    setNovaLiveTranscript(sessionId, '');
+    return null;
+  }
+  if (!request) {
+    novaWakeArmed = true;
+    novaSpeechDiag('wake: « Nova » heard, listening for the request');
+    playNovaWakeChime();
+    return null;
+  }
+  novaSpeechDiag(`wake: « Nova » heard with the request (${request.length} chars)`);
+  playNovaWakeChime();
+  return request;
+}
+
+/** Live text while waiting for the wake word: nothing until « Nova » is heard, then only the request. */
+function novaWakeLiveText(sessionId: string, text: string): string {
+  if (!novaWakeWordApplies(sessionId) || novaWakeArmed) return text;
+  if (!containsNovaWakeWord(text)) return '';
+  return extractNovaWakeRequest(text) ?? '';
+}
+
 /** Nova: the voice agent (Assistant vocal) is a conversation: after each reply, listen again until stopped. */
 function novaAgentConversationContinues(sessionId: string): boolean {
   if (!isNovaVoiceBuild() || sessionId !== VOICE_AGENT_GLOBAL_SESSION_ID) return false;
+  if (novaWakeWordApplies(sessionId)) {
+    const current = getLocalVoiceState();
+    return current.sessionId === sessionId;
+  }
   const current = getLocalVoiceState();
   return current.sessionId === sessionId && !current.error;
 }
@@ -798,6 +879,7 @@ export async function toggleLocalVoiceTurn(sessionId: string): Promise<void> {
 }
 
 export async function stopLocalVoiceSession(): Promise<void> {
+  novaWakeArmed = false;
   const current = getLocalVoiceState();
   if (!current.sessionId) return;
 

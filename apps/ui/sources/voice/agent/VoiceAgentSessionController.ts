@@ -1,4 +1,5 @@
 import { storage } from '@/sync/domains/state/storage';
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { DaemonVoiceAgentClient } from '@/voice/agent/daemonVoiceAgentClient';
 import { OpenAiCompatVoiceAgentClient } from '@/voice/agent/openaiCompatVoiceAgentClient';
 import { initializeVoiceAgentHandle } from '@/voice/agent/initializeVoiceAgentHandle';
@@ -263,7 +264,16 @@ export function createVoiceAgentSessionController(): VoiceAgentSessionController
       }
       if (!isVoiceAgentNotFoundError(error)) throw error;
       voiceAgentBySessionId.delete(sessionId);
-      return await sendWithHandle(userText);
+      try {
+        return await sendWithHandle(userText);
+      } catch (retryError) {
+        // Nova: the agent run expired while the voice mode kept listening (idle TTL) and its stored
+        // run metadata still points at it: forget that run and start a fresh agent.
+        if (!isNovaVoiceBuild() || !isVoiceAgentNotFoundError(retryError)) throw retryError;
+        await clearStaleDaemonRunState(sessionId, lastHandle).catch(() => {});
+        voiceAgentBySessionId.delete(sessionId);
+        return await sendWithHandle(userText);
+      }
     }
   };
 

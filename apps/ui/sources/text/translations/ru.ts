@@ -657,6 +657,8 @@ export const ru: TranslationStructure = {
       silenceTitle: "Задержка тишины (мс)",
       interruptTitle: "Прерывать ответ голосом",
       interruptSubtitle: "Пока без эхоподавления: используйте наушники",
+      wakeWordTitle: "Слово активации «Nova»",
+      wakeWordSubtitle: "Голосовой помощник на Mac: ничего не отправляется до «Nova». Выкл.: отправляется каждая фраза.",
       speechTitle: "Озвучивание ответов",
       speechSummary: "Краткая фраза",
       speechSummarySubtitle: "Читается только короткая фраза; детали и код остаются на экране",
