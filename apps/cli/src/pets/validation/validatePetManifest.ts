@@ -47,7 +47,9 @@ export function validatePetManifestBytes(
     return { ok: false, issues: [issue('spritesheet_path_unsafe', 'Spritesheet path must be a canonical top-level PNG or WebP filename.')] };
   }
 
-  const parsed = PetPackageManifestV1Schema.safeParse(raw);
+  // pet.json is written by Codex and other external tools, which may add keys (e.g. Codex's `kind`).
+  // Tolerate and drop them here; the wire schema stays strict, so only contract keys travel further.
+  const parsed = PetPackageManifestV1Schema.strip().safeParse(raw);
   if (!parsed.success) {
     return { ok: false, issues: [issue('manifest_invalid_shape', 'Manifest does not match the pet package contract.')] };
   }

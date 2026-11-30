@@ -40,19 +40,39 @@ describe('validatePetManifest', () => {
     }
   });
 
-  it('rejects unknown executable or transport manifest keys', async () => {
+  it('accepts Codex manifests with extra keys and drops keys outside the contract', async () => {
+    const mod = await loadValidationModule();
+
+    const result = mod.validatePetManifestBytes(Buffer.from(JSON.stringify({
+      id: 'nova-byte',
+      displayName: 'Nova Byte',
+      description: 'Happier companion pet',
+      spritesheetPath: 'spritesheet.webp',
+      kind: 'creature',
+      remoteUrl: 'https://example.test/spritesheet.webp',
+    })));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected Codex manifest with extra keys to validate');
+    expect(result.manifest).toEqual({
+      id: 'nova-byte',
+      displayName: 'Nova Byte',
+      description: 'Happier companion pet',
+      spritesheetPath: 'spritesheet.webp',
+    });
+  });
+
+  it('still rejects manifests missing contract fields', async () => {
     const mod = await loadValidationModule();
 
     const result = mod.validatePetManifestBytes(Buffer.from(JSON.stringify({
       id: 'blink',
-      displayName: 'Blink',
-      description: 'Happier companion pet',
       spritesheetPath: 'spritesheet.webp',
-      remoteUrl: 'https://example.test/spritesheet.webp',
+      kind: 'creature',
     })));
 
     expect(result.ok).toBe(false);
-    if (result.ok) throw new Error('expected unknown manifest key to be rejected');
+    if (result.ok) throw new Error('expected incomplete manifest to be rejected');
     expect(result.issues.map((issue: { code: string }) => issue.code)).toContain('manifest_invalid_shape');
   });
 });

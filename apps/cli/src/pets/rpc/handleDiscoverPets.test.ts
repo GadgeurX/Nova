@@ -173,6 +173,51 @@ describe('handleDiscoverPets', () => {
     ]);
   });
 
+  it('discovers Codex-home pets whose pet.json carries extra Codex keys', async () => {
+    const root = tempRoot();
+    const codexHome = join(root, 'codex-home');
+    const packagePath = join(codexHome, 'pets', 'nova-byte');
+    await mkdir(packagePath, { recursive: true });
+    await writeFile(join(packagePath, 'pet.json'), JSON.stringify({
+      id: 'nova-byte',
+      displayName: 'Nova Byte',
+      description: 'Happier companion pet',
+      spritesheetPath: 'spritesheet.png',
+      kind: 'creature',
+    }));
+    await writeFile(join(packagePath, 'spritesheet.png'), pngHeader(1536, 1872));
+
+    const mod = await loadRpcModule();
+    const result = await mod.handleDiscoverPets({
+      includeUserCodexHome: true,
+      includeConnectedServiceCodexHomes: false,
+      includeManagedLocal: false,
+      maxPetsPerRoot: 10,
+    }, {
+      activeServerDir: join(root, 'active-server'),
+      env: { HOME: root, CODEX_HOME: codexHome },
+      happyHomeDir: join(root, 'happier-home'),
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected discover to succeed');
+    expect(result.diagnostics).toEqual([]);
+    expect(result.pets).toEqual([
+      expect.objectContaining({
+        petId: 'nova-byte',
+        displayName: 'Nova Byte',
+        manifest: {
+          id: 'nova-byte',
+          displayName: 'Nova Byte',
+          description: 'Happier companion pet',
+          spritesheetPath: 'spritesheet.png',
+        },
+      }),
+    ]);
+    const { DaemonPetDiscoverResponseV1Schema } = await import('@happier-dev/protocol');
+    expect(DaemonPetDiscoverResponseV1Schema.safeParse(result).success).toBe(true);
+  });
+
   it('supports core e2e discover, import local, forget local, and preview asset RPC shapes', async () => {
     const root = tempRoot();
     const codexHome = join(root, 'codex-home');
