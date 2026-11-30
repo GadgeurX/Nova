@@ -70,6 +70,21 @@ export function stopNovaSessionDictation(): void {
   setState(IDLE);
 }
 
+/**
+ * The user edited the dictated text in the composer: no automatic send. The microphone stops, the
+ * text stays in the composer, and it is sent only with the Send button (or Enter).
+ */
+export function cancelNovaSessionDictationAutoSend(sessionId: string, textLength: number): void {
+  const current = getNovaSessionDictationState();
+  if (current.phase !== 'listening' || current.sessionId !== sessionId) return;
+  novaSpeechDiag(`auto-send cancelled: user edited text (${textLength} chars in the composer)`);
+  run += 1;
+  speech?.cancel();
+  speech = null;
+  clearNovaLiveTranscript();
+  setState(IDLE);
+}
+
 /** Composer mic press: start a one-shot dictation, or (while it runs) send now (iPhone) / stop. */
 export async function toggleNovaSessionDictation(sessionId: string): Promise<void> {
   const current = getNovaSessionDictationState();

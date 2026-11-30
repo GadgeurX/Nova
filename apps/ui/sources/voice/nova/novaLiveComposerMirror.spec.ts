@@ -26,4 +26,21 @@ describe('createLiveComposerMirror', () => {
     mirror({ sessionId: null, text: '' });
     expect(store.getPrompt()).toBe('bonjour, corrigé');
   });
+
+  it('reports a user edit once, keeps the edited text and stops writing the dictation', () => {
+    const store = createComposerTextStore('');
+    const edits: number[] = [];
+    const mirror = createLiveComposerMirror({ sessionId: 's1', store, onUserEdit: (length) => edits.push(length) });
+    mirror({ sessionId: 's1', text: 'il fait quel' });
+    mirror({ sessionId: 's1', text: 'il fait quel temps' });
+    expect(edits).toEqual([]);
+    store.setPrompt('il fait quel temps demain');
+    expect(edits).toEqual([25]);
+    mirror({ sessionId: 's1', text: 'il fait quel temps à Paris' });
+    expect(store.getPrompt()).toBe('il fait quel temps demain');
+    mirror({ sessionId: null, text: '' });
+    expect(store.getPrompt()).toBe('il fait quel temps demain');
+    expect(edits).toEqual([25]);
+    mirror.dispose();
+  });
 });

@@ -98,4 +98,21 @@ describe('novaSessionDictation', () => {
     expect(stopLocalVoiceSession).toHaveBeenCalledTimes(1);
     stopNovaSessionDictation();
   });
+
+  it('an edit of the dictated text cancels the automatic send: microphone off, nothing sent', async () => {
+    let callbacks: { onFinal: (text: string) => void } | null = null;
+    const cancel = vi.fn();
+    startNovaAppleSpeech.mockImplementation(async (params: any) => {
+      callbacks = params;
+      return { finish: vi.fn(), cancel };
+    });
+    const { toggleNovaSessionDictation, getNovaSessionDictationState, cancelNovaSessionDictationAutoSend } = await import('./novaSessionDictation');
+    await toggleNovaSessionDictation('s4');
+    cancelNovaSessionDictationAutoSend('s4', 30);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(getNovaSessionDictationState()).toEqual({ sessionId: null, phase: 'idle' });
+    callbacks!.onFinal('texte reconnu après coup');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(submitMessage).not.toHaveBeenCalled();
+  });
 });
