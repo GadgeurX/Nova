@@ -12,7 +12,9 @@ import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { StatusDot } from '@/components/ui/status/StatusDot';
 import { VoiceBars } from '@/components/ui/status/VoiceBars';
 import { PrimaryCircleIconButton } from '@/components/ui/buttons/PrimaryCircleIconButton';
-import { useSetting } from '@/sync/domains/state/storage';
+import { storage, useSetting } from '@/sync/domains/state/storage';
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
+import { findLatestVoiceConversationSessionId } from '@/voice/sessionBinding/voiceConversationSystemSessionLookup';
 import { readVoicePrivacySettings } from '@/sync/domains/settings/readVoicePrivacySettings';
 import { useAllSessions, useSessionMetadata } from '@/sync/store/hooks';
 import { t } from '@/text';
@@ -170,6 +172,10 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
       controlSessionIds: controlSessionCandidates,
     })?.conversationSessionId ?? null;
   }, [bindingsByConversationSessionId, controlSessionCandidates, providerId]);
+  // Nova: with the voice assistant off, the last voice conversation can still be opened to read it.
+  const novaReadableConversationSessionId = useNovaReadableVoiceConversationSessionId(
+    isNovaVoiceBuild() && providerId === 'local_conversation' && localConversationMode === 'agent' && !openConversationSessionId,
+  );
   const fallbackOpenConversationControlSessionId = React.useMemo(() => {
     return controlSessionCandidates[0] ?? null;
   }, [controlSessionCandidates]);
@@ -344,6 +350,20 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
               style={({ pressed }) => [{ opacity: pressed ? 0.72 : 1 }, styles.iconAction as any]}
             >
               <Icon name="x-circle" size={16} color={theme.colors.text.secondary} />
+            </Pressable>
+          ) : null}
+
+          {!props.readingAloud && !openConversationSessionId && novaReadableConversationSessionId ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('common.open')}
+              onPress={() => {
+                // Reading only: no binding, no microphone, no agent start.
+                fireAndForget(navigateToSession(novaReadableConversationSessionId), { tag: 'VoiceSurface.openLastConversation' });
+              }}
+              style={({ pressed }) => [{ opacity: pressed ? 0.72 : 1 }, styles.iconAction as any]}
+            >
+              <Icon name="chat-circle-dots" size={16} color={theme.colors.text.secondary} />
             </Pressable>
           ) : null}
 
@@ -684,3 +704,16 @@ const stylesheet = StyleSheet.create((theme, runtime) => ({
     flexShrink: 1,
   },
 }));
+
+/** Nova: the last voice conversation to open for reading (null when disabled or none exists). */
+function useNovaReadableVoiceConversationSessionId(enabled: boolean): string | null {
+  const read = React.useCallback(
+    () => (enabled && typeof storage?.getState === 'function' ? findLatestVoiceConversationSessionId(storage.getState()) : null),
+    [enabled],
+  );
+  const subscribe = React.useCallback(
+    (listener: () => void) => (enabled && typeof storage?.subscribe === 'function' ? storage.subscribe(listener) : () => {}),
+    [enabled],
+  );
+  return React.useSyncExternalStore(subscribe, read, read);
+}

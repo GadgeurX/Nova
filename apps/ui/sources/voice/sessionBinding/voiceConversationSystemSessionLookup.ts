@@ -61,3 +61,22 @@ export function findVoiceConversationSessionId(state: any): string | null {
 
     return best?.id ?? null;
 }
+
+/**
+ * Nova: the latest voice conversation, active or not (archived ones excepted), so it can be opened
+ * to read even while the voice assistant is off. Never starts anything.
+ */
+export function findLatestVoiceConversationSessionId(state: any): string | null {
+    let best: { id: string; updatedAt: number } | null = null;
+    for (const session of Object.values(state?.sessions ?? {}) as any[]) {
+        if (!session || typeof session.id !== 'string') continue;
+        if (session.archivedAt) continue;
+        if (!isVoiceConversationSystemSessionMetadata(session.metadata ?? null)) continue;
+        if (shouldRetireLegacyVoiceConversationSession(session)) continue;
+        const updatedAt = typeof session.updatedAt === 'number' && Number.isFinite(session.updatedAt) ? session.updatedAt : 0;
+        if (!best || updatedAt > best.updatedAt || (updatedAt === best.updatedAt && session.id < best.id)) {
+            best = { id: session.id, updatedAt };
+        }
+    }
+    return best?.id ?? null;
+}
