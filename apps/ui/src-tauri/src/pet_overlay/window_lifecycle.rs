@@ -288,6 +288,19 @@ pub(crate) fn apply_nova_pet_overlay_over_full_screen(ns_window: &objc2_app_kit:
         let panel: &objc2_app_kit::NSPanel = unsafe { &*(ns_window as *const objc2_app_kit::NSWindow).cast() };
         panel.setFloatingPanel(true);
         panel.setBecomesKeyOnlyIfNeeded(true);
+        // A window created as NSWindow keeps the WindowServer's "activates its app on click" tag;
+        // NSPanel sets the opposite only through its private setter, so set it explicitly: a press
+        // or a drag on the pet must never bring Nova to the front.
+        let prevents = objc2::sel!(_setPreventsActivation:);
+        let responds: bool = unsafe { objc2::msg_send![ns_window, respondsToSelector: prevents] };
+        if responds {
+            let _: () = unsafe { objc2::msg_send![ns_window, _setPreventsActivation: true] };
+        }
+        crate::nova_speech::append_log_line(&format!(
+            "pet: panel ready (non-activating {}, prevents activation {})",
+            ns_window.styleMask().contains(objc2_app_kit::NSWindowStyleMask::NonactivatingPanel),
+            responds
+        ));
     }
     ns_window.setCollectionBehavior(
         B::CanJoinAllSpaces | B::FullScreenAuxiliary | B::Stationary | B::IgnoresCycle,
