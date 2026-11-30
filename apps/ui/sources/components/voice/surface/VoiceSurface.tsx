@@ -15,6 +15,8 @@ import { PrimaryCircleIconButton } from '@/components/ui/buttons/PrimaryCircleIc
 import { storage, useSetting } from '@/sync/domains/state/storage';
 import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { findLatestVoiceConversationSessionId } from '@/voice/sessionBinding/voiceConversationSystemSessionLookup';
+import { ensureVoiceConversationSessionForVoiceHome } from '@/voice/sessionBinding/voiceConversationSession';
+import { sync } from '@/sync/sync';
 import { readVoicePrivacySettings } from '@/sync/domains/settings/readVoicePrivacySettings';
 import { useAllSessions, useSessionMetadata } from '@/sync/store/hooks';
 import { t } from '@/text';
@@ -173,9 +175,9 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
     })?.conversationSessionId ?? null;
   }, [bindingsByConversationSessionId, controlSessionCandidates, providerId]);
   // Nova: with the voice assistant off, the last voice conversation can still be opened to read it.
-  const novaReadableConversationSessionId = useNovaReadableVoiceConversationSessionId(
-    isNovaVoiceBuild() && providerId === 'local_conversation' && localConversationMode === 'agent' && !openConversationSessionId,
-  );
+  const novaReadableConversationEnabled =
+    isNovaVoiceBuild() && providerId === 'local_conversation' && localConversationMode === 'agent' && !openConversationSessionId;
+  const novaReadableConversationSessionId = useNovaReadableVoiceConversationSessionId(novaReadableConversationEnabled);
   const fallbackOpenConversationControlSessionId = React.useMemo(() => {
     return controlSessionCandidates[0] ?? null;
   }, [controlSessionCandidates]);
@@ -353,13 +355,23 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
             </Pressable>
           ) : null}
 
-          {!props.readingAloud && !openConversationSessionId && novaReadableConversationSessionId ? (
+          {!props.readingAloud && novaReadableConversationEnabled ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('common.open')}
               onPress={() => {
-                // Reading only: no binding, no microphone, no agent start.
-                fireAndForget(navigateToSession(novaReadableConversationSessionId), { tag: 'VoiceSurface.openLastConversation' });
+                // Reading only: no binding, no microphone, no agent start. Right after launch the
+                // session list may not hold the voice conversation yet: load it once, then open it
+                // (the voice home conversation is created if none exists yet).
+                fireAndForget((async () => {
+                  let id = novaReadableConversationSessionId;
+                  if (!id) {
+                    await Promise.resolve(sync.refreshSessions()).catch(() => {});
+                    id = findLatestVoiceConversationSessionId(storage.getState());
+                  }
+                  if (!id) id = await ensureVoiceConversationSessionForVoiceHome();
+                  await navigateToSession(id);
+                })(), { tag: 'VoiceSurface.openLastConversation' });
               }}
               style={({ pressed }) => [{ opacity: pressed ? 0.72 : 1 }, styles.iconAction as any]}
             >
