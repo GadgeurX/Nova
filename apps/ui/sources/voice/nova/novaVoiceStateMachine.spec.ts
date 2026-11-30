@@ -21,4 +21,11 @@ describe('novaVoiceStateMachine', () => {
     expect(nextNovaVoiceState('speaking', 'stop')).toBe('off');
     expect(nextNovaVoiceState('off', 'heard')).toBeNull();
   });
+
+  it('reads a reply Nova wrote on its own only while listening, then listens again', () => {
+    expect(nextNovaVoiceState('listening', 'announce')).toBe('speaking');
+    expect(nextNovaVoiceState('speaking', 'spoken')).toBe('listening');
+    expect(nextNovaVoiceState('waiting_reply', 'announce')).toBeNull();
+    expect(nextNovaVoiceState('sending', 'announce')).toBeNull();
+  });
 });

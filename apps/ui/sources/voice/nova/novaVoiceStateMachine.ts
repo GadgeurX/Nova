@@ -16,11 +16,13 @@ export type NovaVoiceEvent =
   | 'no_reply'
   | 'spoken'
   | 'listen_again'
+  // A reply Nova wrote on its own (a child session's result relayed by the PC surveillant).
+  | 'announce'
   | 'stop';
 
 const TRANSITIONS: Record<NovaVoiceState, Partial<Record<NovaVoiceEvent, NovaVoiceState>>> = {
   off: { start: 'listening' },
-  listening: { heard: 'sending', nothing_heard: 'listening', stop: 'off' },
+  listening: { heard: 'sending', nothing_heard: 'listening', announce: 'speaking', stop: 'off' },
   sending: { sent: 'waiting_reply', send_failed: 'listening', stop: 'off' },
   // A new utterance may come while the previous reply is awaited or read (iPhone push to talk, or
   // Nova still working): it is a new turn. Only a second « heard » while sending is refused.

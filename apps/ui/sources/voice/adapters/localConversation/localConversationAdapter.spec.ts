@@ -48,6 +48,11 @@ vi.mock('@/voice/local/localVoiceEngine', () => ({
   abortLocalVoiceTurn,
   appendLocalVoiceAgentContextUpdate,
   getLocalVoiceState,
+  speakNovaSessionReply: vi.fn(async () => {}),
+}));
+vi.mock('@/voice/nova/novaSessionAnnouncer', () => ({
+  startNovaSessionAnnouncer: vi.fn(),
+  stopNovaSessionAnnouncer: vi.fn(),
 }));
 const novaDictation = { phase: 'idle' as string };
 const stopNovaSessionDictation = vi.fn();

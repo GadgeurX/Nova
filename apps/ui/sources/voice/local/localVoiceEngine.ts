@@ -48,6 +48,7 @@ import { extractNovaWakeRequest, containsNovaWakeWord } from '@/voice/nova/novaW
 import { playNovaWakeChime } from '@/voice/nova/novaWakeChime';
 import { clearNovaSessionVoiceStart, isNovaDirectSessionVoice, isNovaPillSession } from '@/voice/nova/novaSessionVoiceRoute';
 import { getNovaVoiceState, novaVoiceTransition } from '@/voice/nova/novaVoiceStateMachine';
+import { selectNovaSpokenText } from '@/voice/nova/novaSpokenSummary';
 
 export type { LocalVoiceState, LocalVoiceStatus } from './localVoiceState';
 export { getLocalVoiceState, useLocalVoiceStatus, subscribeLocalVoiceState } from './localVoiceState';
@@ -646,6 +647,64 @@ export function announceLocalVoiceAgentAssistantText(sessionId: string, text: st
     conversationSessionId,
     text: trimmed,
   });
+}
+
+// Nova: how long a reply Nova wrote on its own waits for the user's turn in progress to end.
+const NOVA_SESSION_REPLY_WAIT_MS = 180_000;
+
+/**
+ * Nova: reads a reply Nova wrote on its own (a child session's result relayed by the PC surveillant)
+ * like the reply to a voice turn. A turn in progress goes first. The microphone pauses while Nova
+ * speaks so it cannot hear itself, then listening resumes as it was.
+ */
+export async function speakNovaSessionReply(sessionId: string, reply: string): Promise<void> {
+  if (!isNovaVoiceBuild() || !isNovaPillSession(sessionId)) return;
+  const deadline = Date.now() + NOVA_SESSION_REPLY_WAIT_MS;
+  while (inFlight || inputStartup || inputShutdown || activeTurnAbortController || getNovaVoiceState() !== 'listening') {
+    if (!isNovaPillSession(sessionId) || getNovaVoiceState() === 'off') return;
+    if (Date.now() > deadline) {
+      novaSpeechDiag('session reply: not read, a voice turn kept going');
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  const speechMode = getNovaVoicePrefs().speechMode;
+  if (speechMode === 'off') return;
+
+  const announcement = (async () => {
+    // Yield once so inFlight below is set before the microphone stops: auto-stop then stays off.
+    await null;
+    const before = getLocalVoiceState();
+    const wasRecording = before.sessionId === sessionId && before.status === 'recording';
+    const wasHandsFree = deviceSttController.isHandsFreeSession(sessionId);
+    // What was heard so far is dropped: it never carried the wake word, or the turn would have run.
+    if (wasRecording) await trackInputShutdown(deviceSttController.stop(sessionId)).catch(() => '');
+    novaVoiceTransition('announce', sessionId);
+    const text = speechMode === 'summary' ? selectNovaSpokenText(reply) : reply;
+    novaSpeechDiag(`session reply: speaking the spoken line (${text.length} of ${reply.length} chars)`);
+    const settings = storage.getState().settings as any;
+    const { config } = resolveLocalVoiceAdapterSettings(settings);
+    await speakAssistantText({
+      text,
+      settings,
+      networkTimeoutMs: resolveVoiceNetworkTimeoutMs(config?.networkTimeoutMs, 15_000),
+      registerPlaybackStopper: playbackController.registerStopper,
+      onSpeaking: () => patchLocalVoiceState({ status: 'speaking', sessionId }),
+    });
+    novaVoiceTransition('spoken');
+    if (!isNovaPillSession(sessionId)) return;
+    if (wasRecording) {
+      if (wasHandsFree) deviceSttController.setHandsFreeSession(sessionId);
+      await startLocalVoiceInput(sessionId, 'device');
+    } else if (getLocalVoiceState().sessionId === sessionId && getLocalVoiceState().status === 'speaking') {
+      patchLocalVoiceState({ status: 'idle', sessionId, error: null });
+    }
+  })();
+  const running = announcement.finally(() => {
+    if (inFlight === running) inFlight = null;
+  });
+  inFlight = running;
+  await running;
 }
 
 export async function sendLocalVoiceAgentTextUpdate(sessionId: string, update: string): Promise<void> {
