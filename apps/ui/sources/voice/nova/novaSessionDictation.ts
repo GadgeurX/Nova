@@ -78,15 +78,12 @@ export async function toggleNovaSessionDictation(sessionId: string): Promise<voi
     speech.finish();
     return;
   }
-  if (current.phase === 'listening') {
-    novaSpeechDiag('session dictation: stopped by the user');
+  if (current.phase !== 'idle') {
+    // A press while it listens, or right after it sent (the reply awaited or read), turns
+    // everything off; it never reopens the microphone. The next press dictates again.
+    novaSpeechDiag(`session dictation: stopped by the user (${current.phase})`);
     stopNovaSessionDictation();
     return;
-  }
-  if (current.phase !== 'idle') {
-    // The microphone is already off (the reply is awaited or read): a new press stops that and dictates again.
-    novaSpeechDiag('session dictation: reply reading stopped, new dictation');
-    stopNovaSessionDictation();
   }
 
   // One microphone at a time: a running voice assistant is ended (its pill goes off).

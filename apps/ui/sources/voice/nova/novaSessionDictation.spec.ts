@@ -74,6 +74,22 @@ describe('novaSessionDictation', () => {
     expect(getNovaSessionDictationState().phase).toBe('idle');
   });
 
+  it('a press right after the sentence was sent turns it off and never reopens the microphone', async () => {
+    let callbacks: { onFinal: (text: string) => void } | null = null;
+    submitMessage.mockImplementationOnce(() => new Promise(() => {}) as any);
+    startNovaAppleSpeech.mockImplementation(async (params: any) => {
+      callbacks = params;
+      return { finish: vi.fn(), cancel: vi.fn() };
+    });
+    const { toggleNovaSessionDictation, getNovaSessionDictationState } = await import('./novaSessionDictation');
+    await toggleNovaSessionDictation('s3');
+    callbacks!.onFinal('Quelle heure est-il ?');
+    await Promise.resolve();
+    await toggleNovaSessionDictation('s3');
+    expect(startNovaAppleSpeech).toHaveBeenCalledTimes(1);
+    expect(getNovaSessionDictationState()).toEqual({ sessionId: null, phase: 'idle' });
+  });
+
   it('ends a running voice assistant before using the microphone', async () => {
     localVoiceSessionId = '__voice_agent__';
     startNovaAppleSpeech.mockImplementation(async () => ({ finish: vi.fn(), cancel: vi.fn() }));
