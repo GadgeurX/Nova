@@ -1,3 +1,4 @@
+import { novaSpeechDiag } from '@/voice/nova/fred/novaAppleSpeech';
 import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import {
   buildSystemSessionMetadataV1,
@@ -450,6 +451,17 @@ async function ensureVoiceConversationSessionForVoiceHomeOnce(): Promise<string>
   await retireLegacyVoiceConversationSessions(target).catch(() => {});
   let state: any = storage.getState();
 
+  // Nova: the conversation shared by every device, named in the account settings.
+  if (isNovaVoiceBuild()) {
+    const shared = await readSharedNovaVoiceConversation(target);
+    if (shared) {
+      novaSpeechDiag(`voice conversation: reusing the shared one ${shared}`);
+      await touchVoiceConversationSessionWithScope(shared, { kind: 'voice_home' }).catch(() => {});
+      return shared;
+    }
+    state = storage.getState();
+  }
+
   const findExisting = (current: any): { id: string; updatedAt: number } | null => {
     let best: { id: string; updatedAt: number } | null = null;
     for (const session of Object.values(current.sessions ?? {}) as any[]) {
@@ -480,8 +492,13 @@ async function ensureVoiceConversationSessionForVoiceHomeOnce(): Promise<string>
     persistVoiceAutoTargetMachineId(target.machineId);
     await touchVoiceConversationSessionWithScope(bestExisting.id, { kind: 'voice_home' }).catch(() => {});
     await applyVoiceConversationRetentionPolicy({ keepSessionId: bestExisting.id }).catch(() => {});
+    if (isNovaVoiceBuild()) {
+      novaSpeechDiag(`voice conversation: reusing the latest existing one ${bestExisting.id}`);
+      shareNovaVoiceConversation(bestExisting.id);
+    }
     return bestExisting.id;
   }
+  if (isNovaVoiceBuild()) novaSpeechDiag('voice conversation: none found, creating one');
 
   const agent = resolveVoiceConversationAgentId(state);
   const serverId = getActiveServerSnapshot().serverId;
@@ -514,7 +531,57 @@ async function ensureVoiceConversationSessionForVoiceHomeOnce(): Promise<string>
     machineId: target.machineId,
     serverId,
   });
+  if (isNovaVoiceBuild()) shareNovaVoiceConversation(spawnedSessionId);
   return spawnedSessionId;
+}
+
+function readSharedNovaVoiceConversationId(): string | null {
+  const agent: any = (storage.getState() as any).settings?.voice?.adapters?.local_conversation?.agent ?? null;
+  return normalizeNonEmptyString(agent?.voiceHomeConversationSessionId);
+}
+
+function isUsableSharedNovaVoiceConversation(session: any, target: Readonly<{ machineId: string }>): boolean {
+  return Boolean(session)
+    && !session.archivedAt
+    && isVoiceConversationSystemSessionMetadata(session.metadata ?? null)
+    && normalizeNonEmptyString(session.metadata?.machineId) === target.machineId
+    && isReusableVoiceConversationRuntimeSession(session);
+}
+
+/** Nova: the shared conversation when it is still usable (loading the session list once if needed). */
+async function readSharedNovaVoiceConversation(target: Readonly<{ machineId: string }>): Promise<string | null> {
+  const id = readSharedNovaVoiceConversationId();
+  if (!id) return null;
+  let session = (storage.getState() as any).sessions?.[id];
+  if (!session) {
+    await Promise.resolve(sync.refreshSessions()).catch(() => {});
+    session = (storage.getState() as any).sessions?.[id];
+  }
+  if (isUsableSharedNovaVoiceConversation(session, target)) return id;
+  novaSpeechDiag(`voice conversation: shared one ${id} not usable (${session ? 'inactive, archived or retired' : 'not found'})`);
+  return null;
+}
+
+/** Nova: names this conversation in the account settings, so every device reuses it. */
+function shareNovaVoiceConversation(sessionId: string): void {
+  if (readSharedNovaVoiceConversationId() === sessionId) return;
+  const voice: any = (storage.getState() as any).settings?.voice;
+  const localConversation = voice?.adapters?.local_conversation;
+  if (!voice || !localConversation) return;
+  if (typeof (sync as any).applySettings !== 'function') return;
+  novaSpeechDiag(`voice conversation: shared across devices ${sessionId}`);
+  sync.applySettings({
+    voice: {
+      ...voice,
+      adapters: {
+        ...voice.adapters,
+        local_conversation: {
+          ...localConversation,
+          agent: { ...(localConversation.agent ?? {}), voiceHomeConversationSessionId: sessionId },
+        },
+      },
+    },
+  } as any);
 }
 
 export async function ensureVoiceConversationSessionId(): Promise<string> {

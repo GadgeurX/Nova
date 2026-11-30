@@ -15,6 +15,9 @@ const machineSpawnNewSession = vi.fn();
 const refreshSessions = vi.fn();
 const patchSessionMetadataWithRetry = vi.fn();
 const ensureSessionVisibleForMessageRoute = vi.fn();
+const applySettings = vi.fn((delta: any) => {
+  state.settings = { ...state.settings, ...delta };
+});
 
 vi.mock('@/agents/registry/registryCore', () => ({
   isAgentId: (value: unknown) => typeof value === 'string' && value.trim().length > 0,
@@ -49,6 +52,7 @@ vi.mock('@/sync/sync', () => ({
     refreshSessions: (...args: any[]) => refreshSessions(...args),
     patchSessionMetadataWithRetry: (...args: any[]) => patchSessionMetadataWithRetry(...args),
     ensureSessionVisibleForMessageRoute: (...args: any[]) => ensureSessionVisibleForMessageRoute(...args),
+    applySettings: (delta: any) => applySettings(delta),
   },
 }));
 
@@ -154,6 +158,24 @@ describe('ensureVoiceConversationSessionForVoiceHome', () => {
       ]);
       const again = await ensureVoiceConversationSessionForVoiceHome();
       expect(new Set([...ids, again])).toEqual(new Set(['voice-home-session']));
+      expect(machineSpawnNewSession).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('Nova: every device reuses the conversation named in the account settings', async () => {
+    vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+    try {
+      const { ensureVoiceConversationSessionForVoiceHome } = await import('./voiceConversationSession');
+      // First device: none exists, one is created and named in the account settings.
+      const first = await ensureVoiceConversationSessionForVoiceHome();
+      expect(first).toBe('voice-home-session');
+      expect(state.settings.voice.adapters.local_conversation.agent.voiceHomeConversationSessionId).toBe('voice-home-session');
+      // Another device (fresh module state) with the shared setting: no new spawn.
+      vi.resetModules();
+      const again = await (await import('./voiceConversationSession')).ensureVoiceConversationSessionForVoiceHome();
+      expect(again).toBe('voice-home-session');
       expect(machineSpawnNewSession).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllEnvs();

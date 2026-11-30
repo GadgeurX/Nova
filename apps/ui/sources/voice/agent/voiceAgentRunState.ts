@@ -1,3 +1,4 @@
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { DEFAULT_AGENT_ID, resolveAgentIdFromFlavor } from '@/agents/catalog/catalog';
 import type { BackendTargetRefV1 } from '@happier-dev/protocol';
 import { sessionExecutionRunStop } from '@/sync/ops/sessionExecutionRuns';
@@ -91,6 +92,13 @@ export function resolveBoundTargetSessionId(sessionId: string): string | null {
 }
 
 export function resolvePersistedDaemonConversationSessionId(): string | null {
+    // Nova: the conversation shared by every device (account setting) comes first.
+    if (isNovaVoiceBuild()) {
+        const shared = normalizeNonEmptyString(
+            (storage.getState() as any)?.settings?.voice?.adapters?.local_conversation?.agent?.voiceHomeConversationSessionId,
+        );
+        if (isReusableDaemonConversationSessionId(shared)) return shared;
+    }
     const boundConversationSessionId = resolveBoundConversationSessionId(VOICE_AGENT_GLOBAL_SESSION_ID);
     if (isReusableDaemonConversationSessionId(boundConversationSessionId)) {
         return boundConversationSessionId;

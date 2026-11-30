@@ -198,6 +198,8 @@ const VoiceLocalConversationSchema = z.object({
 		       */
 		      voiceHomeDirectory: z.string().nullable().default(null),
 		      voiceHomeMachine: z.string().nullable().default(null),
+		      /** Nova: the one voice conversation shared by every device (account setting, reused at each activation). */
+		      voiceHomeConversationSessionId: z.string().nullable().default(null),
 			      permissionPolicy: z.enum(['no_tools', 'read_only', 'full_access']).default('read_only'),
 			      idleTtlSeconds: z.number().int().min(60).max(21600).default(1800),
 			      bootstrapTimeoutMs: z.number().int().min(1000).max(300000).default(60000),
