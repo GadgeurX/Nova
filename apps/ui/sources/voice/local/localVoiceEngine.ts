@@ -555,6 +555,8 @@ function novaWakeLiveText(sessionId: string, text: string): string {
 /** Nova: the voice agent (Assistant vocal) is a conversation: after each reply, listen again until stopped. */
 function novaAgentConversationContinues(sessionId: string): boolean {
   if (!isNovaVoiceBuild() || sessionId !== VOICE_AGENT_GLOBAL_SESSION_ID) return false;
+  // iPhone: push to talk (each turn starts with a tap), the microphone is not reopened on its own.
+  if (Platform.OS !== 'web') return false;
   if (novaWakeWordApplies(sessionId)) {
     const current = getLocalVoiceState();
     return current.sessionId === sessionId;

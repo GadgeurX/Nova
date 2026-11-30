@@ -55,5 +55,20 @@ public final class NovaSpeechModule: Module {
     Function("finish") { self.core.finish() }
     Function("cancel") { self.core.cancel() }
     Function("voiceProcessingActive") { () -> Bool in self.core.voiceProcessingActive }
+    // Nova: diagnostic line appended to Documents/nova-speech.log (read with `xcrun devicectl device
+    // copy from --domain-type appDataContainer`). Never contains the dictated text.
+    Function("log") { (line: String) in
+      let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+      guard let url = dir?.appendingPathComponent("nova-speech.log") else { return }
+      let stamp = Int(Date().timeIntervalSince1970 * 1000)
+      let data = Data("\(stamp) \(String(line.prefix(500)))\n".utf8)
+      if let handle = try? FileHandle(forWritingTo: url) {
+        handle.seekToEndOfFile()
+        handle.write(data)
+        try? handle.close()
+      } else {
+        try? data.write(to: url)
+      }
+    }
   }
 }

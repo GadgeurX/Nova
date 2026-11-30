@@ -31,6 +31,8 @@ type IosNovaSpeechModule = Readonly<{
   start(options: Readonly<{ locale: string; contextualStrings: readonly string[]; voiceProcessing: boolean }>): Promise<string | null>;
   finish(): void;
   cancel(): void;
+  /** Nova: appends a diagnostic line to the app's Documents/nova-speech.log (older builds lack it). */
+  log?: (line: string) => void;
   addListener(event: 'onSpeech', listener: (event: NativeSpeechEvent) => void): EventSubscription;
 }>;
 
@@ -62,12 +64,21 @@ function readIosModule(): IosNovaSpeechModule | null {
 
 /**
  * Diagnostic line for Fred's dictation: written to ~/Library/Logs/Nova/nova-speech.log on Mac (the
- * app keeps no other readable log), to the console elsewhere. Never contains the dictated text.
+ * app keeps no other readable log), to Documents/nova-speech.log on the iPhone, to the console elsewhere. Never contains the dictated text.
  */
 export function novaSpeechDiag(line: string): void {
   if (Platform.OS === 'web' && isTauriDesktop()) {
     void invokeTauri('nova_speech_log', { line }).catch(() => undefined);
     return;
+  }
+  const ios = readIosModule();
+  if (ios && typeof ios.log === 'function') {
+    try {
+      ios.log(line);
+      return;
+    } catch {
+      // Fall back to the console.
+    }
   }
   console.info(`[NovaSpeech] ${line}`);
 }
