@@ -21,5 +21,6 @@ rm -rf "$target.old"
 ditto "$built" "$target"
 codesign --verify --deep "$target"
 rm -rf "$target.old" "$built"
-open "$target"
+# Relaunch in the background: never take the screen from the user.
+open -g "$target"
 echo "Nova installée dans $target"
