@@ -49,6 +49,12 @@ vi.mock('@/voice/local/localVoiceEngine', () => ({
   appendLocalVoiceAgentContextUpdate,
   getLocalVoiceState,
 }));
+const novaDictation = { phase: 'idle' as string };
+const stopNovaSessionDictation = vi.fn();
+vi.mock('@/voice/nova/novaSessionDictation', () => ({
+  getNovaSessionDictationState: () => ({ sessionId: novaDictation.phase === 'idle' ? null : 's1', phase: novaDictation.phase }),
+  stopNovaSessionDictation: () => stopNovaSessionDictation(),
+}));
 vi.mock('@/voice/local/sendVoiceTextTurn', () => ({
   prepareVoiceTextTurn,
 }));
@@ -75,6 +81,19 @@ describe('local conversation voice adapter', () => {
 
   afterAll(() => {
     vi.resetModules();
+  });
+
+  it('Nova: starting the voice assistant ends a running session dictation (one recognition, one route)', async () => {
+    novaDictation.phase = 'listening';
+    try {
+      const { createLocalConversationVoiceAdapter } = await import('./localConversationAdapter');
+      const adapter = createLocalConversationVoiceAdapter();
+      await adapter.toggle({ sessionId: '' });
+      expect(stopNovaSessionDictation).toHaveBeenCalledTimes(1);
+      expect(toggleLocalVoiceTurn).toHaveBeenCalledWith(VOICE_AGENT_GLOBAL_SESSION_ID);
+    } finally {
+      novaDictation.phase = 'idle';
+    }
   });
 
   it('delegates toggle to local voice engine', async () => {

@@ -142,6 +142,24 @@ describe('ensureVoiceConversationSessionForVoiceHome', () => {
     }));
   });
 
+  it('Nova: several starts of the voice mode at once create a single voice conversation', async () => {
+    vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+    try {
+      const { ensureVoiceConversationSessionForVoiceHome } = await import('./voiceConversationSession');
+      const ids = await Promise.all([
+        ensureVoiceConversationSessionForVoiceHome(),
+        ensureVoiceConversationSessionForVoiceHome(),
+        ensureVoiceConversationSessionForVoiceHome(),
+        ensureVoiceConversationSessionForVoiceHome(),
+      ]);
+      const again = await ensureVoiceConversationSessionForVoiceHome();
+      expect(new Set([...ids, again])).toEqual(new Set(['voice-home-session']));
+      expect(machineSpawnNewSession).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('runs in the configured voice-home folder on the configured machine, found by its host name', async () => {
     state.machines['pc'] = {
       id: 'pc',

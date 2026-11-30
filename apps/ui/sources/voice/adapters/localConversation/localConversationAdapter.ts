@@ -14,6 +14,7 @@ import type { VoiceAdapterController, VoiceSessionMode, VoiceSessionSnapshot, Vo
 import { voiceSessionBindingManager } from '@/voice/sessionBinding/voiceSessionBindingRuntime';
 import { localVoicePlaybackController } from '@/voice/runtime/VoicePlaybackController';
 import { clearNovaSessionVoiceStart, resolveLocalConversationModeForSession } from '@/voice/nova/novaSessionVoiceRoute';
+import { getNovaSessionDictationState, stopNovaSessionDictation } from '@/voice/nova/novaSessionDictation';
 
 function mapLocalStatus(status: any): { status: VoiceSessionStatus; mode: VoiceSessionMode } {
   switch (status) {
@@ -67,6 +68,9 @@ export function createLocalConversationVoiceAdapter(): VoiceAdapterController {
     const mode = resolveLocalConversationModeForSession(settings?.voice?.adapters?.local_conversation, startSessionId);
 
     const resolvedSessionId = mode === 'agent' ? VOICE_AGENT_GLOBAL_SESSION_ID : opts.sessionId;
+    // Nova: one recognition at a time. The voice assistant ends a session composer dictation first,
+    // so one utterance never reaches both the agent and a session.
+    if (getNovaSessionDictationState().phase !== 'idle') stopNovaSessionDictation();
     if (mode === 'agent') {
       await voiceSessionBindingManager.ensureBound({
         adapterId: id,

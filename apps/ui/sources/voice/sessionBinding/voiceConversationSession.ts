@@ -1,3 +1,4 @@
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import {
   buildSystemSessionMetadataV1,
 } from '@happier-dev/protocol';
@@ -404,7 +405,36 @@ async function retireLegacyVoiceConversationSessions(params: Readonly<{
   await Promise.all(toRetire.map((sessionId) => retireVoiceConversationSession(sessionId).catch(() => {})));
 }
 
+/**
+ * Nova: one voice home conversation at a time. Concurrent starts of the voice mode (several taps,
+ * a prewarm and a turn) share the same lookup and creation instead of each creating a session.
+ */
+let voiceHomeConversationInFlight: Promise<string> | null = null;
+/** The conversation just resolved: the session list may not show a new one yet for a few seconds. */
+let lastVoiceHomeConversation: { id: string; at: number } | null = null;
+const VOICE_HOME_CONVERSATION_REUSE_MS = 120_000;
 export async function ensureVoiceConversationSessionForVoiceHome(): Promise<string> {
+  if (voiceHomeConversationInFlight) return await voiceHomeConversationInFlight;
+  if (
+    isNovaVoiceBuild()
+    && lastVoiceHomeConversation
+    && Date.now() - lastVoiceHomeConversation.at < VOICE_HOME_CONVERSATION_REUSE_MS
+    && !(storage.getState() as any).sessions?.[lastVoiceHomeConversation.id]?.archivedAt
+  ) {
+    return lastVoiceHomeConversation.id;
+  }
+  const pending = ensureVoiceConversationSessionForVoiceHomeOnce();
+  voiceHomeConversationInFlight = pending;
+  try {
+    const id = await pending;
+    lastVoiceHomeConversation = { id, at: Date.now() };
+    return id;
+  } finally {
+    if (voiceHomeConversationInFlight === pending) voiceHomeConversationInFlight = null;
+  }
+}
+
+async function ensureVoiceConversationSessionForVoiceHomeOnce(): Promise<string> {
   const target = await waitForVoiceHomeSpawnTarget(VOICE_HOME_SPAWN_TARGET_WAIT_TIMEOUT_MS);
   const pinned = readPinnedVoiceHome(storage.getState().settings);
   if (!target && pinned) {
