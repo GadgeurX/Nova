@@ -22,6 +22,7 @@ import {
   type NovaAppleSpeech,
 } from './fred/novaAppleSpeech';
 import { clearNovaLiveTranscript, setNovaLiveTranscript } from './novaLiveTranscript';
+import { releaseNovaLiveComposerMirrors } from './novaLiveComposerMirror';
 import { selectNovaSpokenText, withNovaSpokenLineInstruction } from './novaSpokenSummary';
 import { getNovaVoicePrefs, isNovaVoiceBuild } from './novaVoicePrefs';
 
@@ -78,6 +79,22 @@ export function cancelNovaSessionDictationAutoSend(sessionId: string, textLength
   const current = getNovaSessionDictationState();
   if (current.phase !== 'listening' || current.sessionId !== sessionId) return;
   novaSpeechDiag(`auto-send cancelled: user edited text (${textLength} chars in the composer)`);
+  run += 1;
+  speech?.cancel();
+  speech = null;
+  clearNovaLiveTranscript();
+  setState(IDLE);
+}
+
+/**
+ * The composer was sent by hand during the dictation: that send is the dictation's only send. The
+ * microphone stops and a late final result is ignored (it neither sends nor rewrites the field).
+ */
+export function markNovaSessionDictationSentManually(sessionId: string): void {
+  const current = getNovaSessionDictationState();
+  if (current.phase !== 'listening' || current.sessionId !== sessionId) return;
+  novaSpeechDiag('auto-send cancelled: sent manually');
+  releaseNovaLiveComposerMirrors(sessionId);
   run += 1;
   speech?.cancel();
   speech = null;

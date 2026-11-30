@@ -115,4 +115,22 @@ describe('novaSessionDictation', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(submitMessage).not.toHaveBeenCalled();
   });
+
+  it('a manual send during the dictation is the only send: a late final result is ignored', async () => {
+    let callbacks: { onFinal: (text: string) => void; onPartial: (text: string) => void } | null = null;
+    const cancel = vi.fn();
+    startNovaAppleSpeech.mockImplementation(async (params: any) => {
+      callbacks = params;
+      return { finish: vi.fn(), cancel };
+    });
+    const { toggleNovaSessionDictation, getNovaSessionDictationState, markNovaSessionDictationSentManually } = await import('./novaSessionDictation');
+    await toggleNovaSessionDictation('s5');
+    callbacks!.onPartial('il fait quel temps');
+    markNovaSessionDictationSentManually('s5');
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(getNovaSessionDictationState()).toEqual({ sessionId: null, phase: 'idle' });
+    callbacks!.onFinal('il fait quel temps demain');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(submitMessage).not.toHaveBeenCalled();
+  });
 });

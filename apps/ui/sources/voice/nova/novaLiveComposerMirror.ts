@@ -9,6 +9,16 @@ import { getNovaLiveTranscript, subscribeNovaLiveTranscript, type NovaLiveTransc
  * a prefix. When dictation ends the composer gets that text back (the voice turn sent the spoken
  * message itself), unless the user edited the composer in the meantime.
  */
+const activeMirrors = new Set<{ sessionId: string; release: () => void }>();
+
+/**
+ * The composer text was sent by hand: the mirrors of that session let go of it (no restore of the
+ * text typed before the dictation, no more dictation written into the emptied field).
+ */
+export function releaseNovaLiveComposerMirrors(sessionId: string): void {
+  for (const entry of activeMirrors) if (entry.sessionId === sessionId) entry.release();
+}
+
 export type LiveComposerMirror = ((live: NovaLiveTranscript) => void) & Readonly<{ dispose: () => void }>;
 
 export function createLiveComposerMirror(params: Readonly<{
@@ -48,7 +58,22 @@ export function createLiveComposerMirror(params: Readonly<{
     base = null;
     written = null;
   };
-  return Object.assign(mirror, { dispose: unsubscribe });
+  const entry = {
+    sessionId: params.sessionId,
+    release: () => {
+      if (base === null) return;
+      base = null;
+      written = null;
+      userTookOver = true;
+    },
+  };
+  activeMirrors.add(entry);
+  return Object.assign(mirror, {
+    dispose: () => {
+      unsubscribe();
+      activeMirrors.delete(entry);
+    },
+  });
 }
 
 export function useNovaLiveTranscriptInComposer(

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createComposerTextStore } from '@/components/sessions/agentInput/composerTextStore';
 
-import { createLiveComposerMirror } from './novaLiveComposerMirror';
+import { createLiveComposerMirror, releaseNovaLiveComposerMirrors } from './novaLiveComposerMirror';
 
 describe('createLiveComposerMirror', () => {
   it('shows live text after the typed text and restores the typed text at the end', () => {
@@ -41,6 +41,19 @@ describe('createLiveComposerMirror', () => {
     mirror({ sessionId: null, text: '' });
     expect(store.getPrompt()).toBe('il fait quel temps demain');
     expect(edits).toEqual([25]);
+    mirror.dispose();
+  });
+
+  it('after a manual send the emptied field is neither restored nor rewritten by a late result', () => {
+    const store = createComposerTextStore('Note :');
+    const mirror = createLiveComposerMirror({ sessionId: 's1', store });
+    mirror({ sessionId: 's1', text: 'il fait quel temps' });
+    releaseNovaLiveComposerMirrors('s1');
+    store.setPrompt('');
+    mirror({ sessionId: 's1', text: 'il fait quel temps demain' });
+    expect(store.getPrompt()).toBe('');
+    mirror({ sessionId: null, text: '' });
+    expect(store.getPrompt()).toBe('');
     mirror.dispose();
   });
 });

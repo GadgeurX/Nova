@@ -1,6 +1,6 @@
 import { canUseDirectPendingDeliveryActions } from '@/components/sessions/pending/pendingMessageVisualState';
 import { markNovaSessionVoiceStart } from '@/voice/nova/novaSessionVoiceRoute';
-import { cancelNovaSessionDictationAutoSend, canUseNovaSessionDictation, toggleNovaSessionDictation, useNovaSessionDictationState } from '@/voice/nova/novaSessionDictation';
+import { cancelNovaSessionDictationAutoSend, canUseNovaSessionDictation, markNovaSessionDictationSentManually, toggleNovaSessionDictation, useNovaSessionDictationState } from '@/voice/nova/novaSessionDictation';
 import { sendPendingMessageWithIntent } from '@/components/sessions/pending/pendingMessageSendActions';
 import { useNovaLiveTranscriptInComposer } from '@/voice/nova/novaLiveComposerMirror';
 import { resolveNewSessionCapabilityProbeContext } from '@/components/sessions/new/modules/newSessionCapabilityProbeContext';
@@ -5368,6 +5368,8 @@ function SessionViewLoaded({
         }
 
         const composerMessage = sendOptions?.inputTextOverride ?? composerTextStore.getPrompt();
+        // Nova: a manual send during a dictation is its only send (no automatic one afterwards).
+        markNovaSessionDictationSentManually(sessionId);
         if (sendOptions?.sendNextQueued) {
             const message = pendingMessages[0];
             if (!canChooseComposerSendActions || composerMessage.trim() || attachmentDrafts.length > 0 || hasIncludedReviewCommentDrafts
