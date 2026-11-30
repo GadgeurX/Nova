@@ -47,4 +47,21 @@ describe('Nova spoken summary', () => {
     expect(message.text.startsWith('Corrige le bug\n\n(Consigne vocale')).toBe(true);
     expect(message.text).toContain('🔊');
   });
+
+  it('reads only the 🔊 line of an agent reply (greeting, paragraph and sources stay on screen)', () => {
+    const reply = [
+      'Bonjour Romain !',
+      '',
+      'À Neuilly, il fait 4 °C ce matin sous un ciel couvert, avec un vent faible.',
+      '',
+      'Source : Open-Meteo.',
+      '',
+      '🔊 Il fait 4 degrés à Neuilly, ciel couvert.',
+    ].join('\n');
+    expect(selectNovaSpokenText(reply)).toBe('Il fait 4 degrés à Neuilly, ciel couvert.');
+  });
+
+  it('reads at most the first sentence when the agent wrote no 🔊 line', () => {
+    expect(selectNovaSpokenText('Il fait beau. Le vent souffle. Sources : Open-Meteo.')).toBe('Il fait beau.');
+  });
 });

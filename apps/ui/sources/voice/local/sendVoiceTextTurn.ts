@@ -27,7 +27,7 @@ import { patchLocalVoiceState, resolveLocalVoiceError, setIdleStateUnlessRecordi
 import { resolveLocalVoiceAdapterSettings } from './localVoiceSettings';
 import { runVoiceAgentTurnWithTools, type LocalVoiceAgentToolResultEntry } from './runVoiceAgentTurnWithTools';
 import { novaSpeechDiag } from '@/voice/nova/fred/novaAppleSpeech';
-import { getNovaVoicePrefs } from '@/voice/nova/novaVoicePrefs';
+import { getNovaVoicePrefs, isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { resolveLocalConversationModeForSession } from '@/voice/nova/novaSessionVoiceRoute';
 import { selectNovaSpokenText, withNovaSpokenLineInstruction } from '@/voice/nova/novaSpokenSummary';
 
@@ -177,8 +177,10 @@ async function dispatchVoiceTextTurn(
     // Whether a provider can actually speak (configured key/base URL) is decided by the canonical
     // TTS runtime behind speakAssistantText; this turn only honours the auto-speak preference.
     const autoSpeak = config?.tts?.autoSpeakReplies !== false && getNovaVoicePrefs().speechMode !== 'off';
+    // Nova (summary mode): only the reply's 🔊 line is read, so nothing is spoken while it streams.
+    const novaSpokenLineOnly = isNovaVoiceBuild() && getNovaVoicePrefs().speechMode === 'summary';
     const streamingSpeechEnabled =
-      autoSpeak && config?.streaming?.enabled === true && config?.streaming?.ttsEnabled === true;
+      autoSpeak && !novaSpokenLineOnly && config?.streaming?.enabled === true && config?.streaming?.ttsEnabled === true;
     const streamingChunkChars = resolveStreamingTtsChunkChars(config?.streaming?.ttsChunkChars);
 
     patchLocalVoiceState({ status: 'sending' });
@@ -240,7 +242,11 @@ async function dispatchVoiceTextTurn(
         }
 
         throwIfAborted();
-        await speakForThisTurn(assistantText);
+        const spokenText = novaSpokenLineOnly ? selectNovaSpokenText(assistantText) : assistantText;
+        if (novaSpokenLineOnly) {
+          novaSpeechDiag(`voice turn: speaking the spoken line (${spokenText.length} of ${assistantText.length} chars): ${spokenText.slice(0, 60)}`);
+        }
+        await speakForThisTurn(spokenText);
       };
 
       novaSpeechDiag('voice turn: sending to the voice agent');

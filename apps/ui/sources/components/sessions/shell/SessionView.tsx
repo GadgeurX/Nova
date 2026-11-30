@@ -1,5 +1,6 @@
 import { canUseDirectPendingDeliveryActions } from '@/components/sessions/pending/pendingMessageVisualState';
 import { markNovaSessionVoiceStart } from '@/voice/nova/novaSessionVoiceRoute';
+import { canUseNovaSessionDictation, toggleNovaSessionDictation, useNovaSessionDictationState } from '@/voice/nova/novaSessionDictation';
 import { sendPendingMessageWithIntent } from '@/components/sessions/pending/pendingMessageSendActions';
 import { useNovaLiveTranscriptInComposer } from '@/voice/nova/novaLiveComposerMirror';
 import { resolveNewSessionCapabilityProbeContext } from '@/components/sessions/new/modules/newSessionCapabilityProbeContext';
@@ -4880,9 +4881,23 @@ function SessionViewLoaded({
     }), []);
 
 
+    const novaDictation = useNovaSessionDictationState();
+    const [novaDictationUsable, setNovaDictationUsable] = React.useState(false);
+    React.useEffect(() => {
+        let alive = true;
+        void canUseNovaSessionDictation().then((usable) => { if (alive) setNovaDictationUsable(usable); });
+        return () => { alive = false; };
+    }, []);
+
     // Handle microphone button press - memoized to prevent button flashing
     const handleMicrophonePress = React.useCallback(async () => {
         try {
+            // Nova: the composer mic is its own one-shot dictation, never the voice assistant.
+            if (await canUseNovaSessionDictation()) {
+                setNovaDictationUsable(true);
+                await toggleNovaSessionDictation(sessionId);
+                return;
+            }
             markNovaSessionVoiceStart(sessionId);
             await voiceSessionManager.toggle(sessionId);
             tracking?.capture('voice_session_toggled', { sessionId, providerId: voiceProviderId });
@@ -4903,9 +4918,11 @@ function SessionViewLoaded({
                 voiceProviderId !== 'off' || voiceSnap.status !== 'disconnected'
                     ? handleMicrophonePress
                     : undefined,
-            isMicActive: voiceSnap.status !== 'disconnected',
+            isMicActive: novaDictationUsable
+                ? (novaDictation.sessionId === sessionId && novaDictation.phase !== 'idle')
+                : voiceSnap.status !== 'disconnected',
         }),
-        [handleMicrophonePress, voiceProviderId, voiceSnap.status],
+        [handleMicrophonePress, voiceProviderId, voiceSnap.status, novaDictationUsable, novaDictation.sessionId, novaDictation.phase, sessionId],
     );
 
     const showInactiveNotResumableNotice = inactiveUi.noticeKind === 'not-resumable';

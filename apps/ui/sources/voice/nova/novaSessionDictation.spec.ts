@@ -1,0 +1,66 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const startNovaAppleSpeech = vi.fn();
+const submitMessage = vi.fn(async () => ({ localId: 'm1' }));
+const stopLocalVoiceSession = vi.fn(async () => undefined);
+let localVoiceSessionId: string | null = null;
+
+vi.mock('./fred/novaAppleSpeech', () => ({
+  isNovaAppleSpeechAvailable: async () => true,
+  isNovaAppleSpeechSelected: () => true,
+  novaSpeechDiag: () => {},
+  startNovaAppleSpeech: (params: unknown) => startNovaAppleSpeech(params),
+}));
+vi.mock('@/sync/sync', () => ({ sync: { submitMessage: (...args: unknown[]) => submitMessage(...(args as [])) } }));
+vi.mock('@/sync/domains/state/storage', () => ({ storage: { getState: () => ({ settings: {} }) } }));
+vi.mock('@/voice/local/localVoiceSettings', () => ({
+  resolveLocalVoiceAdapterSettings: () => ({ config: { tts: { autoSpeakReplies: false } } }),
+}));
+vi.mock('@/voice/local/localVoiceState', () => ({ getLocalVoiceState: () => ({ sessionId: localVoiceSessionId }) }));
+vi.mock('@/voice/local/localVoiceEngine', () => ({ stopLocalVoiceSession: () => stopLocalVoiceSession() }));
+vi.mock('@/voice/output/speakAssistantText', () => ({ speakAssistantText: vi.fn(async () => true) }));
+vi.mock('@/voice/runtime/waitForNextAssistantTextMessage', () => ({
+  captureSessionTurnBaseline: () => ({}),
+  waitForTurnFinalAssistantText: async () => null,
+}));
+vi.mock('./novaLiveTranscript', () => ({ setNovaLiveTranscript: vi.fn(), clearNovaLiveTranscript: vi.fn() }));
+
+describe('novaSessionDictation', () => {
+  beforeEach(() => {
+    vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+    startNovaAppleSpeech.mockReset();
+    submitMessage.mockClear();
+    stopLocalVoiceSession.mockClear();
+    localVoiceSessionId = null;
+  });
+
+  it('sends one dictation once, then the session mic is off and the voice assistant stays off', async () => {
+    let callbacks: { onFinal: (text: string) => void } | null = null;
+    startNovaAppleSpeech.mockImplementation(async (params: any) => {
+      callbacks = params;
+      return { finish: vi.fn(), cancel: vi.fn() };
+    });
+    const { toggleNovaSessionDictation, getNovaSessionDictationState } = await import('./novaSessionDictation');
+
+    await toggleNovaSessionDictation('s1');
+    expect(getNovaSessionDictationState()).toEqual({ sessionId: 's1', phase: 'listening' });
+
+    callbacks!.onFinal('Il fait quel temps aujourd’hui ?');
+    callbacks!.onFinal('Il fait quel temps aujourd’hui ?');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(submitMessage).toHaveBeenCalledTimes(1);
+    expect(startNovaAppleSpeech).toHaveBeenCalledTimes(1);
+    expect(getNovaSessionDictationState()).toEqual({ sessionId: null, phase: 'idle' });
+    expect(stopLocalVoiceSession).not.toHaveBeenCalled();
+  });
+
+  it('ends a running voice assistant before using the microphone', async () => {
+    localVoiceSessionId = '__voice_agent__';
+    startNovaAppleSpeech.mockImplementation(async () => ({ finish: vi.fn(), cancel: vi.fn() }));
+    const { toggleNovaSessionDictation, stopNovaSessionDictation } = await import('./novaSessionDictation');
+    await toggleNovaSessionDictation('s1');
+    expect(stopLocalVoiceSession).toHaveBeenCalledTimes(1);
+    stopNovaSessionDictation();
+  });
+});

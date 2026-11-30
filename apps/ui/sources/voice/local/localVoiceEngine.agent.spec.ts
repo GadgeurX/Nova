@@ -1626,6 +1626,89 @@ describe('local voice engine agent behavior', () => {
         expect(expoSpeechSpeak.mock.calls.length).toBeGreaterThan(1);
     });
 
+    it('Nova: reads only the 🔊 line of an agent reply, even with streaming speech on', async () => {
+        const { vi } = await import('vitest');
+        vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+        const { setNovaVoicePrefs } = await import('@/voice/nova/novaVoicePrefs');
+        setNovaVoicePrefs({ speechMode: 'summary', sttEngine: 'settings', agentWakeWord: false });
+        try {
+        const storage = await getStorage();
+        storage.__setState({
+            settings: {
+                ...storage.getState().settings,
+                voice: {
+                    ...storage.getState().settings.voice,
+                    providerId: 'local_conversation',
+                    adapters: {
+                        ...storage.getState().settings.voice.adapters,
+                        local_conversation: {
+                            ...storage.getState().settings.voice.adapters.local_conversation,
+                            conversationMode: 'agent',
+                            stt: {
+                                ...storage.getState().settings.voice.adapters.local_conversation.stt,
+                                baseUrl: 'http://localhost:8000',
+                            },
+                            tts: {
+                                ...storage.getState().settings.voice.adapters.local_conversation.tts,
+                                autoSpeakReplies: true,
+                                provider: 'device',
+                            },
+                            agent: {
+                                ...storage.getState().settings.voice.adapters.local_conversation.agent,
+                                backend: 'daemon',
+                            },
+                            streaming: {
+                                ...storage.getState().settings.voice.adapters.local_conversation.streaming,
+                                enabled: true,
+                                ttsEnabled: true,
+                                ttsChunkChars: 32,
+                            },
+                        },
+                    },
+                },
+            },
+            sessions: {
+                ...storage.getState().sessions,
+                s1: { id: 's1', active: true, presence: 'online', modelMode: 'default', metadata: { flavor: 'claude' } },
+            },
+        });
+
+        daemonVoiceAgentStart.mockResolvedValueOnce({ voiceAgentId: 'va1' });
+        daemonVoiceAgentStartTurnStream.mockResolvedValueOnce({ streamId: 'stream-tts-1' });
+        daemonVoiceAgentReadTurnStream.mockResolvedValueOnce({
+            streamId: 'stream-tts-1',
+            events: [
+                { t: 'delta', textDelta: 'Bonjour Romain ! Il fait 4 °C a Neuilly, ciel couvert. Source : Open-Meteo.' },
+                { t: 'delta', textDelta: '\n🔊 Il fait 4 degres a Neuilly.' },
+                { t: 'done', assistantText: 'Bonjour Romain ! Il fait 4 °C a Neuilly, ciel couvert. Source : Open-Meteo.\n🔊 Il fait 4 degres a Neuilly.' },
+            ],
+            nextCursor: 3,
+            done: true,
+        });
+        expoSpeechSpeak.mockImplementation((_text: string, options: any) => {
+            options?.onDone?.();
+        });
+
+        (globalThis.fetch as any).mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({ text: 'hello world' }),
+        });
+
+        const { toggleLocalVoiceTurn } = localVoiceEngine;
+        await toggleLocalVoiceTurn('s1');
+        await toggleLocalVoiceTurn('s1');
+
+        expect(daemonVoiceAgentStartTurnStream).toHaveBeenCalledTimes(1);
+        const spoken = expoSpeechSpeak.mock.calls.map((call: unknown[]) => String(call[0])).join(' ');
+        expect(spoken).toContain('Il fait 4 degres a Neuilly');
+        expect(spoken).not.toContain('Bonjour');
+        expect(spoken).not.toContain('Source');
+        } finally {
+            setNovaVoicePrefs({ speechMode: 'original', sttEngine: 'settings' });
+            vi.unstubAllEnvs();
+        }
+    });
+
     it('keeps single-shot speech playback when streaming speech is disabled', async () => {
         const storage = await getStorage();
         storage.__setState({

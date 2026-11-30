@@ -1,0 +1,167 @@
+import { Platform } from 'react-native';
+import { create } from 'zustand';
+
+import { sync } from '@/sync/sync';
+import { storage } from '@/sync/domains/state/storage';
+import { resolveLocalVoiceAdapterSettings } from '@/voice/local/localVoiceSettings';
+import { getLocalVoiceState } from '@/voice/local/localVoiceState';
+import { stopLocalVoiceSession } from '@/voice/local/localVoiceEngine';
+import { speakAssistantText } from '@/voice/output/speakAssistantText';
+import { resolveVoiceNetworkTimeoutMs } from '@/voice/runtime/fetchWithTimeout';
+import { localVoicePlaybackController } from '@/voice/runtime/VoicePlaybackController';
+import {
+  captureSessionTurnBaseline,
+  waitForTurnFinalAssistantText,
+} from '@/voice/runtime/waitForNextAssistantTextMessage';
+
+import {
+  isNovaAppleSpeechAvailable,
+  isNovaAppleSpeechSelected,
+  novaSpeechDiag,
+  startNovaAppleSpeech,
+  type NovaAppleSpeech,
+} from './fred/novaAppleSpeech';
+import { clearNovaLiveTranscript, setNovaLiveTranscript } from './novaLiveTranscript';
+import { selectNovaSpokenText, withNovaSpokenLineInstruction } from './novaSpokenSummary';
+import { getNovaVoicePrefs, isNovaVoiceBuild } from './novaVoicePrefs';
+
+/**
+ * Nova: dictation from a session's own composer mic, one shot and independent of the voice
+ * assistant. It opens no voice session and no agent and never lights the global pill: one sentence
+ * (live text in the composer), sent once as the session's message, its reply's spoken line read,
+ * then the microphone is off. On Mac the end of the sentence sends it; on the iPhone, tap again.
+ */
+export type NovaSessionDictationPhase = 'idle' | 'listening' | 'sending' | 'speaking';
+export type NovaSessionDictationState = Readonly<{ sessionId: string | null; phase: NovaSessionDictationPhase }>;
+
+const IDLE: NovaSessionDictationState = Object.freeze({ sessionId: null, phase: 'idle' });
+const useStore = create<NovaSessionDictationState>(() => IDLE);
+
+export function getNovaSessionDictationState(): NovaSessionDictationState {
+  return useStore.getState();
+}
+
+export function useNovaSessionDictationState(): NovaSessionDictationState {
+  return useStore((state) => state);
+}
+
+function setState(next: NovaSessionDictationState): void {
+  useStore.setState(next, true);
+}
+
+let speech: NovaAppleSpeech | null = null;
+let run = 0;
+
+/** True when the session composer mic uses this one-shot dictation (Nova build, Fred's dictation chosen and available). */
+export async function canUseNovaSessionDictation(): Promise<boolean> {
+  if (!isNovaVoiceBuild() || !isNovaAppleSpeechSelected()) return false;
+  return await isNovaAppleSpeechAvailable().catch(() => false);
+}
+
+/** Ends everything: no recognition, no playback, state back to off. */
+export function stopNovaSessionDictation(): void {
+  run += 1;
+  speech?.cancel();
+  speech = null;
+  localVoicePlaybackController.interrupt();
+  clearNovaLiveTranscript();
+  setState(IDLE);
+}
+
+/** Composer mic press: start a one-shot dictation, or (while it runs) send now (iPhone) / stop. */
+export async function toggleNovaSessionDictation(sessionId: string): Promise<void> {
+  const current = getNovaSessionDictationState();
+  if (current.phase === 'listening' && current.sessionId === sessionId && speech) {
+    novaSpeechDiag('session dictation: finish requested');
+    speech.finish();
+    return;
+  }
+  if (current.phase !== 'idle') {
+    novaSpeechDiag('session dictation: stopped by the user');
+    stopNovaSessionDictation();
+    return;
+  }
+
+  // One microphone at a time: a running voice assistant is ended (its pill goes off).
+  if (getLocalVoiceState().sessionId) {
+    novaSpeechDiag('session dictation: ending the voice assistant first');
+    await stopLocalVoiceSession().catch(() => {});
+  }
+  const myRun = ++run;
+  let delivered = false;
+  setState({ sessionId, phase: 'listening' });
+  novaSpeechDiag(`session dictation: start for ${sessionId}`);
+  try {
+    speech = await startNovaAppleSpeech({
+      autoEnd: Platform.OS === 'web',
+      onPartial: (text) => {
+        if (run === myRun) setNovaLiveTranscript(sessionId, text);
+      },
+      onFinal: (text) => {
+        // Exactly one send per dictation, whatever the engine delivers afterwards.
+        if (run !== myRun || delivered) return;
+        delivered = true;
+        speech = null;
+        void sendOnce(sessionId, text.trim(), myRun);
+      },
+    });
+  } catch (error) {
+    novaSpeechDiag(`session dictation: could not start: ${error instanceof Error ? error.message : String(error)}`);
+    if (run === myRun) stopNovaSessionDictation();
+    throw error;
+  }
+}
+
+async function sendOnce(sessionId: string, text: string, myRun: number): Promise<void> {
+  clearNovaLiveTranscript();
+  if (!text) {
+    novaSpeechDiag('session dictation: nothing heard, microphone off');
+    if (run === myRun) setState(IDLE);
+    return;
+  }
+  setState({ sessionId, phase: 'sending' });
+  const settings = storage.getState().settings as any;
+  const speechMode = getNovaVoicePrefs().speechMode;
+  const baseline = captureSessionTurnBaseline(sessionId);
+  let submittedUserLocalId: string | undefined;
+  try {
+    const novaMessage = speechMode === 'summary' ? withNovaSpokenLineInstruction(text) : null;
+    const submission = await sync.submitMessage(sessionId, novaMessage?.text ?? text, novaMessage?.displayText, undefined, {
+      callerSurface: 'voice_turn',
+      forceImmediate: true,
+    });
+    submittedUserLocalId = submission?.localId;
+    novaSpeechDiag(`session dictation: sent once (${text.length} chars), microphone off`);
+  } catch (error) {
+    novaSpeechDiag(`session dictation: send failed: ${error instanceof Error ? error.message : String(error)}`);
+    if (run === myRun) setState(IDLE);
+    return;
+  }
+
+  const { config } = resolveLocalVoiceAdapterSettings(settings);
+  if (config?.tts?.autoSpeakReplies === false || speechMode === 'off') {
+    if (run === myRun) setState(IDLE);
+    return;
+  }
+  const abort = new AbortController();
+  const stopIfCancelled = setInterval(() => { if (run !== myRun) abort.abort(); }, 250);
+  try {
+    const reply = await waitForTurnFinalAssistantText({ sessionId, baseline, signal: abort.signal, submittedUserLocalId });
+    if (!reply || run !== myRun) return;
+    setState({ sessionId, phase: 'speaking' });
+    const spokenText = speechMode === 'summary' ? selectNovaSpokenText(reply) : reply;
+    novaSpeechDiag(`session dictation: speaking the reply (${spokenText.length} of ${reply.length} chars)`);
+    await speakAssistantText({
+      text: spokenText,
+      settings,
+      networkTimeoutMs: resolveVoiceNetworkTimeoutMs(config?.networkTimeoutMs, 15_000),
+      registerPlaybackStopper: localVoicePlaybackController.registerStopper,
+      onSpeaking: () => {},
+    });
+  } catch {
+    // The reply stays on screen; reading it is best effort.
+  } finally {
+    clearInterval(stopIfCancelled);
+    if (run === myRun) setState(IDLE);
+  }
+}
