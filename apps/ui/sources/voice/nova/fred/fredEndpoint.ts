@@ -17,6 +17,8 @@ export function createFredVad(params: Readonly<{
   noSpeechTimeout?: number;
   stallTimeout?: number;
   initialNoise?: number;
+  /** Longest dictation (s) once speech started with text; it then ends and is sent. */
+  maxDictation?: number;
 }>): FredVad {
   const minThreshold = 0.010;
   const ratio = 3.0;
@@ -33,6 +35,8 @@ export function createFredVad(params: Readonly<{
   let hasText = false;
   let finished = false;
   let lastPartial = '';
+  let speechElapsed = 0;
+  const maxDictation = params.maxDictation ?? NOVA_MAX_DICTATION_S;
 
   const threshold = () => {
     const t = Math.max(minThreshold, noiseFloor * ratio);
@@ -46,7 +50,8 @@ export function createFredVad(params: Readonly<{
       // Nova: new words recognized mean the person is still speaking, even when a quiet voice
       // stays under the energy threshold: the silence before sending starts over.
       const trimmed = partial.trim();
-      if (trimmed && trimmed !== lastPartial) silence = 0;
+      // Only new words count (background noise often rewrites the same few characters).
+      if (trimmed.length >= lastPartial.length + 2 && trimmed !== lastPartial) silence = 0;
       lastPartial = trimmed;
       if (trimmed) hasText = true;
       extraSilence = unfinishedPhraseExtraSilence(partial);
@@ -76,6 +81,12 @@ export function createFredVad(params: Readonly<{
           speechStarted = true;
           return 'speechStarted';
         }
+      }
+      // Nova: a dictation never lasts more than maxDictation seconds once speech started (a TV or
+      // a conversation in the room can keep producing words forever).
+      if (speechStarted && hasText && (speechElapsed += duration) >= maxDictation) {
+        finished = true;
+        return 'endOfSpeech';
       }
       if (speechStarted && hasText) {
         sinceProgress += duration;
@@ -148,6 +159,9 @@ export function unfinishedPhraseExtraSilence(partial: string): number {
   if (extra > 0 && lengthExtra > 0) return Math.max(extra, lengthExtra) + 1.0;
   return Math.max(extra, lengthExtra);
 }
+
+/** Nova: longest dictation once speech started (s). */
+export const NOVA_MAX_DICTATION_S = 60;
 
 /** Fred's base silence before ending a dictation (s). */
 export const FRED_END_SILENCE_S = 3.0;

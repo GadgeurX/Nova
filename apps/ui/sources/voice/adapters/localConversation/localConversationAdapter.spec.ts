@@ -55,6 +55,8 @@ vi.mock('@/voice/nova/novaSessionDictation', () => ({
   getNovaSessionDictationState: () => ({ sessionId: novaDictation.phase === 'idle' ? null : 's1', phase: novaDictation.phase }),
   stopNovaSessionDictation: () => stopNovaSessionDictation(),
 }));
+const ensureNovaVoiceSession = vi.fn(async () => 'nova-session');
+vi.mock('@/voice/nova/novaVoiceSession', () => ({ ensureNovaVoiceSession: () => ensureNovaVoiceSession() }));
 vi.mock('@/voice/local/sendVoiceTextTurn', () => ({
   prepareVoiceTextTurn,
 }));
@@ -93,6 +95,21 @@ describe('local conversation voice adapter', () => {
       expect(toggleLocalVoiceTurn).toHaveBeenCalledWith(VOICE_AGENT_GLOBAL_SESSION_ID);
     } finally {
       novaDictation.phase = 'idle';
+    }
+  });
+
+  it('Nova: the Assistant vocal dictates into the one Nova session, never a voice agent run', async () => {
+    vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+    try {
+      const { createLocalConversationVoiceAdapter } = await import('./localConversationAdapter');
+      const adapter = createLocalConversationVoiceAdapter();
+      await adapter.toggle({ sessionId: '' });
+      expect(ensureNovaVoiceSession).toHaveBeenCalledTimes(1);
+      expect(toggleLocalVoiceTurn).toHaveBeenCalledWith('nova-session');
+      expect(toggleLocalVoiceTurn).not.toHaveBeenCalledWith(VOICE_AGENT_GLOBAL_SESSION_ID);
+      expect(ensureBound).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

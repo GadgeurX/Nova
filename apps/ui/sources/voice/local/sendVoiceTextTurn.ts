@@ -28,7 +28,8 @@ import { resolveLocalVoiceAdapterSettings } from './localVoiceSettings';
 import { runVoiceAgentTurnWithTools, type LocalVoiceAgentToolResultEntry } from './runVoiceAgentTurnWithTools';
 import { novaSpeechDiag } from '@/voice/nova/fred/novaAppleSpeech';
 import { getNovaVoicePrefs, isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
-import { resolveLocalConversationModeForSession } from '@/voice/nova/novaSessionVoiceRoute';
+import { isNovaPillSession, resolveLocalConversationModeForSession } from '@/voice/nova/novaSessionVoiceRoute';
+import { novaVoiceTransition } from '@/voice/nova/novaVoiceStateMachine';
 import { selectNovaSpokenText, withNovaSpokenLineInstruction } from '@/voice/nova/novaSpokenSummary';
 
 type VoicePlaybackControllerLike = Readonly<{
@@ -306,8 +307,11 @@ async function dispatchVoiceTextTurn(
       forceImmediate: true,
     });
     submittedUserLocalId = submission?.localId;
+    novaSpeechDiag(`voice turn: sent once to session ${sessionId} (${userText.length} chars)`);
+    if (isNovaPillSession(sessionId)) novaVoiceTransition('sent', sessionId);
     voiceActivityController.appendActionExecuted(sessionId, adapterId, 'unknown', `Sent to session: ${userText.slice(0, 200)}`);
   } catch (error) {
+    if (isNovaPillSession(sessionId)) novaVoiceTransition('send_failed', error instanceof Error ? error.message : 'send_failed');
     voiceActivityController.appendError(sessionId, adapterId, 'send_failed', error instanceof Error ? error.message : 'send_failed');
     patchLocalVoiceState({ status: 'idle', sessionId, ...resolveLocalVoiceError(error, 'send_failed') });
     throw error;
@@ -323,6 +327,8 @@ async function dispatchVoiceTextTurn(
   // Speak the final reply of the turn admitting this message; the wait is bounded by the session's
   // turn lifecycle and by the voice turn's abort signal (cancel / hang-up), not by a fixed timeout.
   const assistantText = await waitForTurnFinalAssistantText({ sessionId, baseline, signal: params.signal, submittedUserLocalId });
+  novaSpeechDiag(`voice turn: reply ${assistantText ? `received (${assistantText.length} chars)` : 'not received'}${params.signal?.aborted ? ' (turn stopped by the user)' : ''}`);
+  if (isNovaPillSession(sessionId) && !params.signal?.aborted) novaVoiceTransition(assistantText ? 'reply' : 'no_reply');
   if (params.signal?.aborted) return;
   if (!assistantText) {
     patchLocalVoiceState({ status: 'idle', sessionId, error: null });
@@ -333,6 +339,10 @@ async function dispatchVoiceTextTurn(
     setIdleStateUnlessRecording(sessionId);
     return;
   }
+  if (novaSpeechMode === 'summary') {
+    const spokenLine = selectNovaSpokenText(assistantText);
+    novaSpeechDiag(`voice turn: speaking the spoken line (${spokenLine.length} of ${assistantText.length} chars)`);
+  }
   await speakAssistantText({
     // Nova (summary mode): only the short spoken line; the reply itself stays on screen.
     text: novaSpeechMode === 'summary' ? selectNovaSpokenText(assistantText) : assistantText,
@@ -341,6 +351,7 @@ async function dispatchVoiceTextTurn(
     registerPlaybackStopper: params.playbackController.registerStopper,
     onSpeaking: () => patchLocalVoiceState({ status: 'speaking' }),
   });
+  if (isNovaPillSession(sessionId)) novaVoiceTransition('spoken');
   if (params.signal?.aborted) return;
   setIdleStateUnlessRecording(sessionId);
 }

@@ -13,7 +13,16 @@ import { voiceAgentSessions } from '@/voice/agent/voiceAgentSessions';
 import type { VoiceAdapterController, VoiceSessionMode, VoiceSessionSnapshot, VoiceSessionStatus } from '@/voice/session/types';
 import { voiceSessionBindingManager } from '@/voice/sessionBinding/voiceSessionBindingRuntime';
 import { localVoicePlaybackController } from '@/voice/runtime/VoicePlaybackController';
-import { clearNovaSessionVoiceStart, resolveLocalConversationModeForSession } from '@/voice/nova/novaSessionVoiceRoute';
+import {
+  clearNovaSessionVoiceStart,
+  getNovaPillSession,
+  isNovaDirectSessionVoice,
+  resolveLocalConversationModeForSession,
+  setNovaPillSession,
+} from '@/voice/nova/novaSessionVoiceRoute';
+import { ensureNovaVoiceSession } from '@/voice/nova/novaVoiceSession';
+import { novaVoiceTransition } from '@/voice/nova/novaVoiceStateMachine';
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { getNovaSessionDictationState, stopNovaSessionDictation } from '@/voice/nova/novaSessionDictation';
 
 function mapLocalStatus(status: any): { status: VoiceSessionStatus; mode: VoiceSessionMode } {
@@ -65,6 +74,30 @@ export function createLocalConversationVoiceAdapter(): VoiceAdapterController {
   const toggle = async (opts: Readonly<{ sessionId: string }>) => {
     const settings: any = storage.getState().settings;
     const startSessionId = String(opts.sessionId ?? '').trim();
+
+    // Nova: the Assistant vocal dictates straight into the one Nova session (no voice agent run).
+    if (
+      isNovaVoiceBuild()
+      && (settings?.voice?.adapters?.local_conversation?.conversationMode ?? 'direct_session') === 'agent'
+      && !isNovaDirectSessionVoice(startSessionId)
+    ) {
+      if (getNovaSessionDictationState().phase !== 'idle') stopNovaSessionDictation();
+      const current = getSnapshot();
+      const active = getNovaPillSession();
+      if (active && current.sessionId === active && current.status !== 'disconnected') {
+        await toggleLocalVoiceTurn(active);
+        return;
+      }
+      const novaSessionId = await ensureNovaVoiceSession();
+      setNovaPillSession(novaSessionId);
+      novaVoiceTransition('start', novaSessionId);
+      if (current.sessionId && current.sessionId !== novaSessionId && current.status !== 'disconnected') {
+        await stopLocalVoiceSession();
+      }
+      await toggleLocalVoiceTurn(novaSessionId);
+      return;
+    }
+
     const mode = resolveLocalConversationModeForSession(settings?.voice?.adapters?.local_conversation, startSessionId);
 
     const resolvedSessionId = mode === 'agent' ? VOICE_AGENT_GLOBAL_SESSION_ID : opts.sessionId;
@@ -94,6 +127,7 @@ export function createLocalConversationVoiceAdapter(): VoiceAdapterController {
   const stop = async (_opts: Readonly<{ sessionId: string }>) => {
     await stopLocalVoiceSession();
     clearNovaSessionVoiceStart();
+    setNovaPillSession(null);
   };
 
   const interrupt = async (opts: Readonly<{ sessionId: string }>) => {

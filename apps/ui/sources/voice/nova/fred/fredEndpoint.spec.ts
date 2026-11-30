@@ -41,6 +41,28 @@ describe('Fred end of speech', () => {
     expect(run(vad, 0.004, 0.3)).toEqual(['endOfSpeech']);
   });
 
+  it('ends a dictation that background noise keeps alive, after the longest dictation time', () => {
+    const vad = createFredVad({ endSilence: 3, maxDictation: 10 });
+    run(vad, 0.08, 0.5);
+    let text = 'bla';
+    const events: string[] = [];
+    for (let t = 0; t < 12; t += 1) {
+      text += ' bla';
+      vad.noteTranscript(text);
+      events.push(...run(vad, 0.004, 1));
+    }
+    expect(events).toContain('endOfSpeech');
+  });
+
+  it('noise that rewrites the same words does not reset the silence', () => {
+    const vad = createFredVad({ endSilence: 3 });
+    run(vad, 0.08, 0.5);
+    vad.noteTranscript('Il fait beau.');
+    expect(run(vad, 0.004, 2)).toEqual([]);
+    vad.noteTranscript('Il fait beaux.');
+    expect(run(vad, 0.004, 1.2)).toEqual(['endOfSpeech']);
+  });
+
   it('a pause of 1.2 s in the middle of a sentence does not send it', () => {
     const vad = createFredVad({ endSilence: 3 });
     run(vad, 0.08, 1);

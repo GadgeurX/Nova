@@ -46,7 +46,8 @@ import { isNovaAppleSpeechAvailable, isNovaAppleSpeechSelected, novaSpeechDiag }
 import { resolveNovaSttRouting } from '@/voice/nova/fred/novaSttRouting';
 import { extractNovaWakeRequest, containsNovaWakeWord } from '@/voice/nova/novaWakeWord';
 import { playNovaWakeChime } from '@/voice/nova/novaWakeChime';
-import { clearNovaSessionVoiceStart, isNovaDirectSessionVoice } from '@/voice/nova/novaSessionVoiceRoute';
+import { clearNovaSessionVoiceStart, isNovaDirectSessionVoice, isNovaPillSession } from '@/voice/nova/novaSessionVoiceRoute';
+import { getNovaVoiceState, novaVoiceTransition } from '@/voice/nova/novaVoiceStateMachine';
 
 export type { LocalVoiceState, LocalVoiceStatus } from './localVoiceState';
 export { getLocalVoiceState, useLocalVoiceStatus, subscribeLocalVoiceState } from './localVoiceState';
@@ -441,11 +442,19 @@ async function stopDeviceSpeechRecognitionAndSend(sessionId: string): Promise<vo
   const heard = await trackInputShutdown(deviceSttController.stop(sessionId));
   novaSpeechDiag(`voice turn: dictation stopped, ${heard.length} chars for session ${sessionId}`);
   const text = resolveNovaWakeTurnText(sessionId, heard);
+  const novaAssistant = isNovaVoiceBuild() && isNovaPillSession(sessionId);
   if (text === null) {
     // Nova: no wake word yet, nothing leaves the Mac; listen again.
+    if (novaAssistant) novaVoiceTransition('nothing_heard');
     await startLocalVoiceInput(sessionId, 'device');
     return;
   }
+  // Nova: one send per utterance. The state machine accepts « heard » only while listening.
+  if (novaAssistant && text && novaVoiceTransition('heard', `${text.length} chars`) !== 'sending') {
+    novaSpeechDiag('voice turn: not sent, a turn is already in progress');
+    return;
+  }
+  if (novaAssistant && !text) novaVoiceTransition('nothing_heard');
   if (!text && isNovaDirectSessionVoice(sessionId)) {
     endNovaSessionOneShot(sessionId);
     return;
@@ -483,6 +492,7 @@ async function stopDeviceSpeechRecognitionAndSend(sessionId: string): Promise<vo
     || (deviceSttController.isHandsFreeSession(sessionId) && isHandsFreeSttEnabled(storage.getState().settings))
   ) {
     novaSpeechDiag('voice turn: listening again');
+    if (isNovaVoiceBuild() && isNovaPillSession(sessionId)) novaVoiceTransition('listen_again');
     await startLocalVoiceInput(sessionId, 'device');
   }
 }
@@ -508,11 +518,16 @@ function endNovaSessionOneShot(sessionId: string): void {
   }, 0);
 }
 
+/** Nova: the Assistant vocal's session (the shared Nova session, or the legacy voice agent id). */
+function isNovaAssistantSession(sessionId: string): boolean {
+  return isNovaPillSession(sessionId) || sessionId === VOICE_AGENT_GLOBAL_SESSION_ID;
+}
+
 /** Nova: the voice agent waits for « Nova » (Mac, Fred's behavior); a turn after the bare name is the request. */
 let novaWakeArmed = false;
 function novaWakeWordApplies(sessionId: string): boolean {
   return isNovaVoiceBuild()
-    && sessionId === VOICE_AGENT_GLOBAL_SESSION_ID
+    && isNovaAssistantSession(sessionId)
     && Platform.OS === 'web'
     && getNovaVoicePrefs().agentWakeWord;
 }
@@ -554,7 +569,7 @@ function novaWakeLiveText(sessionId: string, text: string): string {
 
 /** Nova: the voice agent (Assistant vocal) is a conversation: after each reply, listen again until stopped. */
 function novaAgentConversationContinues(sessionId: string): boolean {
-  if (!isNovaVoiceBuild() || sessionId !== VOICE_AGENT_GLOBAL_SESSION_ID) return false;
+  if (!isNovaVoiceBuild() || !isNovaAssistantSession(sessionId)) return false;
   // iPhone: push to talk (each turn starts with a tap), the microphone is not reopened on its own.
   if (Platform.OS !== 'web') return false;
   if (novaWakeWordApplies(sessionId)) {
@@ -767,6 +782,8 @@ export async function toggleLocalVoiceTurn(sessionId: string): Promise<void> {
   const prewarmLocalVoiceAgentOnConnect = (params: Readonly<{ settings: any; config: any }>): void => {
     const { config } = params;
     if (config?.conversationMode !== 'agent' || config?.agent?.prewarmOnConnect !== true) return;
+    // Nova: the Assistant vocal speaks to the Nova session itself, no voice agent run to prewarm.
+    if (isNovaVoiceBuild() && isNovaAssistantSession(sessionId)) return;
     const playbackEpoch = playbackController.captureEpoch();
 
     fireAndForget(
@@ -890,6 +907,7 @@ export async function toggleLocalVoiceTurn(sessionId: string): Promise<void> {
 
 export async function stopLocalVoiceSession(): Promise<void> {
   novaWakeArmed = false;
+  if (isNovaVoiceBuild() && getNovaVoiceState() !== 'off') novaVoiceTransition('stop');
   const current = getLocalVoiceState();
   if (!current.sessionId) return;
 

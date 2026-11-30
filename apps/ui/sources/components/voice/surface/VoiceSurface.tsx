@@ -720,7 +720,14 @@ const stylesheet = StyleSheet.create((theme, runtime) => ({
 /** Nova: the last voice conversation to open for reading (null when disabled or none exists). */
 function useNovaReadableVoiceConversationSessionId(enabled: boolean): string | null {
   const read = React.useCallback(
-    () => (enabled && typeof storage?.getState === 'function' ? findLatestVoiceConversationSessionId(storage.getState()) : null),
+    () => {
+      if (!enabled || typeof storage?.getState !== 'function') return null;
+      const state: any = storage.getState();
+      // The conversation shared by every device first, then the latest one this device knows.
+      const shared = state?.settings?.voice?.adapters?.local_conversation?.agent?.voiceHomeConversationSessionId;
+      if (typeof shared === 'string' && shared.trim()) return shared.trim();
+      return findLatestVoiceConversationSessionId(state);
+    },
     [enabled],
   );
   const subscribe = React.useCallback(

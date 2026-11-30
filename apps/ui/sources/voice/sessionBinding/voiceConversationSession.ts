@@ -365,10 +365,13 @@ async function applyVoiceConversationRetentionPolicy(params: Readonly<{ keepSess
   if (!Number.isFinite(limit) || limit <= 0) return;
 
   const sessions: Array<{ id: string; updatedAt: number }> = [];
+  const sharedNovaConversationId = isNovaVoiceBuild() ? readSharedNovaVoiceConversationId() : null;
   for (const session of Object.values(state?.sessions ?? {}) as any[]) {
     if (!session || typeof session.id !== 'string') continue;
     if (!isVoiceConversationSystemSessionMetadata(session.metadata ?? null)) continue;
     if (session.id === keepSessionId) continue;
+    // Nova: the conversation shared by every device is never retired by one of them.
+    if (session.id === sharedNovaConversationId) continue;
     const updatedAt = typeof session.updatedAt === 'number' && Number.isFinite(session.updatedAt) ? session.updatedAt : 0;
     sessions.push({ id: session.id, updatedAt });
   }
@@ -544,8 +547,9 @@ function isUsableSharedNovaVoiceConversation(session: any, target: Readonly<{ ma
   return Boolean(session)
     && !session.archivedAt
     && isVoiceConversationSystemSessionMetadata(session.metadata ?? null)
-    && normalizeNonEmptyString(session.metadata?.machineId) === target.machineId
-    && isReusableVoiceConversationRuntimeSession(session);
+    && normalizeNonEmptyString(session.metadata?.machineId) === target.machineId;
+  // Not required to be running: a message to an inactive session wakes its runner (Happier relaunches
+  // it with its history), so Nova keeps the same session instead of a new one.
 }
 
 /** Nova: the shared conversation when it is still usable (loading the session list once if needed). */
@@ -553,12 +557,17 @@ async function readSharedNovaVoiceConversation(target: Readonly<{ machineId: str
   const id = readSharedNovaVoiceConversationId();
   if (!id) return null;
   let session = (storage.getState() as any).sessions?.[id];
+  if (!session && typeof (sync as any).ensureSessionVisibleForMessageRoute === 'function') {
+    // The list of this device may not hold it (cold start, another device created it): load it by id.
+    await Promise.resolve((sync as any).ensureSessionVisibleForMessageRoute(id)).catch(() => {});
+    session = (storage.getState() as any).sessions?.[id];
+  }
   if (!session) {
     await Promise.resolve(sync.refreshSessions()).catch(() => {});
     session = (storage.getState() as any).sessions?.[id];
   }
   if (isUsableSharedNovaVoiceConversation(session, target)) return id;
-  novaSpeechDiag(`voice conversation: shared one ${id} not usable (${session ? 'inactive, archived or retired' : 'not found'})`);
+  novaSpeechDiag(`voice conversation: shared one ${id} not usable (${session ? 'archived, retired or on another machine' : 'not found'})`);
   return null;
 }
 
