@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const startNovaAppleSpeech = vi.fn();
 const submitMessage = vi.fn(async () => ({ localId: 'm1' }));
 const stopLocalVoiceSession = vi.fn(async () => undefined);
+const resumePill = vi.fn(async () => undefined);
+const pauseNovaPillListening = vi.fn(async (sessionId: string) => (sessionId === 'nova' ? resumePill : null));
 let localVoiceSessionId: string | null = null;
 
 vi.mock('./fred/novaAppleSpeech', () => ({
@@ -17,7 +19,10 @@ vi.mock('@/voice/local/localVoiceSettings', () => ({
   resolveLocalVoiceAdapterSettings: () => ({ config: { tts: { autoSpeakReplies: false } } }),
 }));
 vi.mock('@/voice/local/localVoiceState', () => ({ getLocalVoiceState: () => ({ sessionId: localVoiceSessionId }) }));
-vi.mock('@/voice/local/localVoiceEngine', () => ({ stopLocalVoiceSession: () => stopLocalVoiceSession() }));
+vi.mock('@/voice/local/localVoiceEngine', () => ({
+  stopLocalVoiceSession: () => stopLocalVoiceSession(),
+  pauseNovaPillListening: (sessionId: string) => pauseNovaPillListening(sessionId),
+}));
 vi.mock('@/voice/output/speakAssistantText', () => ({ speakAssistantText: vi.fn(async () => true) }));
 vi.mock('@/voice/runtime/waitForNextAssistantTextMessage', () => ({
   captureSessionTurnBaseline: () => ({}),
@@ -31,6 +36,8 @@ describe('novaSessionDictation', () => {
     startNovaAppleSpeech.mockReset();
     submitMessage.mockClear();
     stopLocalVoiceSession.mockClear();
+    resumePill.mockClear();
+    pauseNovaPillListening.mockClear();
     localVoiceSessionId = null;
   });
 
@@ -97,6 +104,25 @@ describe('novaSessionDictation', () => {
     await toggleNovaSessionDictation('s1');
     expect(stopLocalVoiceSession).toHaveBeenCalledTimes(1);
     stopNovaSessionDictation();
+  });
+
+  it("in the Nova session itself, pauses the voice assistant instead of ending it, and resumes it after", async () => {
+    localVoiceSessionId = 'nova';
+    let callbacks: { onFinal: (text: string) => void } | null = null;
+    startNovaAppleSpeech.mockImplementation(async (params: any) => {
+      callbacks = params;
+      return { finish: vi.fn(), cancel: vi.fn() };
+    });
+    const { toggleNovaSessionDictation, getNovaSessionDictationState } = await import('./novaSessionDictation');
+    await toggleNovaSessionDictation('nova');
+    expect(stopLocalVoiceSession).not.toHaveBeenCalled();
+    expect(resumePill).not.toHaveBeenCalled();
+
+    callbacks!.onFinal('Quelle heure est-il ?');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(submitMessage).toHaveBeenCalledTimes(1);
+    expect(getNovaSessionDictationState()).toEqual({ sessionId: null, phase: 'idle' });
+    expect(resumePill).toHaveBeenCalledTimes(1);
   });
 
   it('an edit of the dictated text cancels the automatic send: microphone off, nothing sent', async () => {

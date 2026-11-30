@@ -5,7 +5,7 @@ import { sync } from '@/sync/sync';
 import { storage } from '@/sync/domains/state/storage';
 import { resolveLocalVoiceAdapterSettings } from '@/voice/local/localVoiceSettings';
 import { getLocalVoiceState } from '@/voice/local/localVoiceState';
-import { stopLocalVoiceSession } from '@/voice/local/localVoiceEngine';
+import { pauseNovaPillListening, stopLocalVoiceSession } from '@/voice/local/localVoiceEngine';
 import { speakAssistantText } from '@/voice/output/speakAssistantText';
 import { resolveVoiceNetworkTimeoutMs } from '@/voice/runtime/fetchWithTimeout';
 import { localVoicePlaybackController } from '@/voice/runtime/VoicePlaybackController';
@@ -46,8 +46,17 @@ export function useNovaSessionDictationState(): NovaSessionDictationState {
   return useStore((state) => state);
 }
 
+// The Assistant vocal paused for a dictation in its own Nova session: resumed once the dictation ends.
+let resumeVoiceAssistant: (() => Promise<void>) | null = null;
+
 function setState(next: NovaSessionDictationState): void {
   useStore.setState(next, true);
+  if (next.phase === 'idle' && resumeVoiceAssistant) {
+    const resume = resumeVoiceAssistant;
+    resumeVoiceAssistant = null;
+    novaSpeechDiag('session dictation: the voice assistant listens again');
+    void resume().catch(() => {});
+  }
 }
 
 let speech: NovaAppleSpeech | null = null;
@@ -118,10 +127,18 @@ export async function toggleNovaSessionDictation(sessionId: string): Promise<voi
     return;
   }
 
-  // One microphone at a time: a running voice assistant is ended (its pill goes off).
-  if (getLocalVoiceState().sessionId) {
-    novaSpeechDiag('session dictation: ending the voice assistant first');
-    await stopLocalVoiceSession().catch(() => {});
+  // One microphone at a time. In the Nova session itself, the Assistant vocal only pauses while this
+  // dictation runs; any other running voice assistant is ended (its pill goes off).
+  const voiceAssistantSessionId = getLocalVoiceState().sessionId;
+  if (voiceAssistantSessionId) {
+    const resume = voiceAssistantSessionId === sessionId ? await pauseNovaPillListening(sessionId) : null;
+    if (resume) {
+      novaSpeechDiag('session dictation: the voice assistant pauses during the dictation');
+      resumeVoiceAssistant = resume;
+    } else {
+      novaSpeechDiag('session dictation: ending the voice assistant first');
+      await stopLocalVoiceSession().catch(() => {});
+    }
   }
   const myRun = ++run;
   let delivered = false;

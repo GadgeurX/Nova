@@ -1,8 +1,6 @@
 import { canUseDirectPendingDeliveryActions } from '@/components/sessions/pending/pendingMessageVisualState';
 import { markNovaSessionVoiceStart } from '@/voice/nova/novaSessionVoiceRoute';
-import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
-import { VOICE_AGENT_GLOBAL_SESSION_ID } from '@/voice/agent/voiceAgentGlobalSessionId';
-import { cancelNovaSessionDictationAutoSend, canUseNovaSessionDictation, markNovaSessionDictationSentManually, stopNovaSessionDictation, toggleNovaSessionDictation, useNovaSessionDictationState } from '@/voice/nova/novaSessionDictation';
+import { cancelNovaSessionDictationAutoSend, canUseNovaSessionDictation, markNovaSessionDictationSentManually, toggleNovaSessionDictation, useNovaSessionDictationState } from '@/voice/nova/novaSessionDictation';
 import { sendPendingMessageWithIntent } from '@/components/sessions/pending/pendingMessageSendActions';
 import { useNovaLiveTranscriptInComposer } from '@/voice/nova/novaLiveComposerMirror';
 import { resolveNewSessionCapabilityProbeContext } from '@/components/sessions/new/modules/newSessionCapabilityProbeContext';
@@ -4896,14 +4894,8 @@ function SessionViewLoaded({
     // Handle microphone button press - memoized to prevent button flashing
     const handleMicrophonePress = React.useCallback(async () => {
         try {
-            // Nova: in the hidden voice conversation (the voice assistant's own session), the mic is
-            // the voice assistant: one route only, never a direct send to that session as well.
-            if (isNovaVoiceBuild() && isVoiceConversationSystemSessionMetadata(session.metadata ?? null)) {
-                stopNovaSessionDictation();
-                await voiceSessionManager.toggle(VOICE_AGENT_GLOBAL_SESSION_ID);
-                return;
-            }
-            // Nova: the composer mic is its own one-shot dictation, never the voice assistant.
+            // Nova: the composer mic is its own one-shot dictation, never the voice assistant. In the
+            // Nova session itself, the Assistant vocal pauses during the dictation and then resumes.
             if (await canUseNovaSessionDictation()) {
                 setNovaDictationUsable(true);
                 await toggleNovaSessionDictation(sessionId);
@@ -4920,7 +4912,7 @@ function SessionViewLoaded({
                 error: error instanceof Error ? error.message : 'Unknown error',
             });
         }
-    }, [sessionId, voiceProviderId, session.metadata]);
+    }, [sessionId, voiceProviderId]);
 
     // Memoize mic button state to prevent flashing during chat transitions
     const micButtonState = useMemo(

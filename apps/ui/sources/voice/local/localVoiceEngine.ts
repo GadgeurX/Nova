@@ -707,6 +707,41 @@ export async function speakNovaSessionReply(sessionId: string, reply: string): P
   await running;
 }
 
+/**
+ * Nova: the composer mic of the Nova session dictates once while the Assistant vocal stays on. Its
+ * listening pauses (a turn in progress ends first) and the returned function resumes it as it was.
+ * Null when the session is not the Assistant vocal's.
+ */
+export async function pauseNovaPillListening(sessionId: string): Promise<(() => Promise<void>) | null> {
+  if (!isNovaVoiceBuild() || !isNovaPillSession(sessionId)) return null;
+  while (inFlight) await inFlight.catch(() => {});
+  const before = getLocalVoiceState();
+  const wasRecording = before.sessionId === sessionId && before.status === 'recording';
+  const wasHandsFree = deviceSttController.isHandsFreeSession(sessionId);
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // Held in inFlight while paused: no auto-stop, no session reply read over the dictation.
+  const paused: Promise<void> = (async () => {
+    await null;
+    if (wasRecording) await trackInputShutdown(deviceSttController.stop(sessionId)).catch(() => '');
+    await released;
+  })().finally(() => {
+    if (inFlight === paused) inFlight = null;
+  });
+  inFlight = paused;
+  novaSpeechDiag(`voice turn: listening paused for a dictation in ${sessionId}`);
+  return async () => {
+    release();
+    await paused;
+    if (!wasRecording || !isNovaPillSession(sessionId) || getNovaVoiceState() === 'off') return;
+    if (wasHandsFree) deviceSttController.setHandsFreeSession(sessionId);
+    novaSpeechDiag('voice turn: listening again after the dictation');
+    await startLocalVoiceInput(sessionId, 'device');
+  };
+}
+
 export async function sendLocalVoiceAgentTextUpdate(sessionId: string, update: string): Promise<void> {
   const text = update.trim();
   if (!text) return;
