@@ -47,7 +47,20 @@ public final class NovaCompanionModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("NovaCompanion")
-    Events("onPipStatus")
+    Events("onPipStatus", "onActivityPushToken")
+
+    /// APNs environment of this build (from the embedded provisioning profile): sandbox or production.
+    Function("apnsEnvironment") { () -> String in
+      Self.apnsEnvironment()
+    }
+
+    /// Starts sending the push tokens (Live Activity updates, and push to start on iOS 17.2+) as
+    /// onActivityPushToken events, so the PC can keep the Live Activity current while the app sleeps.
+    AsyncFunction("observeActivityPushTokens") { () -> Void in
+      #if canImport(ActivityKit)
+      if #available(iOS 16.2, *) { self.observePushTokens() }
+      #endif
+    }.runOnQueue(.main)
 
     AsyncFunction("configureSprites") { (config: NovaCompanionSpriteConfig) -> Bool in
       if self.sprites?.sourceUri == config.uri { return true }
@@ -120,6 +133,57 @@ public final class NovaCompanionModule: Module {
     }
   }
 
+  private var observingPushTokens = false
+  private var observedActivityIds = Set<String>()
+
+  #if canImport(ActivityKit)
+  @available(iOS 16.2, *)
+  private func observePushTokens() {
+    let env = Self.apnsEnvironment()
+    // Called again after each update: picks up an activity the app just started.
+    for activity in Activity<NovaCompanionAttributes>.activities { observe(activity, env: env) }
+    if observingPushTokens { return }
+    observingPushTokens = true
+    if #available(iOS 17.2, *) {
+      Task { [weak self] in
+        for await data in Activity<NovaCompanionAttributes>.pushToStartTokenUpdates {
+          self?.sendEvent("onActivityPushToken", ["type": "demarrage", "token": Self.hex(data), "env": env])
+        }
+      }
+    }
+    Task { [weak self] in
+      for await activity in Activity<NovaCompanionAttributes>.activityUpdates {
+        await MainActor.run { self?.observe(activity, env: env) }
+      }
+    }
+  }
+
+  @available(iOS 16.2, *)
+  private func observe(_ activity: Activity<NovaCompanionAttributes>, env: String) {
+    if observedActivityIds.contains(activity.id) { return }
+    observedActivityIds.insert(activity.id)
+    Task { [weak self] in
+      for await data in activity.pushTokenUpdates {
+        self?.sendEvent("onActivityPushToken", ["type": "activite", "token": Self.hex(data), "env": env])
+      }
+    }
+  }
+  #endif
+
+  static func hex(_ data: Data) -> String {
+    data.map { String(format: "%02x", $0) }.joined()
+  }
+
+  static func apnsEnvironment() -> String {
+    guard
+      let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+      let raw = try? Data(contentsOf: url),
+      let text = String(data: raw, encoding: .isoLatin1)
+    else { return "production" }
+    let pattern = "<key>aps-environment</key>\\s*<string>development</string>"
+    return text.range(of: pattern, options: .regularExpression) != nil ? "sandbox" : "production"
+  }
+
   private func showPipFrames() {
     guard let sprites else { return }
     pip.show(frames: sprites.frames(for: pipState), duration: sprites.duration(for: pipState))
@@ -152,7 +216,7 @@ public final class NovaCompanionModule: Module {
       _ = try Activity.request(
         attributes: NovaCompanionAttributes(petName: content.petName),
         content: ActivityContent(state: state, staleDate: nil),
-        pushType: nil
+        pushType: .token
       )
       return nil
     } catch {
