@@ -245,9 +245,12 @@ public final class NovaSpeechCore {
         // A result with metadata closes the utterance; what follows restarts from zero and is appended.
         let ended = result.isFinal || result.speechRecognitionMetadata != nil
         self.lock.lock()
-        let text = self.joiner.update(result.bestTranscription.formattedString, utteranceEnded: ended)
+        let raw = result.bestTranscription.formattedString
+        let text = self.joiner.update(raw, utteranceEnded: ended)
         self.lastText = text
         self.lock.unlock()
+        // Lengths only (never the text): lets a cut or a reset of the recognition be seen in the log.
+        self.log("result: \(raw.count) chars heard, \(text.count) joined, final=\(result.isFinal) closed=\(ended)")
         if result.isFinal {
           if finishing { self.deliver(gen: gen, text: text) } else { self.continueAfterSegment(gen: gen) }
         } else {

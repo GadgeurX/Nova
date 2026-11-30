@@ -153,7 +153,7 @@ export async function startNovaAppleSpeech(params: Readonly<{
       novaSpeechDiag(`native: ${event.text ?? ''}`);
     } else if (event.type === 'partial' && event.text) {
       partialCount += 1;
-      if (partialCount === 1 || partialCount % 10 === 0) novaSpeechDiag(`partial #${partialCount}: ${event.text.length} chars`);
+      novaSpeechDiag(`partial #${partialCount}: ${event.text.length} chars`);
       const text = vocabulary.correct(event.text);
       vad?.noteTranscript(text);
       params.onPartial(text);
