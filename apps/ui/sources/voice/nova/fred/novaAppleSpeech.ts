@@ -121,7 +121,10 @@ export async function startNovaAppleSpeech(params: Readonly<{
   novaSpeechDiag(`start requested (autoEnd=${params.autoEnd})`);
   const vocabulary = currentVocabulary();
   const vad = params.autoEnd
-    ? createFredVad({ endSilence: FRED_END_SILENCE_S, noSpeechTimeout: NO_SPEECH_TIMEOUT_S })
+    ? createFredVad({
+      endSilence: (getNovaVoicePrefs().speechPauseMs ?? FRED_END_SILENCE_S * 1000) / 1000,
+      noSpeechTimeout: NO_SPEECH_TIMEOUT_S,
+    })
     : null;
   let done = false;
   let partialCount = 0;

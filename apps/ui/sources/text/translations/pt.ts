@@ -693,6 +693,8 @@ export const pt: TranslationStructure = {
       interruptSubtitle: "Ainda sem cancelamento de eco: use auscultadores",
       wakeWordTitle: "Palavra de ativação «Nova»",
       wakeWordSubtitle: "Assistente de voz no Mac: nada é enviado antes de «Nova». Desligado: cada frase é enviada.",
+      speechPauseTitle: "Pausa antes de enviar",
+      speechPauseSubtitle: "Silêncio depois das últimas palavras antes de enviar o ditado (1 a 4 s).",
       speechTitle: "Leitura das respostas",
       speechSummary: "Frase resumida",
       speechSummarySubtitle: "Só é lida uma frase curta; detalhes e código ficam no ecrã",

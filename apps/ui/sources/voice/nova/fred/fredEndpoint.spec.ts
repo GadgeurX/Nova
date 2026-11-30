@@ -29,6 +29,28 @@ describe('Fred end of speech', () => {
     expect(run(vad, 0.006, 1)).toEqual(['endOfSpeech']);
   });
 
+  it('keeps listening while new words are recognized, even when the voice stays under the energy threshold', () => {
+    const vad = createFredVad({ endSilence: 3 });
+    run(vad, 0.08, 0.5);
+    vad.noteTranscript('Il fait quel temps');
+    expect(run(vad, 0.004, 2.5)).toEqual([]);
+    vad.noteTranscript('Il fait quel temps aujourd’hui à Neuilly.');
+    expect(run(vad, 0.004, 2.5)).toEqual([]);
+    vad.noteTranscript('Il fait quel temps aujourd’hui à Neuilly. Et demain ?');
+    expect(run(vad, 0.004, 2.9)).toEqual([]);
+    expect(run(vad, 0.004, 0.3)).toEqual(['endOfSpeech']);
+  });
+
+  it('a pause of 1.2 s in the middle of a sentence does not send it', () => {
+    const vad = createFredVad({ endSilence: 3 });
+    run(vad, 0.08, 1);
+    vad.noteTranscript('Je voudrais savoir');
+    expect(run(vad, 0.004, 1.2)).toEqual([]);
+    run(vad, 0.08, 1);
+    vad.noteTranscript('Je voudrais savoir quel temps il fera demain.');
+    expect(run(vad, 0.004, 2.9)).toEqual([]);
+  });
+
   it('waits longer when the sentence is visibly unfinished', () => {
     const vad = createFredVad({ endSilence: 3 });
     run(vad, 0.08, 1);

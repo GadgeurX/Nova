@@ -634,6 +634,8 @@ export const ca: TranslationStructure = {
       interruptSubtitle: "Encara sense cancel·lació d’eco: fes servir auriculars",
       wakeWordTitle: "Paraula d’activació «Nova»",
       wakeWordSubtitle: "Assistent de veu al Mac: no s’envia res abans de «Nova». Desactivat: s’envia cada frase.",
+      speechPauseTitle: "Pausa abans d’enviar",
+      speechPauseSubtitle: "Silenci després de les darreres paraules abans d’enviar el dictat (1 a 4 s).",
       speechTitle: "Lectura de les respostes",
       speechSummary: "Frase resumida",
       speechSummarySubtitle: "Només es llegeix una frase curta; els detalls i el codi queden a la pantalla",

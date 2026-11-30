@@ -17,7 +17,7 @@ import { resolveConfiguredLocalSttProvider, resolveEffectiveLocalSttProvider } f
 import { clampNovaSilenceMs } from './energyEndpointDetector';
 import { isNovaWebMicCaptureSupported } from './novaWebMicCapture';
 import { setNovaAppPrefs, useNovaAppPrefs } from '@/nova/novaAppPrefs';
-import { setNovaVoicePrefs, useNovaVoicePrefs, type NovaSpeechMode, type NovaSttEngine } from './novaVoicePrefs';
+import { clampNovaSpeechPauseMs, setNovaVoicePrefs, useNovaVoicePrefs, type NovaSpeechMode, type NovaSttEngine } from './novaVoicePrefs';
 
 type LocalTts = VoiceSettings['adapters']['local_conversation']['tts'];
 
@@ -57,6 +57,19 @@ export function NovaVoiceSettingsGroup(props: {
       if (!Number.isFinite(value)) return;
       setNovaVoicePrefs({ silenceMs: clampNovaSilenceMs(value) });
     })(), { tag: 'NovaVoiceSettingsGroup.promptSilence' });
+  };
+
+  const promptSpeechPause = () => {
+    fireAndForget((async () => {
+      const raw = await Modal.prompt(t('nova.voice.speechPauseTitle'), t('nova.voice.speechPauseSubtitle'), {
+        inputType: 'numeric',
+        placeholder: String(prefs.speechPauseMs / 1000),
+      });
+      if (raw === null) return;
+      const seconds = Number(String(raw).trim().replace(',', '.'));
+      if (!Number.isFinite(seconds)) return;
+      setNovaVoicePrefs({ speechPauseMs: clampNovaSpeechPauseMs(seconds * 1000) });
+    })(), { tag: 'NovaVoiceSettingsGroup.promptSpeechPause' });
   };
 
   const promptList = (key: 'speechTerms' | 'speechCorrections', title: string, placeholder: string) => {
@@ -126,6 +139,14 @@ export function NovaVoiceSettingsGroup(props: {
             onPress={promptSilence}
           />
         </>
+      ) : null}
+      {Platform.OS === 'web' ? (
+        <Item
+          title={t('nova.voice.speechPauseTitle')}
+          subtitle={t('nova.voice.speechPauseSubtitle')}
+          detail={`${(prefs.speechPauseMs / 1000).toLocaleString()} s`}
+          onPress={promptSpeechPause}
+        />
       ) : null}
       {Platform.OS === 'web' ? (
         <Item

@@ -627,6 +627,8 @@ export const ja: TranslationStructure = {
       interruptSubtitle: "エコーキャンセルは未対応です：ヘッドホンを使用してください",
       wakeWordTitle: "ウェイクワード「Nova」",
       wakeWordSubtitle: "Mac の音声アシスタント:「Nova」の前は何も送信しません。オフ:すべての文を送信します。",
+      speechPauseTitle: "送信前の間",
+      speechPauseSubtitle: "最後の言葉のあと、ディクテーションを送信するまでの無音時間(1〜4 秒)。",
       speechTitle: "返答の読み上げ",
       speechSummary: "短い要約文",
       speechSummarySubtitle: "短い一文だけを読み上げ、詳細とコードは画面に残します",

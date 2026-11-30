@@ -41,7 +41,17 @@ export type NovaVoicePrefs = Readonly<{
    * in Fred. Off: every sentence heard is sent (continuous conversation).
    */
   agentWakeWord: boolean;
+  /** Silence (ms) after the last words before a dictation is sent (Fred's dictation, Mac). */
+  speechPauseMs: number;
 }>;
+
+export const NOVA_SPEECH_PAUSE_MIN_MS = 1000;
+export const NOVA_SPEECH_PAUSE_MAX_MS = 4000;
+export const NOVA_SPEECH_PAUSE_DEFAULT_MS = 3000;
+export function clampNovaSpeechPauseMs(value: number): number {
+  if (!Number.isFinite(value)) return NOVA_SPEECH_PAUSE_DEFAULT_MS;
+  return Math.min(NOVA_SPEECH_PAUSE_MAX_MS, Math.max(NOVA_SPEECH_PAUSE_MIN_MS, Math.round(value)));
+}
 
 export const NOVA_STT_ENGINES = ['apple', 'settings'] as const;
 export type NovaSttEngine = (typeof NOVA_STT_ENGINES)[number];
@@ -81,6 +91,7 @@ export function defaultNovaVoicePrefs(
     speechTerms: '',
     speechCorrections: '',
     agentWakeWord: novaBuild,
+    speechPauseMs: NOVA_SPEECH_PAUSE_DEFAULT_MS,
   };
 }
 
@@ -103,6 +114,7 @@ export function parseNovaVoicePrefs(raw: unknown, defaults: NovaVoicePrefs = def
     speechTerms: typeof obj.speechTerms === 'string' ? obj.speechTerms : defaults.speechTerms,
     speechCorrections: typeof obj.speechCorrections === 'string' ? obj.speechCorrections : defaults.speechCorrections,
     agentWakeWord: bool('agentWakeWord'),
+    speechPauseMs: typeof obj.speechPauseMs === 'number' ? clampNovaSpeechPauseMs(obj.speechPauseMs) : defaults.speechPauseMs,
   };
 }
 

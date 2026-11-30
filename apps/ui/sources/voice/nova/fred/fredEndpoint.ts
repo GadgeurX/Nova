@@ -32,6 +32,7 @@ export function createFredVad(params: Readonly<{
   let extraSilence = 0;
   let hasText = false;
   let finished = false;
+  let lastPartial = '';
 
   const threshold = () => {
     const t = Math.max(minThreshold, noiseFloor * ratio);
@@ -42,7 +43,12 @@ export function createFredVad(params: Readonly<{
   return {
     noteTranscript: (partial) => {
       sinceProgress = 0;
-      if (partial.trim()) hasText = true;
+      // Nova: new words recognized mean the person is still speaking, even when a quiet voice
+      // stays under the energy threshold: the silence before sending starts over.
+      const trimmed = partial.trim();
+      if (trimmed && trimmed !== lastPartial) silence = 0;
+      lastPartial = trimmed;
+      if (trimmed) hasText = true;
       extraSilence = unfinishedPhraseExtraSilence(partial);
     },
     feed: (rms, duration) => {

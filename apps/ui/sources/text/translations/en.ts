@@ -458,6 +458,8 @@ export const en = {
       interruptSubtitle: "No echo cancellation yet: use headphones",
       wakeWordTitle: "Wake word “Nova”",
       wakeWordSubtitle: "Voice assistant on Mac: nothing is sent before “Nova”. Off: every sentence is sent.",
+      speechPauseTitle: "Pause before sending",
+      speechPauseSubtitle: "Silence after your last words before the dictation is sent (1 to 4 s).",
       speechTitle: "Reading replies aloud",
       speechSummary: "Short spoken sentence",
       speechSummarySubtitle: "Only a short sentence is read; details and code stay on screen",
