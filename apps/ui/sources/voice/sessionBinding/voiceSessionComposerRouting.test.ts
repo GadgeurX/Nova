@@ -1,9 +1,28 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createVoiceSessionBindingStore } from './voiceSessionBindingStore';
 import { resolveVoiceSessionComposerRouting } from './voiceSessionComposerRouting';
 
 describe('resolveVoiceSessionComposerRouting', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('Nova: the Nova session composer sends to the session itself, never to a voice agent', () => {
+    vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+    const store = createVoiceSessionBindingStore();
+    store.getState().bind({
+      adapterId: 'local_conversation',
+      controlSessionId: 'voice-global',
+      conversationSessionId: 'nova-session',
+      transcriptMode: 'native_session',
+      targetSessionId: null,
+      updatedAt: 123,
+    });
+
+    expect(resolveVoiceSessionComposerRouting({ conversationSessionId: 'nova-session', store })).toBeNull();
+  });
+
   it('returns a synthetic binding route for hidden voice conversation sessions backed by adapter text', () => {
     const store = createVoiceSessionBindingStore();
     store.getState().bind({
