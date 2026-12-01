@@ -39,6 +39,7 @@ export function createVoiceSessionBindingManager(deps: Readonly<{
     requestedTargetSessionId?: string | null;
   }>) => Promise<VoiceConversationBindingResolution | null>;
   appendTargetSwitchNote?: (params: Readonly<{
+    adapterId: string;
     conversationSessionId: string;
     previousTargetSessionId: string | null;
     targetSessionId: string | null;
@@ -81,6 +82,7 @@ export function createVoiceSessionBindingManager(deps: Readonly<{
       previous.targetSessionId !== nextBinding.targetSessionId
     ) {
       appendTargetSwitchNote({
+        adapterId: nextBinding.adapterId,
         conversationSessionId: nextBinding.conversationSessionId,
         previousTargetSessionId: previous.targetSessionId,
         targetSessionId: nextBinding.targetSessionId,
@@ -106,6 +108,7 @@ export function createVoiceSessionBindingManager(deps: Readonly<{
     store.getState().bind(nextBinding);
     Promise.resolve(persistBinding(nextBinding)).catch(() => {});
     appendTargetSwitchNote({
+      adapterId: nextBinding.adapterId,
       conversationSessionId: nextBinding.conversationSessionId,
       previousTargetSessionId: previous.targetSessionId,
       targetSessionId: nextBinding.targetSessionId,

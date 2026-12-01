@@ -81,6 +81,7 @@ describe('createVoiceSessionBindingManager', () => {
     });
 
     expect(appendNote).toHaveBeenCalledWith({
+      adapterId: 'realtime_elevenlabs',
       conversationSessionId: 'carrier-s1',
       previousTargetSessionId: 's1',
       targetSessionId: 's2',
@@ -127,6 +128,7 @@ describe('createVoiceSessionBindingManager', () => {
       }),
     );
     expect(appendNote).toHaveBeenCalledWith({
+      adapterId: 'realtime_elevenlabs',
       conversationSessionId: 'carrier-s1',
       previousTargetSessionId: 's1',
       targetSessionId: 's2',

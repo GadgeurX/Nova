@@ -3,6 +3,7 @@ import { getVoiceContextFormatterPrefs } from '@/voice/context/voiceContextPrefs
 import { resolveVoiceSessionLabel } from '@/voice/context/resolveVoiceSessionLabel';
 
 import { appendVoiceConversationNoteText } from './voiceConversationTranscript';
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 
 function resolveSessionLabel(sessionId: string): string {
   const state: any = storage.getState();
@@ -11,10 +12,14 @@ function resolveSessionLabel(sessionId: string): string {
 }
 
 export function appendVoiceTargetSessionSwitchNote(params: Readonly<{
+  adapterId?: string;
   conversationSessionId: string;
   previousTargetSessionId: string | null;
   targetSessionId: string | null;
 }>): void {
+  // Nova: the local conversation is the Nova session itself, with no voice agent following a target
+  // session; a note about the target would only be noise in that session.
+  if (isNovaVoiceBuild() && params.adapterId === 'local_conversation') return;
   const nextLabel = params.targetSessionId ? resolveSessionLabel(params.targetSessionId) : 'none';
   const previousLabel = params.previousTargetSessionId
     ? resolveSessionLabel(params.previousTargetSessionId).replace(/^the current session$/, 'the previous session')

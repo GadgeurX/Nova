@@ -68,6 +68,28 @@ describe('appendVoiceTargetSessionSwitchNote', () => {
     );
   });
 
+  it('Nova: no target note in the Nova session (its local conversation has no voice agent to retarget)', async () => {
+    vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+    const { appendVoiceTargetSessionSwitchNote } = await import('./voiceSessionTargetAnnotations');
+
+    appendVoiceTargetSessionSwitchNote({
+      adapterId: 'local_conversation',
+      conversationSessionId: 'nova-session',
+      previousTargetSessionId: 's1',
+      targetSessionId: 's2',
+    });
+    appendVoiceTargetSessionSwitchNote({
+      adapterId: 'realtime_elevenlabs',
+      conversationSessionId: 'carrier-s1',
+      previousTargetSessionId: 's1',
+      targetSessionId: 's2',
+    });
+    vi.unstubAllEnvs();
+
+    expect(appendVoiceConversationNoteText).toHaveBeenCalledTimes(1);
+    expect(appendVoiceConversationNoteText).toHaveBeenCalledWith(expect.objectContaining({ conversationSessionId: 'carrier-s1' }));
+  });
+
   it('can use session summaries when summary sharing remains enabled', async () => {
     const { appendVoiceTargetSessionSwitchNote } = await import('./voiceSessionTargetAnnotations');
 
