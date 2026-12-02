@@ -182,6 +182,47 @@ describe('ensureVoiceConversationSessionForVoiceHome', () => {
     }
   });
 
+  it('Nova: after a relève, the new nova-coordinateur session is the conversation, without another spawn', async () => {
+    vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+    try {
+      const { adoptNovaVoiceConversation, ensureVoiceConversationSessionForVoiceHome } = await import('./voiceConversationSession');
+      // The old coordinator, just resolved: held by the 120 s reuse cache.
+      await expect(ensureVoiceConversationSessionForVoiceHome()).resolves.toBe('voice-home-session');
+      // Nova (the PC) created the new session in the voice home and tagged it; it is not a voice system session.
+      const newMetadata = { machineId: 'machine-1', path: '/Users/test/.happier/voice-agent/', tag: 'nova-coordinateur', summary: { text: 'Nova du 2 décembre 2026' } };
+      state.sessions['nova-new'] = { id: 'nova-new', active: false, updatedAt: 9, metadata: { ...newMetadata } };
+      patchSessionMetadataWithRetry.mockClear();
+
+      adoptNovaVoiceConversation('nova-new');
+
+      expect(state.settings.voice.adapters.local_conversation.agent.voiceHomeConversationSessionId).toBe('nova-new');
+      await expect(ensureVoiceConversationSessionForVoiceHome()).resolves.toBe('nova-new');
+      // Another device, fresh module state, reading the shared setting.
+      vi.resetModules();
+      await expect((await import('./voiceConversationSession')).ensureVoiceConversationSessionForVoiceHome()).resolves.toBe('nova-new');
+      expect(machineSpawnNewSession).toHaveBeenCalledTimes(1);
+      // Stays a normal, visible Nova session.
+      expect(state.sessions['nova-new'].metadata).toEqual(newMetadata);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('Nova: a nova-coordinateur session outside the voice home is not adopted', async () => {
+    vi.stubEnv('EXPO_PUBLIC_NOVA_VOICE_DEFAULTS', '1');
+    try {
+      state.sessions['elsewhere'] = {
+        id: 'elsewhere', active: true, updatedAt: 9,
+        metadata: { machineId: 'machine-1', path: '/Users/test/projects/app', tag: 'nova-coordinateur' },
+      };
+      state.settings.voice.adapters.local_conversation.agent.voiceHomeConversationSessionId = 'elsewhere';
+      const { ensureVoiceConversationSessionForVoiceHome } = await import('./voiceConversationSession');
+      await expect(ensureVoiceConversationSessionForVoiceHome()).resolves.toBe('voice-home-session');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('runs in the configured voice-home folder on the configured machine, found by its host name', async () => {
     state.machines['pc'] = {
       id: 'pc',

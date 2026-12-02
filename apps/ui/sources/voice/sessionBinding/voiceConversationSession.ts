@@ -423,6 +423,8 @@ export async function ensureVoiceConversationSessionForVoiceHome(): Promise<stri
     isNovaVoiceBuild()
     && lastVoiceHomeConversation
     && Date.now() - lastVoiceHomeConversation.at < VOICE_HOME_CONVERSATION_REUSE_MS
+    // Another device may have moved the shared conversation (a relève): the setting wins.
+    && (readSharedNovaVoiceConversationId() ?? lastVoiceHomeConversation.id) === lastVoiceHomeConversation.id
     && !(storage.getState() as any).sessions?.[lastVoiceHomeConversation.id]?.archivedAt
   ) {
     return lastVoiceHomeConversation.id;
@@ -431,7 +433,8 @@ export async function ensureVoiceConversationSessionForVoiceHome(): Promise<stri
   voiceHomeConversationInFlight = pending;
   try {
     const id = await pending;
-    lastVoiceHomeConversation = { id, at: Date.now() };
+    // Superseded by adoptNovaVoiceConversation while it ran: its answer is not cached.
+    if (voiceHomeConversationInFlight === pending) lastVoiceHomeConversation = { id, at: Date.now() };
     return id;
   } finally {
     if (voiceHomeConversationInFlight === pending) voiceHomeConversationInFlight = null;
@@ -459,7 +462,11 @@ async function ensureVoiceConversationSessionForVoiceHomeOnce(): Promise<string>
     const shared = await readSharedNovaVoiceConversation(target);
     if (shared) {
       novaSpeechDiag(`voice conversation: reusing the shared one ${shared}`);
-      await touchVoiceConversationSessionWithScope(shared, { kind: 'voice_home' }).catch(() => {});
+      // A coordinator Nova created after a relève stays a normal, visible session.
+      const sharedSession = (storage.getState() as any).sessions?.[shared];
+      if (isVoiceConversationSystemSessionMetadata(sharedSession?.metadata ?? null)) {
+        await touchVoiceConversationSessionWithScope(shared, { kind: 'voice_home' }).catch(() => {});
+      }
       return shared;
     }
     state = storage.getState();
@@ -543,17 +550,41 @@ function readSharedNovaVoiceConversationId(): string | null {
   return normalizeNonEmptyString(agent?.voiceHomeConversationSessionId);
 }
 
-function isUsableSharedNovaVoiceConversation(session: any, target: Readonly<{ machineId: string }>): boolean {
-  return Boolean(session)
-    && !session.archivedAt
-    && isVoiceConversationSystemSessionMetadata(session.metadata ?? null)
-    && normalizeNonEmptyString(session.metadata?.machineId) === target.machineId;
+/** Nova (the PC) tags the coordinator sessions it creates on a relève. */
+export const NOVA_COORDINATOR_SESSION_TAG = 'nova-coordinateur';
+
+export function isNovaCoordinatorSessionMetadata(metadata: unknown): boolean {
+  return normalizeNonEmptyString((metadata as any)?.tag) === NOVA_COORDINATOR_SESSION_TAG;
+}
+
+/** Same folder on the same machine: separators and a trailing one ignored, Windows drive paths case-insensitive. */
+export function isSameVoiceHomeDirectory(left: unknown, right: unknown): boolean {
+  const normalize = (value: unknown): string | null => {
+    const raw = normalizeNonEmptyString(value);
+    if (!raw) return null;
+    const slashed = raw.replace(/\\/g, '/').replace(/\/+$/g, '');
+    return /^[a-z]:/i.test(slashed) ? slashed.toLowerCase() : slashed;
+  };
+  const a = normalize(left);
+  return a !== null && a === normalize(right);
+}
+
+function isUsableSharedNovaVoiceConversation(
+  session: any,
+  target: Readonly<{ machineId: string; directory: string }>,
+): boolean {
+  if (!session || session.archivedAt) return false;
+  const metadata = session.metadata ?? null;
+  if (normalizeNonEmptyString(metadata?.machineId) !== target.machineId) return false;
   // Not required to be running: a message to an inactive session wakes its runner (Happier relaunches
   // it with its history), so Nova keeps the same session instead of a new one.
+  if (isVoiceConversationSystemSessionMetadata(metadata)) return true;
+  // After a relève: the coordinator Nova created in the voice home.
+  return isNovaCoordinatorSessionMetadata(metadata) && isSameVoiceHomeDirectory(metadata?.path, target.directory);
 }
 
 /** Nova: the shared conversation when it is still usable (loading the session list once if needed). */
-async function readSharedNovaVoiceConversation(target: Readonly<{ machineId: string }>): Promise<string | null> {
+async function readSharedNovaVoiceConversation(target: Readonly<{ machineId: string; directory: string }>): Promise<string | null> {
   const id = readSharedNovaVoiceConversationId();
   if (!id) return null;
   let session = (storage.getState() as any).sessions?.[id];
@@ -591,6 +622,18 @@ function shareNovaVoiceConversation(sessionId: string): void {
       },
     },
   } as any);
+}
+
+/**
+ * Nova: after a relève, the new coordinator becomes the conversation of every device (account
+ * setting), and this device drops what it held for the old one (reuse cache, shared lookup).
+ */
+export function adoptNovaVoiceConversation(sessionId: string): void {
+  const id = normalizeNonEmptyString(sessionId);
+  if (!id) return;
+  shareNovaVoiceConversation(id);
+  voiceHomeConversationInFlight = null;
+  lastVoiceHomeConversation = { id, at: Date.now() };
 }
 
 export async function ensureVoiceConversationSessionId(): Promise<string> {
