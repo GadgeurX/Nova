@@ -58,6 +58,9 @@ import { SessionHeaderActionMenu } from '@/components/sessions/actions/SessionHe
 import { resolveSessionHeaderActionTargetPx, SESSION_HEADER_ICON_SIZE_PX } from '@/components/sessions/actions/sessionHeaderIconMetrics';
 import { SessionHeaderIconWithCount } from '@/components/sessions/actions/SessionHeaderIconWithCount';
 import { SessionHeaderInfoButton } from '@/components/sessions/actions/SessionHeaderInfoButton';
+import { NovaReleveHeaderButton } from '@/nova/releve/NovaReleveHeaderButton';
+import { isNovaConversationSession } from '@/nova/releve/novaConversationSession';
+import { useIsNovaReleveRunningFor, useNovaReleveAction } from '@/nova/releve/useNovaReleveAction';
 import { ActionOperationActivityButton } from '@/components/inbox/actionOperations/ActionOperationActivityButton';
 import { PANE_ACTION_RAIL_WIDTH } from '@/components/appShell/panes/PaneActionRailContext';
 import { useAppPaneActionRailVisible } from '@/components/appShell/panes/hooks/useAppPaneActionRailVisible';
@@ -918,6 +921,14 @@ const SessionHeaderRightElement = React.memo(function SessionHeaderRightElement(
         scopeId: props.paneScopeId,
         sessionId: props.sessionId,
     });
+    // Nova: "Résumer et repartir", only on the Nova conversation, never on a project session.
+    const voiceSettings = useSetting('voice');
+    const isNovaConversation = isNovaConversationSession({
+        voice: voiceSettings,
+        sessionId: props.sessionId,
+        metadata: props.session.metadata,
+    });
+    const novaReleve = useNovaReleveAction(isNovaConversation ? props.sessionId : null);
     const sessionExecutionRunsSupported = useSessionExecutionRunsSupported(props.sessionId, {
         serverId: props.currentSessionRouteServerId,
     });
@@ -946,6 +957,10 @@ const SessionHeaderRightElement = React.memo(function SessionHeaderRightElement(
     }, [props.currentSessionRouteServerId, props.sessionId]);
 
     const handleHeaderExtraItemSelect = React.useCallback((actionId: string) => {
+        if (actionId === 'header.novaReleve') {
+            novaReleve.start('text');
+            return true;
+        }
         if (actionId === 'header.openAttachedClaudeTerminal') {
             attachedSessionTerminal.open();
             return true;
@@ -967,10 +982,20 @@ const SessionHeaderRightElement = React.memo(function SessionHeaderRightElement(
         // glyph is folded away, so on a phone this menu item is the only way into the roster — and
         // it used to open a right pane that is structurally hidden there.
         return openAgentRoster({ kind: 'agentRoster' });
-    }, [attachedSessionTerminal, openAgentRoster, transcriptNavigation, props.mobileWorkspaceExperienceToggleActionId, props.onToggleWorkspaceExperience]);
+    }, [attachedSessionTerminal, novaReleve, openAgentRoster, transcriptNavigation, props.mobileWorkspaceExperienceToggleActionId, props.onToggleWorkspaceExperience]);
 
     const headerExtraItems = React.useMemo(() => {
         const items: DropdownMenuItem[] = [];
+        if (isNovaConversation) {
+            items.push({
+                id: 'header.novaReleve',
+                testID: 'nova-releve-menu-item',
+                title: t('nova.releve.action'),
+                icon: <Icon name="arrows-clockwise" size={16} color={theme.colors.text.secondary} />,
+                disabled: novaReleve.running,
+                loading: novaReleve.running,
+            });
+        }
         if (props.showWorkspaceExperienceToggle && props.mobileWorkspaceExperienceToggleLabelKey) {
             items.push({
                 id: props.mobileWorkspaceExperienceToggleActionId,
@@ -1021,6 +1046,8 @@ const SessionHeaderRightElement = React.memo(function SessionHeaderRightElement(
         return items;
     }, [
         attachedSessionTerminal.available,
+        isNovaConversation,
+        novaReleve.running,
         props.mobileWorkspaceExperienceToggleActionId,
         props.mobileWorkspaceExperienceToggleLabelKey,
         props.shouldFoldHeaderIconActions,
@@ -1071,6 +1098,9 @@ const SessionHeaderRightElement = React.memo(function SessionHeaderRightElement(
 {/* Never folded. Session details used to be reachable by pressing the avatar, which was
                 shown on every width; moving that navigation to an icon that folds below 520pt would
                 delete the only path to it on phones rather than tidy the row. */}
+            {isNovaConversation && !props.shouldFoldHeaderIconActions ? (
+                <NovaReleveHeaderButton running={novaReleve.running} onPress={() => novaReleve.start('text')} />
+            ) : null}
             <SessionHeaderInfoButton onPress={props.onOpenSessionInfo} />
             {!props.shouldFoldHeaderIconActions && props.showAutomations && props.sessionAutomationsEnabledCount > 0 ? (
                 <Pressable
@@ -4950,6 +4980,8 @@ function SessionViewLoaded({
     }, [machineName, providerName, showInactiveNotResumableNotice, showMachineOfflineNotice]);
 
     const isReadOnly = session.accessLevel === 'view';
+    // Nova: while this conversation is handed over to a new session, nothing more is sent to it.
+    const novaReleveRunning = useIsNovaReleveRunningFor(sessionId);
     const transcriptInteraction = React.useMemo(() => {
         return deriveTranscriptInteractionFromSession({
             accessLevel: session.accessLevel,
@@ -6434,6 +6466,16 @@ function SessionViewLoaded({
                     />
                 </ComposerAuxiliaryFrame>
             ) : null}
+            {novaReleveRunning ? (
+                <ComposerAuxiliaryFrame>
+                    <SessionWarningActionBanner
+                        testID="nova-releve-running-banner"
+                        tone="neutral"
+                        iconName="arrows-clockwise"
+                        body={t('nova.releve.running')}
+                    />
+                </ComposerAuxiliaryFrame>
+            ) : null}
             <SessionAgentInputRuntimeStatusBoundary
                 session={session}
                 sessionLatestUsage={session.latestUsage}
@@ -6478,7 +6520,7 @@ function SessionViewLoaded({
                 sendMenuModes={canChooseComposerSendActions ? composerSendActions.modes : undefined}
                 alternateSendMode={composerSendActions.alternateMode}
                 canSendNextQueued={canChooseComposerSendActions}
-                isSendDisabled={!shouldShowInput || isResuming || isReadOnly || isUploadingAttachments}
+                isSendDisabled={!shouldShowInput || isResuming || isReadOnly || isUploadingAttachments || novaReleveRunning}
                 isSending={isComposerSendPending}
                 onMicPress={micButtonState.onMicPress}
                 isMicActive={micButtonState.isMicActive}
@@ -6488,7 +6530,7 @@ function SessionViewLoaded({
                 // Autocomplete configuration
                 autocompleteKinds={SESSION_COMPOSER_SUGGESTION_KINDS}
                 autocompleteSuggestions={handleAutocompleteSuggestions}
-                disabled={isReadOnly}
+                disabled={isReadOnly || novaReleveRunning}
                 alwaysShowContextSize={alwaysShowContextSize}
                 extraActionChips={agentInputExtraActionChips}
             />

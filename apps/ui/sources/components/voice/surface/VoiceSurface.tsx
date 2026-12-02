@@ -45,6 +45,9 @@ import { isHiddenSystemSession } from '@happier-dev/protocol';
 import { getVoiceAgentSessionTeleportAvailability } from '@/voice/agent/getVoiceAgentSessionTeleportAvailability';
 import { normalizeNonEmptyString } from '@/voice/shared/normalizeNonEmptyString';
 import { Icon } from '@/components/ui/icons/Icon';
+import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
+import { readNovaConversationSessionId } from '@/nova/releve/novaConversationSession';
+import { useNovaReleveAction } from '@/nova/releve/useNovaReleveAction';
 import { stopReadAloud, useIsReadAloudActive } from '@/voice/local/readAloudState';
 import type { VoiceSettings } from '@/sync/domains/settings/voiceSettings';
 import type { VoiceSessionStatus } from '@/voice/session/types';
@@ -178,6 +181,11 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
   const novaReadableConversationEnabled =
     isNovaVoiceBuild() && providerId === 'local_conversation' && localConversationMode === 'agent' && !openConversationSessionId;
   const novaReadableConversationSessionId = useNovaReadableVoiceConversationSessionId(novaReadableConversationEnabled);
+  // Nova: the Assistant vocal speaks to the Nova conversation; "Résumer et repartir" hands it over.
+  const novaConversationSessionId = isNovaVoiceBuild() && providerId === 'local_conversation' && localConversationMode === 'agent'
+    ? readNovaConversationSessionId(voice)
+    : null;
+  const novaReleve = useNovaReleveAction(novaConversationSessionId);
   const fallbackOpenConversationControlSessionId = React.useMemo(() => {
     return controlSessionCandidates[0] ?? null;
   }, [controlSessionCandidates]);
@@ -430,9 +438,25 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
             </Pressable>
           ) : null}
 
+          {!props.readingAloud && novaConversationSessionId ? (
+            <Pressable
+              testID="nova-releve-voice-button"
+              accessibilityRole="button"
+              accessibilityLabel={t('nova.releve.action')}
+              accessibilityState={{ disabled: novaReleve.running, busy: novaReleve.running }}
+              disabled={novaReleve.running}
+              onPress={() => novaReleve.start('voice')}
+              style={({ pressed }) => [{ opacity: pressed ? 0.72 : 1 }, styles.iconAction as any]}
+            >
+              {novaReleve.running
+                ? <ActivitySpinner size={16} color={theme.colors.text.secondary} />
+                : <Icon name="arrows-clockwise" size={16} color={theme.colors.text.secondary} />}
+            </Pressable>
+          ) : null}
+
           <PrimaryCircleIconButton
             onPress={onTogglePress}
-            disabled={!canStop && !canStart}
+            disabled={(!canStop && !canStart) || novaReleve.running}
             loading={showConnectingSpinner}
             active={snap.status !== 'disconnected' || providerId !== 'off'}
             accessibilityLabel={props.readingAloud ? t('message.stopReadAloudA11y') : canStop ? t('voiceAssistant.tapToEnd') : t('voiceAssistant.label')}
