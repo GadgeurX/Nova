@@ -25,6 +25,7 @@ import {
 import { ensureNovaVoiceSession } from '@/voice/nova/novaVoiceSession';
 import { novaVoiceTransition } from '@/voice/nova/novaVoiceStateMachine';
 import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
+import { isNovaReleveRunning } from '@/nova/releve/novaReleveState';
 import { getNovaSessionDictationState, stopNovaSessionDictation } from '@/voice/nova/novaSessionDictation';
 
 function mapLocalStatus(status: any): { status: VoiceSessionStatus; mode: VoiceSessionMode } {
@@ -74,6 +75,8 @@ export function createLocalConversationVoiceAdapter(): VoiceAdapterController {
   };
 
   const toggle = async (opts: Readonly<{ sessionId: string }>) => {
+    // Nova: no voice turn while the conversation is handed over to a new session.
+    if (isNovaVoiceBuild() && isNovaReleveRunning()) return;
     const settings: any = storage.getState().settings;
     const startSessionId = String(opts.sessionId ?? '').trim();
 

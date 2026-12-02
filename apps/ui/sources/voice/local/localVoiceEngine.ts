@@ -707,6 +707,21 @@ export async function speakNovaSessionReply(sessionId: string, reply: string): P
   await running;
 }
 
+/** Nova: one line said with the voice settings, outside any turn (the relève's sentence). */
+export async function speakNovaNotice(text: string): Promise<void> {
+  const line = String(text ?? '').trim();
+  if (!line) return;
+  const settings = storage.getState().settings as any;
+  const { config } = resolveLocalVoiceAdapterSettings(settings);
+  await speakAssistantText({
+    text: line,
+    settings,
+    networkTimeoutMs: resolveVoiceNetworkTimeoutMs(config?.networkTimeoutMs, 15_000),
+    registerPlaybackStopper: playbackController.registerStopper,
+    onSpeaking: () => {},
+  });
+}
+
 /**
  * Nova: the composer mic of the Nova session dictates once while the Assistant vocal stays on. Its
  * listening pauses (a turn in progress ends first) and the returned function resumes it as it was.

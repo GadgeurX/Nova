@@ -1,18 +1,9 @@
+import { novaAiguillageUrl } from '../novaAiguillage';
 import type { NovaCompanionPushToken } from './novaCompanionNative';
 
-/**
- * Where the PC (Nova aiguillage service) takes the Live Activity push tokens. It sits beside the
- * artefacts on the same host: `https://<pc>/artefacts/` gives `https://<pc>/aiguillage/v1/activite/jeton`.
- */
+/** Where the PC (Nova aiguillage service) takes the Live Activity push tokens. */
 export function novaActivityTokenUrl(artefactsUrl: string): string | null {
-  let url: URL;
-  try {
-    url = new URL(artefactsUrl);
-  } catch {
-    return null;
-  }
-  if (!/^https?:$/u.test(url.protocol)) return null;
-  return `${url.origin}/aiguillage/v1/activite/jeton`;
+  return novaAiguillageUrl(artefactsUrl, 'activite/jeton');
 }
 
 /** Sends one token to the PC. Resolves to true when the PC stored it. */
