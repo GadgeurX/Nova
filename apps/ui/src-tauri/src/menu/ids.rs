@@ -17,6 +17,8 @@ pub const OPEN_UPDATES_MENU_ID: &str = "open-updates";
 pub const OPEN_SETTINGS_MENU_ID: &str = "open-settings";
 /// The tray's "Start at login" check item — the one login-start setting (R16 b).
 pub const TOGGLE_START_AT_LOGIN_MENU_ID: &str = "toggle-start-at-login";
+/// Nova (Mac) : la case « Écoute ambiante » ; coupe l'écoute si elle tourne, sinon l'active.
+pub const NOVA_ECOUTE_MENU_ID: &str = "nova-ecoute-toggle";
 
 const SERVICE_MENU_ID_PREFIX: &str = "service:";
 
@@ -63,6 +65,7 @@ pub enum DesktopMenuAction {
     QuitApp,
     StopServicesAndQuit,
     ToggleStartAtLogin,
+    ToggleNovaEcoute,
     Service {
         action: ServiceMenuAction,
         relay_url: String,
@@ -79,6 +82,7 @@ pub fn resolve_desktop_menu_action(menu_item_id: &str) -> Option<DesktopMenuActi
         QUIT_APP_MENU_ID => Some(DesktopMenuAction::QuitApp),
         STOP_SERVICES_AND_QUIT_MENU_ID => Some(DesktopMenuAction::StopServicesAndQuit),
         TOGGLE_START_AT_LOGIN_MENU_ID => Some(DesktopMenuAction::ToggleStartAtLogin),
+        NOVA_ECOUTE_MENU_ID => Some(DesktopMenuAction::ToggleNovaEcoute),
         other => {
             let rest = other.strip_prefix(SERVICE_MENU_ID_PREFIX)?;
             let (action, relay_url) = rest.split_once(':')?;

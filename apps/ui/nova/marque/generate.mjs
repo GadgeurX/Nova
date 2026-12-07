@@ -39,3 +39,15 @@ const trayTemplate = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height=
 mkdirSync('src-tauri/nova/icons/tray', { recursive: true });
 await sharp(Buffer.from(trayTemplate)).png().toFile('src-tauri/nova/icons/tray/tray-template.png');
 console.log('ok');
+// Écoute ambiante active : la même marque avec un point plein en haut à droite (détouré), pour
+// que l'écoute se voie toujours dans la barre des menus.
+const trayEcoute = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 1024 1024">
+  <defs><mask id="m"><rect width="1024" height="1024" fill="#fff"/><circle cx="830" cy="194" r="250" fill="#000"/></mask></defs>
+  <g mask="url(#m)">
+    <circle cx="512" cy="512" r="400" fill="none" stroke="#000" stroke-width="92" stroke-linecap="round"
+      stroke-dasharray="500 128.3" transform="rotate(-62 512 512)"/>
+    <path d="M512 212 C540 420 604 484 812 512 C604 540 540 604 512 812 C484 604 420 540 212 512 C420 484 484 420 512 212 Z" fill="#000"/>
+  </g>
+  <circle cx="830" cy="194" r="170" fill="#000"/>
+</svg>`;
+await sharp(Buffer.from(trayEcoute)).png().toFile('src-tauri/nova/icons/tray/tray-ecoute-template.png');

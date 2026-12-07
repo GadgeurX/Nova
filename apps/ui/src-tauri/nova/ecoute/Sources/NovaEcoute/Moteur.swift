@@ -211,9 +211,8 @@ actor Moteur {
 
     private func demarrerEcoute() async {
         nouvelleSession()
-        let capture = CaptureMicro { [weak self] echantillons in
-            Task { await self?.recevoir("micro", echantillons) }
-        }
+        guard let flux = await ouvrirSource("micro") else { return }
+        let capture = CaptureMicro { echantillons in flux.yield(echantillons) }
         do {
             try capture.demarrer(traitementVocal: appel != nil)
             self.capture = capture
@@ -224,7 +223,7 @@ actor Moteur {
             erreur = "micro : \(error.localizedDescription)"
             journal(erreur!)
         }
-        if let appel { ouvrirTap(appel) }
+        if let appel { await ouvrirTap(appel) }
     }
 
     private func arreterEcoute() async {
@@ -233,32 +232,35 @@ actor Moteur {
         tap?.fermer()
         tap = nil
         enEcoute = false
-        for (_, continuation) in fluxEntree { continuation.finish() }
-        fluxEntree.removeAll()
-        for (_, segmenteur) in segmenteurs {
-            for passage in await segmenteur.vider() { filPassages?.yield(passage) }
-        }
-        segmenteurs.removeAll()
+        for source in Array(fluxEntree.keys) { await fermerSource(source) }
         journal("écoute arrêtée")
     }
 
-    /// Les échantillons d'une source passent dans l'ordre par son propre segmenteur.
-    private func recevoir(_ source: String, _ echantillons: [Float]) async {
-        if fluxEntree[source] == nil {
-            guard let vad else { return }
-            let (flux, continuation) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .bufferingNewest(2000))
-            fluxEntree[source] = continuation
-            let segmenteur = await Segmenteur(vad: vad, source: source)
-            segmenteurs[source] = segmenteur
-            Task {
-                for await bloc in flux {
-                    for passage in await segmenteur.pousser(bloc) {
-                        await self.ajouterPassage(passage)
-                    }
+    /// Ouvre le flux ordonné d'une source : la capture y écrit directement (depuis son fil audio),
+    /// un seul consommateur le passe au segmenteur, donc les tampons gardent leur ordre.
+    private func ouvrirSource(_ source: String) async -> AsyncStream<[Float]>.Continuation? {
+        if let existant = fluxEntree[source] { return existant }
+        guard let vad else { return nil }
+        let (flux, continuation) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .bufferingNewest(2000))
+        fluxEntree[source] = continuation
+        let segmenteur = await Segmenteur(vad: vad, source: source)
+        segmenteurs[source] = segmenteur
+        Task {
+            for await bloc in flux {
+                for passage in await segmenteur.pousser(bloc) {
+                    await self.ajouterPassage(passage)
                 }
             }
         }
-        fluxEntree[source]?.yield(echantillons)
+        return continuation
+    }
+
+    /// Ferme une source : la parole en cours part telle quelle.
+    private func fermerSource(_ source: String) async {
+        fluxEntree.removeValue(forKey: source)?.finish()
+        if let segmenteur = segmenteurs.removeValue(forKey: source) {
+            for passage in await segmenteur.vider() { filPassages?.yield(passage) }
+        }
     }
 
     private func ajouterPassage(_ passage: Passage) {
@@ -279,9 +281,10 @@ actor Moteur {
             tap = nil
             if let nouveau {
                 journal("appel détecté : \(nouveau.appli)")
-                if enEcoute { ouvrirTap(nouveau) }
+                if enEcoute { await ouvrirTap(nouveau) }
             } else if let avant {
                 journal("fin d'appel : \(avant.appli)")
+                await fermerSource("systeme")
             }
             // Traitement vocal (annulation d'écho) seulement pendant un appel.
             if enEcoute, (avant == nil) != (nouveau == nil), let capture {
@@ -291,12 +294,10 @@ actor Moteur {
         }
     }
 
-    private func ouvrirTap(_ appel: EtatAppel) {
-        guard !appel.objetsSortie.isEmpty else { return }
+    private func ouvrirTap(_ appel: EtatAppel) async {
+        guard !appel.objetsSortie.isEmpty, let flux = await ouvrirSource("systeme") else { return }
         do {
-            tap = try TapSysteme(objets: appel.objetsSortie) { [weak self] echantillons in
-                Task { await self?.recevoir("systeme", echantillons) }
-            }
+            tap = try TapSysteme(objets: appel.objetsSortie) { echantillons in flux.yield(echantillons) }
             journal("tap audio système ouvert (\(appel.appli))")
         } catch {
             journal(error.localizedDescription)

@@ -23,6 +23,9 @@ mod pet_overlay;
 mod nova_speech;
 
 #[cfg(desktop)]
+mod nova_ecoute;
+
+#[cfg(desktop)]
 mod system_tasks;
 
 #[cfg(desktop)]
@@ -164,7 +167,9 @@ pub fn run() {
                 nova_speech::nova_speech_start,
                 nova_speech::nova_speech_finish,
                 nova_speech::nova_speech_cancel,
-                nova_speech::nova_speech_log
+                nova_speech::nova_speech_log,
+                nova_ecoute::nova_ecoute_etat,
+                nova_ecoute::nova_ecoute_signal
             ]);
     }
 
@@ -196,6 +201,8 @@ pub fn run() {
                 pet_overlay::register(app)?;
                 dock_icon::apply();
                 menu_bar::register(app.handle());
+                nova_ecoute::register(app.handle());
+                nova_ecoute::register_shortcut(app.handle());
             }
 
             #[cfg(desktop)]

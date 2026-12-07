@@ -31,6 +31,7 @@ import { PetCompanionSurface } from '@/components/pets/render/PetCompanionSurfac
 import { usePetSpritesheetSourceResult } from '@/components/pets/render/usePetSpritesheetSource';
 import { useSelectedPetPackage } from '@/components/pets/source/useSelectedPetPackage';
 import { useRuntimeActive } from '@/hooks/runtime/useRuntimeActive';
+import { NovaEcouteIndicateur } from '@/nova/ecoute/NovaEcouteIndicateur';
 import { useReducedMotionPreference } from '@/hooks/ui/useReducedMotionPreference';
 import { useLocalSettings } from '@/sync/domains/state/storage';
 import { t } from '@/text';
@@ -506,6 +507,7 @@ function DesktopPetOverlayRouteContent(props: DesktopPetOverlayRouteContentProps
                     shouldSuppressPress={drag.shouldSuppressPress}
                 />
             ) : null}
+            {petVisible ? <NovaEcouteIndicateur style={mascotStyle} /> : null}
             {hasTrayItems ? (
                 <DesktopPetOverlayTray
                     items={activity.trayItems}

@@ -28,6 +28,11 @@ final class Segmenteur {
     private let preRoulement = Int(0.3 * frequence)
     private let maxPassage = Int(20 * frequence)
     private let bloc = VadManager.chunkSize
+    /// Diagnostic (`NOVA_ECOUTE_DIAG=1`) : niveau et probabilité de parole max toutes les 10 s.
+    private let diag = ProcessInfo.processInfo.environment["NOVA_ECOUTE_DIAG"] == "1"
+    private var diagNiveau: Float = 0
+    private var diagProba: Float = 0
+    private var diagDepuis = 0
 
     init(vad: VadManager, source: String, origine: Date = Date()) async {
         self.vad = vad
@@ -53,6 +58,16 @@ final class Segmenteur {
             total += morceau.count
             guard let resultat = try? await vad.processStreamingChunk(morceau, state: etat, config: config, returnSeconds: false) else { continue }
             etat = resultat.state
+            if diag {
+                diagNiveau = max(diagNiveau, energieRMS(morceau[...]))
+                diagProba = max(diagProba, resultat.probability)
+                if total - diagDepuis >= Int(10 * frequence) {
+                    journal("diag \(source) : rms max \(String(format: "%.4f", diagNiveau)), parole max \(String(format: "%.2f", diagProba)), en parole \(debutParole != nil)")
+                    diagNiveau = 0
+                    diagProba = 0
+                    diagDepuis = total
+                }
+            }
             if let evenement = resultat.event {
                 switch evenement.kind {
                 case .speechStart:

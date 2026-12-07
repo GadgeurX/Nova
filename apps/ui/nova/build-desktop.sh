@@ -27,4 +27,16 @@ if [[ $sign == 0 ]]; then
   extra+=(--no-sign)
 fi
 
+# Écoute ambiante : binaire Swift `nova-ecoute` (SwiftPM : WhisperKit et FluidAudio), livré comme
+# externalBin (tauri.nova.conf.json). Signé ici avec un identifiant fixe pour que l'accès au jeton
+# du trousseau survive aux reconstructions.
+triple="$(rustc -vV | awk '/^host:/ {print $2}')"
+(cd src-tauri/nova/ecoute && xcrun swift build -c release --product nova-ecoute)
+mkdir -p src-tauri/binaries
+cp src-tauri/nova/ecoute/.build/release/nova-ecoute "src-tauri/binaries/nova-ecoute-$triple"
+if [[ $sign == 1 && -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
+  codesign -f -s "$APPLE_SIGNING_IDENTITY" -i fr.gadgeurx.nova.ecoute --options runtime \
+    --entitlements src-tauri/nova/Nova.entitlements "src-tauri/binaries/nova-ecoute-$triple"
+fi
+
 exec node ./scripts/runTauriCli.mjs build --config "$NOVA_TAURI_CONFIG" --bundles app ${extra[@]+"${extra[@]}"}

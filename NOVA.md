@@ -145,6 +145,50 @@ ne change pas.
   (QR de liaison), commande et paquets `happier`, serveur officiel « Happier Cloud » (c'est son nom),
   écrans de développement (`app/(app)/dev`), messages de journal et de débogage.
 
+## Écoute ambiante (Mac, phase 1)
+
+Build Nova Mac seulement. L'app lance `nova-ecoute`, un binaire Swift (SwiftPM, macOS 14.2+) livré
+comme `externalBin` à côté de `nova-desktop` ; ils dialoguent en JSON lignes (commandes sur stdin,
+états sur stdout, journal sur stderr dans `~/Library/Logs/Nova/nova-ecoute.log`, sans jamais le
+texte transcrit). Si le binaire s'arrête, l'app le relance (10 s, puis jusqu'à 5 min d'écart).
+
+Chaîne (tout en mémoire, aucun fichier audio) : micro intégré (AVAudioEngine, traitement vocal
+pendant un appel) et, pendant un appel, tap Core Audio sur l'appli d'appel (`source: "systeme"`) ;
+VAD Silero (FluidAudio) ; diarisation et empreintes FluidAudio ; transcription WhisperKit
+`large-v3-turbo` (`fr` imposé, consigne `consigne_whisper` du PC) sur secteur, Parakeet TDT v3 sur
+batterie ; SoundAnalysis ; scène ; événements `v = 1` vers `POST /cerveau/v1/evenements` par lots de
+10 s, via la file `~/Library/Application Support/Nova/ecoute-file.db` (texte seulement).
+
+| Élément | Où |
+|---|---|
+| Binaire et logique (scène, commande vocale, hallucinations, file) | `src-tauri/nova/ecoute/` (`swift test` pour le cœur) |
+| Wifi (CoreWLAN) et réunion de l'agenda (EventKit), autorisations | `src-tauri/nova/ecoute/pont/NovaEcoutePont.swift` (dans la bibliothèque de la dictée) |
+| Lancement, menu, raccourci | `src-tauri/src/nova_ecoute.rs`, `tray.rs`, `tray/model.rs` |
+| Signaux dictée / voix de Nova, point sur le pet | `sources/nova/ecoute/` |
+
+Réglages : la liste `wifi_ecoute` et la consigne viennent du PC (`GET /cerveau/v1/mac/reglages`, relu
+toutes les 10 min). Facultatif, `~/Library/Application Support/Nova/ecoute.json` :
+`{"raccourci": "Alt+Super+KeyE", "modele": "large-v3-v20240930_turbo", "modele_batterie": "parakeet",
+"lieux": {"SSID": "maison"}}`. Modèles téléchargés une fois dans `~/Library/Application Support/Nova/modeles`
+(WhisperKit) et `~/Library/Application Support/FluidAudio` (VAD, locuteurs, Parakeet).
+
+Jeton du PC : trousseau, service `fr.gadgeurx.nova.ecoute`, compte `cerveau`. Après une installation :
+
+```bash
+security add-generic-password -U -s fr.gadgeurx.nova.ecoute -a cerveau -w '<jeton>' \
+  -T /Applications/Nova.app/Contents/MacOS/nova-ecoute
+```
+
+Mode test (jamais utilisé par l'app) : `nova-ecoute --fichier <audio>` fait passer un fichier par la
+même chaîne et envoie les événements avec `meta.test: true` et l'étiquette `test:fichier`.
+`nova-ecoute --banc <fichiers>` compare WhisperKit et Parakeet.
+
+Retour à l'app d'avant l'écoute : `~/Applications/Nova-avant-ecoute.app` (copie de la 0.2.23) :
+
+```bash
+osascript -e 'tell application id "fr.gadgeurx.nova" to quit'; rm -rf /Applications/Nova.app && ditto ~/Applications/Nova-avant-ecoute.app /Applications/Nova.app && open /Applications/Nova.app
+```
+
 ## Construire
 
 App Mac (local, signée avec l'identité « Apple Development » de Romain trouvée dans le trousseau) :
@@ -158,7 +202,7 @@ Résultat : `apps/ui/src-tauri/target/release/bundle/macos/Nova.app`. Pour l'ins
 `apps/ui/nova/install-desktop.sh` (ferme Nova, remplace `/Applications/Nova.app`, vérifie la signature,
 efface la copie de compilation pour qu'une seule Nova apparaisse, puis relance Nova).
 
-Prérequis du build Mac : Bun 1.4.4 (version de la CI, pour le binaire `hsetup` ;
+Le build Mac construit aussi `nova-ecoute` (`xcrun swift build`, Xcode 16 ou plus récent). Prérequis du build Mac : Bun 1.4.4 (version de la CI, pour le binaire `hsetup` ;
 `npm install -g bun@1.4.4` sous Node 24). Le script force la toolchain Rust `stable` : la 1.94.1
 épinglée par `rust-toolchain.toml` produit des dylibs de macros que dyld refuse sur macOS 27.
 

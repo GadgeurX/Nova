@@ -6,5 +6,15 @@
   <string>Nova utilise le microphone pour vos conversations vocales avec l'assistant.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
   <string>Nova convertit votre voix en texte pour les conversations vocales et la transcription.</string>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>Pendant un appel, Nova transcrit sur ce Mac la voix de vos interlocuteurs (seulement l'appli d'appel, jamais l'écran). Aucun son n'est enregistré.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>Nova lit le nom du réseau wifi pour n'écouter que sur les réseaux que vous avez choisis (maison, bureau). Aucune position n'est enregistrée.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Nova lit le nom du réseau wifi pour n'écouter que sur les réseaux que vous avez choisis (maison, bureau). Aucune position n'est enregistrée.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>Nova regarde si une réunion est en cours dans votre agenda pour classer ce qu'elle entend.</string>
+  <key>NSCalendarsUsageDescription</key>
+  <string>Nova regarde si une réunion est en cours dans votre agenda pour classer ce qu'elle entend.</string>
 </dict>
 </plist>

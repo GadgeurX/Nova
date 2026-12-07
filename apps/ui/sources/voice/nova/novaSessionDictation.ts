@@ -42,6 +42,11 @@ export function getNovaSessionDictationState(): NovaSessionDictationState {
   return useStore.getState();
 }
 
+/** Nova (Mac) : l'écoute ambiante suit la dictée de session (`nova/ecoute/novaEcouteSignaux`). */
+export function subscribeNovaSessionDictationState(listener: () => void): () => void {
+  return useStore.subscribe(listener);
+}
+
 export function useNovaSessionDictationState(): NovaSessionDictationState {
   return useStore((state) => state);
 }

@@ -3,6 +3,7 @@
   "productName": "Nova",
   "mainBinaryName": "nova-desktop",
   "identifier": "fr.gadgeurx.nova",
+  "version": "0.3.0",
   "bundle": {
     "publisher": "GadgeurX",
     "icon": [
@@ -13,6 +14,10 @@
       "nova/icons/icon.ico"
     ],
     "createUpdaterArtifacts": false,
+    "externalBin": [
+      "binaries/hsetup",
+      "binaries/nova-ecoute"
+    ],
     "macOS": {
       "minimumSystemVersion": "13.0",
       "entitlements": "./nova/Nova.entitlements",

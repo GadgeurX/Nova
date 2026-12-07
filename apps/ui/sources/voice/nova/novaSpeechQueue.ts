@@ -1,3 +1,4 @@
+import { signalerLectureNova } from '@/nova/ecoute/novaEcouteSignaux';
 import type { StoppableSpeech } from '@/voice/output/stoppableSpeech';
 import type { VoicePlaybackStopperRegistrar } from '@/voice/runtime/VoicePlaybackController';
 
@@ -33,7 +34,19 @@ export function defaultNovaPlaybackTimeoutMs(input: string): number {
   return 8_000 + input.length * 160;
 }
 
+/** Nova (Mac) : l'écoute ambiante sait quand Nova parle et ce qu'elle dit (pour écarter son écho). */
 export async function speakNovaSpeechQueue(opts: NovaSpeechQueueOptions): Promise<void> {
+  const texte = opts.batches.map((batch) => batch.trim()).filter(hasSpeakableLetters).join(' ');
+  if (!texte) return playNovaSpeechQueue(opts);
+  signalerLectureNova(true, texte);
+  try {
+    await playNovaSpeechQueue(opts);
+  } finally {
+    signalerLectureNova(false);
+  }
+}
+
+async function playNovaSpeechQueue(opts: NovaSpeechQueueOptions): Promise<void> {
   const schedule = opts.setTimeout ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
   const unschedule = opts.clearTimeout ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>));
   const timeoutFor = opts.playbackTimeoutMs ?? defaultNovaPlaybackTimeoutMs;
