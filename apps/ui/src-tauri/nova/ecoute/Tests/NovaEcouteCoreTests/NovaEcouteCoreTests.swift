@@ -147,3 +147,123 @@ final class LangueTests: XCTestCase {
         XCTAssertFalse(estProbablementFrancais("Zackard, and through a spensey a cravel chatter too painful."))
     }
 }
+
+final class JournalActionsTests: XCTestCase {
+    private func cheminTemporaire() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("journal-\(UUID().uuidString).json")
+    }
+
+    func testUneActionNeufEstAExecuterPuisJamaisDeuxFois() throws {
+        let chemin = cheminTemporaire()
+        let journal = JournalActions(chemin: chemin)
+        XCTAssertEqual(journal.decision(pour: "x_1"), .executer)
+        try journal.commencer("x_1")
+        try journal.terminer("x_1", reponse: #"{"ok":true}"#)
+        // Ack perdu : on renvoie la même réponse, sans réexécuter.
+        XCTAssertEqual(JournalActions(chemin: chemin).decision(pour: "x_1"), .renvoyer(#"{"ok":true}"#))
+        try journal.acquitter("x_1")
+        XCTAssertEqual(JournalActions(chemin: chemin).decision(pour: "x_1"), .renvoyer(#"{"ok":true}"#))
+    }
+
+    func testUnPlantageAuMilieuDonneUnEchecExplicite() throws {
+        let chemin = cheminTemporaire()
+        try JournalActions(chemin: chemin).commencer("x_2")
+        // Relance après plantage : l'action est peut-être faite, on ne la refait pas.
+        guard case .renvoyer(let reponse) = JournalActions(chemin: chemin).decision(pour: "x_2") else {
+            return XCTFail("une action commencée ne doit pas être réexécutée")
+        }
+        let objet = try JSONSerialization.jsonObject(with: Data(reponse.utf8)) as! [String: Any]
+        XCTAssertEqual(objet["ok"] as? Bool, false)
+        XCTAssertNotNil(objet["erreur"] as? String)
+    }
+
+    func testLesVieuxAcquittementsSontOublies() throws {
+        let chemin = cheminTemporaire()
+        let journal = JournalActions(chemin: chemin)
+        try journal.commencer("x_3")
+        try journal.terminer("x_3", reponse: #"{"ok":true}"#)
+        try journal.acquitter("x_3", le: Date().addingTimeInterval(-40 * 86_400))
+        try journal.commencer("x_4")
+        XCTAssertEqual(JournalActions(chemin: chemin).decision(pour: "x_3"), .executer)
+    }
+}
+
+final class NotesHTMLTests: XCTestCase {
+    func testLaNouvelleNoteCommenceParLeTitreEnGras() {
+        XCTAssertEqual(
+            htmlNouvelleNote(titre: "Courses <maison>", contenu: "pain & lait\n\nœufs"),
+            "<div><b>Courses &lt;maison&gt;</b></div><div>pain &amp; lait</div><div><br></div><div>œufs</div>"
+        )
+    }
+
+    func testLAjoutSeMetAuBoutSansToucherLExistant() {
+        let corps = "<div><b>Titre</b></div><div>ligne</div>"
+        XCTAssertEqual(corpsComplete(corps, ajout: "suite\nfin"), corps + "<div>suite</div><div>fin</div>")
+    }
+
+    func testRetirerLAjoutRendLeCorpsDOrigine() {
+        let corps = "<div><b>Titre</b></div><div>suite</div><div>ligne</div>"
+        let complete = corpsComplete(corps, ajout: "suite")
+        XCTAssertEqual(corpsSansAjout(complete, ajout: "suite"), corps)
+    }
+
+    func testRetirerReconnaitLesEntitesSansPointVirgule() {
+        // Relu tel quel dans Notes (macOS 27) après un `completer_note` de "ajout 1 & co\najout 2".
+        let relu = "<div><b>Nova test note</b><br></div>\n<div>ligne 1 &amp &ltdeux&gt</div>\n<div>ajout 1 &amp co</div>\n<div>ajout 2</div>\n"
+        XCTAssertEqual(corpsSansAjout(relu, ajout: "ajout 1 & co\najout 2"),
+                       "<div><b>Nova test note</b><br></div>\n<div>ligne 1 &amp &ltdeux&gt</div>\n")
+    }
+
+    func testRetirerUnAjoutDisparuEchoue() {
+        XCTAssertNil(corpsSansAjout("<div><b>Titre</b></div><div>autre</div>", ajout: "suite"))
+    }
+
+    func testRetirerToleresLeHTMLRenormaliseParNotes() {
+        // Notes réécrit le HTML : retour à la ligne entre blocs, <br> dans les lignes vides.
+        let relu = "<div><b>Titre</b></div>\n<div>suite</div>\n<div><br></div>\n<div>fin</div>\n"
+        XCTAssertEqual(corpsSansAjout(relu, ajout: "suite\n\nfin"), "<div><b>Titre</b></div>\n")
+    }
+}
+
+final class DateISOTests: XCTestCase {
+    func testDateSeuleEtDateHeure() throws {
+        let paris = TimeZone(identifier: "Europe/Paris")!
+        let jour = try XCTUnwrap(lireDateISO("2026-12-08", fuseau: paris))
+        XCTAssertFalse(jour.avecHeure)
+        XCTAssertEqual(jour.composantes.year, 2026)
+        XCTAssertEqual(jour.composantes.day, 8)
+        XCTAssertNil(jour.composantes.hour)
+
+        let locale = try XCTUnwrap(lireDateISO("2026-12-08T14:30", fuseau: paris))
+        XCTAssertTrue(locale.avecHeure)
+        XCTAssertEqual(locale.date.timeIntervalSince1970, 1_796_736_600)
+
+        let utc = try XCTUnwrap(lireDateISO("2026-12-08T13:30:00Z", fuseau: paris))
+        XCTAssertEqual(utc.date, locale.date)
+        let decalee = try XCTUnwrap(lireDateISO("2026-12-08T14:30:00+01:00", fuseau: paris))
+        XCTAssertEqual(decalee.date, locale.date)
+        XCTAssertNil(lireDateISO("demain", fuseau: paris))
+    }
+}
+
+final class CalendrierParDefautTests: XCTestCase {
+    private typealias C = CalendrierCandidat
+
+    func testPrendLeCalendrierICloudNommeEtJamaisGoogle() {
+        let candidats = [C(titre: "Calendrier", source: "Google", modifiable: true),
+                         C(titre: "Travail", source: "iCloud", modifiable: true),
+                         C(titre: "Calendrier", source: "iCloud", modifiable: true)]
+        XCTAssertEqual(choisirParDefautICloud(candidats, noms: ["Calendrier", "Calendar"]), 2)
+    }
+
+    func testSinonLePremierICloudModifiable() {
+        let candidats = [C(titre: "Anniversaires", source: "iCloud", modifiable: false),
+                         C(titre: "Famille", source: "iCloud", modifiable: true),
+                         C(titre: "Maison", source: "iCloud", modifiable: true)]
+        XCTAssertEqual(choisirParDefautICloud(candidats, noms: ["Calendrier", "Calendar"]), 1)
+    }
+
+    func testSansICloudAucunChoix() {
+        XCTAssertNil(choisirParDefautICloud([C(titre: "Calendrier", source: "Google", modifiable: true)], noms: ["Calendrier"]))
+    }
+}

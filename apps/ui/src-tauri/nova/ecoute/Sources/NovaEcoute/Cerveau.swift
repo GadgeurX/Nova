@@ -89,6 +89,21 @@ final class Cerveau {
         return r
     }
 
+    /// Actions prêtes à exécuter sur le Mac, dans l'ordre.
+    func actionsMac() async throws -> [[String: Any]] {
+        try await appeler(requete("v1/mac/actions"))["actions"] as? [[String: Any]] ?? []
+    }
+
+    /// `{"ok":true,"resultat":{...}}` ou `{"ok":false,"erreur":"..."}`.
+    func acquitterAction(_ id: String, corps: Data) async throws {
+        _ = try await appeler(requete("v1/mac/actions/\(id)", corps: corps))
+    }
+
+    /// Index des notes de tous les comptes (`{"notes":[...]}`).
+    func envoyerIndexNotes(_ corps: Data) async throws {
+        _ = try await appeler(requete("v1/mac/notes", corps: corps))
+    }
+
     func etat() async throws -> [String: Any] {
         try await appeler(requete("v1/etat"))
     }

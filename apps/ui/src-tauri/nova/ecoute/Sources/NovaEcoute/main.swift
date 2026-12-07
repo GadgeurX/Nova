@@ -87,6 +87,17 @@ case "--fichier":
         print("traitement \(String(format: "%.1f", duree)) s, modèle \(await moteur.nomModele()), rtf moyen \(String(format: "%.3f", await moteur.latenceMoyenne())), envoyé au PC : \(envoye) \(erreurEnvoi ?? "")")
     }
 
+case "--actions":
+    // Mode test : exécute les actions d'un fichier JSON (`{"actions":[...],"index_notes":bool}`) sans le PC.
+    guard arguments.count >= 2, let data = FileManager.default.contents(atPath: arguments[1]) else {
+        FileHandle.standardError.write("usage : nova-ecoute --actions <fichier.json>\n".data(using: .utf8)!)
+        exit(2)
+    }
+    attendre {
+        let resultats = await Executeur().executerFichier(data)
+        print(String(data: try! JSONSerialization.data(withJSONObject: resultats, options: [.prettyPrinted, .sortedKeys]), encoding: .utf8)!)
+    }
+
 default:
     // Service : lancé par l'app Nova, piloté par stdin.
     let moteur = Moteur(mode: .service)
@@ -94,5 +105,7 @@ default:
         Task { await moteur.traiter(commande) }
     }
     Task { await moteur.demarrer() }
+    // Exécuteur d'actions du PC : indépendant de l'écoute (tourne aussi quand elle est coupée).
+    Task { await Executeur().boucle() }
     dispatchMain()
 }
