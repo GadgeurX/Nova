@@ -1,0 +1,95 @@
+import Foundation
+import Security
+
+/// L'API du PC (`/cerveau`). Le jeton vient du trousseau macOS, jamais d'un fichier.
+let baseCerveau = URL(string: "https://nova.tail9bf1b2.ts.net/cerveau")!
+let serviceTrousseau = "fr.gadgeurx.nova.ecoute"
+let compteTrousseau = "cerveau"
+
+func lireJetonTrousseau() -> String? {
+    let requete: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: serviceTrousseau,
+        kSecAttrAccount as String: compteTrousseau,
+        kSecReturnData as String: true,
+        kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var resultat: CFTypeRef?
+    let statut = SecItemCopyMatching(requete as CFDictionary, &resultat)
+    guard statut == errSecSuccess, let data = resultat as? Data else {
+        journal("trousseau : jeton illisible (\(statut))")
+        return nil
+    }
+    return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+struct Reglages {
+    var wifiEcoute: [String] = []
+    var consigneWhisper = ""
+    var lieux: [String: String] = [:]
+}
+
+struct ReponseEvenements {
+    var acceptes = 0
+    var doublons = 0
+    var rejets: [(String, String)] = []
+}
+
+final class Cerveau {
+    private let jeton: String
+    private let session: URLSession
+
+    init(jeton: String) {
+        self.jeton = jeton
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 20
+        configuration.waitsForConnectivity = false
+        session = URLSession(configuration: configuration)
+    }
+
+    private func requete(_ chemin: String, corps: Data? = nil) -> URLRequest {
+        var r = URLRequest(url: baseCerveau.appendingPathComponent(chemin))
+        r.setValue("Bearer \(jeton)", forHTTPHeaderField: "Authorization")
+        if let corps {
+            r.httpMethod = "POST"
+            r.httpBody = corps
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        return r
+    }
+
+    private func appeler(_ r: URLRequest) async throws -> [String: Any] {
+        let (data, reponse) = try await session.data(for: r)
+        let code = (reponse as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(code) else {
+            throw NSError(domain: "Cerveau", code: code, userInfo: [NSLocalizedDescriptionKey: "PC : HTTP \(code)"])
+        }
+        return (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+    }
+
+    func reglages() async throws -> Reglages {
+        let objet = try await appeler(requete("v1/mac/reglages"))
+        var r = Reglages()
+        r.wifiEcoute = objet["wifi_ecoute"] as? [String] ?? []
+        r.consigneWhisper = objet["consigne_whisper"] as? String ?? ""
+        r.lieux = objet["lieux_wifi"] as? [String: String] ?? [:]
+        return r
+    }
+
+    /// Envoie des événements déjà encodés en JSON (tels qu'ils sont rangés dans la file).
+    func envoyer(_ jsons: [String]) async throws -> ReponseEvenements {
+        let corps = "{\"evenements\":[" + jsons.joined(separator: ",") + "]}"
+        let objet = try await appeler(requete("v1/evenements", corps: corps.data(using: .utf8)))
+        var r = ReponseEvenements()
+        r.acceptes = objet["acceptes"] as? Int ?? 0
+        r.doublons = objet["doublons"] as? Int ?? 0
+        for rejet in objet["rejets"] as? [[String: Any]] ?? [] {
+            r.rejets.append((rejet["source_id"] as? String ?? "?", rejet["raison"] as? String ?? "?"))
+        }
+        return r
+    }
+
+    func etat() async throws -> [String: Any] {
+        try await appeler(requete("v1/etat"))
+    }
+}

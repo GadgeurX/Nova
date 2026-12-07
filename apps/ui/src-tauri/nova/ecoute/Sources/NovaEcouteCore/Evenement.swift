@@ -21,6 +21,10 @@ public struct Evenement: Codable, Equatable {
     public struct SceneJSON: Codable, Equatable {
         public var valeur: String
         public var confiance: Double
+        public init(valeur: String, confiance: Double) {
+            self.valeur = valeur
+            self.confiance = confiance
+        }
     }
 
     public struct Indices: Codable, Equatable {
@@ -31,6 +35,16 @@ public struct Evenement: Codable, Equatable {
         public var wifi: String?
         public var appareil: String
         public var alimentation: String?
+
+        public init(scene: SceneJSON, appli_appel: String?, reunion_calendrier: String?, sons: [String: Double], wifi: String?, appareil: String, alimentation: String? = nil) {
+            self.scene = scene
+            self.appli_appel = appli_appel
+            self.reunion_calendrier = reunion_calendrier
+            self.sons = sons
+            self.wifi = wifi
+            self.appareil = appareil
+            self.alimentation = alimentation
+        }
 
         public func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
@@ -50,6 +64,14 @@ public struct Evenement: Codable, Equatable {
         public var pendant_voix_nova: Bool?
         public var duree_transcription_ms: Int?
         public var test: Bool?
+
+        public init(dictee: Bool, modele_stt: String, pendant_voix_nova: Bool? = nil, duree_transcription_ms: Int? = nil, test: Bool? = nil) {
+            self.dictee = dictee
+            self.modele_stt = modele_stt
+            self.pendant_voix_nova = pendant_voix_nova
+            self.duree_transcription_ms = duree_transcription_ms
+            self.test = test
+        }
     }
 
     public var v = 1
@@ -65,6 +87,19 @@ public struct Evenement: Codable, Equatable {
     public var indices: Indices
     public var etiquettes: [String]
     public var meta: Meta
+
+    public init(source: String, source_id: String, fil_source: String, debut: String, fin: String, auteur: Auteur, texte: String, indices: Indices, etiquettes: [String], meta: Meta) {
+        self.source = source
+        self.source_id = source_id
+        self.fil_source = fil_source
+        self.debut = debut
+        self.fin = fin
+        self.auteur = auteur
+        self.texte = texte
+        self.indices = indices
+        self.etiquettes = etiquettes
+        self.meta = meta
+    }
 }
 
 private let formatDate: ISO8601DateFormatter = {
