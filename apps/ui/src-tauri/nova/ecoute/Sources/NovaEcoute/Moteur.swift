@@ -53,12 +53,23 @@ actor Moteur {
     // MARK: - Démarrage
 
     func demarrer() async {
-        guard let jeton = lireJetonTrousseau() else {
-            erreur = "jeton absent du trousseau (service \(serviceTrousseau))"
+        // Le trousseau peut être momentanément illisible (session verrouillée, demande d'accès en
+        // attente) : on réessaie toutes les 30 s au lieu de rester inerte jusqu'au prochain lancement.
+        var jetonLu = lireJetonTrousseau()
+        while jetonLu == nil {
+            if case .test = mode { break }
+            erreur = "jeton illisible dans le trousseau (service \(serviceTrousseau)), nouvel essai dans 30 s"
             chargement = nil
+            publierEtat()
+            try? await Task.sleep(nanoseconds: 30 * 1_000_000_000)
+            jetonLu = lireJetonTrousseau()
+        }
+        guard let jeton = jetonLu else {
+            erreur = "jeton absent du trousseau (service \(serviceTrousseau))"
             publierEtat()
             return
         }
+        erreur = nil
         let cerveau = Cerveau(jeton: jeton)
         do {
             let dossier = dossierModeles.deletingLastPathComponent()
