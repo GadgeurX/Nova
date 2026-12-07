@@ -19,22 +19,38 @@ case "--banc":
         do {
             let consigne = ProcessInfo.processInfo.environment["NOVA_CONSIGNE"] ?? ""
             let modeleWhisper = ProcessInfo.processInfo.environment["NOVA_MODELE_WHISPER"] ?? "large-v3-v20240930_turbo"
-            var debut = Date()
-            let whisper = try await TranscripteurWhisper(modele: modeleWhisper, consigne: consigne)
-            print("whisper chargé en \(String(format: "%.1f", Date().timeIntervalSince(debut))) s")
-            debut = Date()
-            let parakeet = try await TranscripteurParakeet()
-            print("parakeet chargé en \(String(format: "%.1f", Date().timeIntervalSince(debut))) s")
+            // NOVA_BANC=whisper|parakeet|hybride limite à un modèle ; NOVA_BANC_REPETER répète (mesures d'énergie).
+            let choix = ProcessInfo.processInfo.environment["NOVA_BANC"] ?? "tous"
+            let repeter = Int(ProcessInfo.processInfo.environment["NOVA_BANC_REPETER"] ?? "1") ?? 1
+            var modeles: [Transcripteur] = []
+            if choix == "hybride" {
+                modeles.append(try await TranscripteurHybride(modeleWhisper: modeleWhisper, consigne: consigne))
+            } else if choix != "parakeet" {
+                let debut = Date()
+                modeles.append(try await TranscripteurWhisper(modele: modeleWhisper, consigne: consigne))
+                print("whisper chargé en \(String(format: "%.1f", Date().timeIntervalSince(debut))) s")
+            }
+            if choix != "whisper" && choix != "hybride" {
+                let debut = Date()
+                modeles.append(try await TranscripteurParakeet())
+                print("parakeet chargé en \(String(format: "%.1f", Date().timeIntervalSince(debut))) s")
+            }
+            print("PRET")
+            fflush(stdout)
             for fichier in fichiers {
                 let audio = try lireFichier16k(fichier)
                 let duree = Double(audio.count) / frequence
-                for t in [whisper as Transcripteur, parakeet] {
+                for t in modeles {
                     _ = try await t.transcrire(Array(audio.prefix(16_000)))
-                    let d = Date()
-                    let texte = try await t.transcrire(audio)
-                    print("[\(fichier.lastPathComponent)] \(t.nom) \(String(format: "%.1f", duree)) s audio, \(Int(Date().timeIntervalSince(d) * 1000)) ms : \(texte)")
+                    for _ in 0..<repeter {
+                        let d = Date()
+                        let resultat = try await t.transcrire(audio)
+                        let texte = "(\(resultat.modele)) \(resultat.texte)"
+                        print("[\(fichier.lastPathComponent)] \(t.nom) \(String(format: "%.1f", duree)) s audio, \(Int(Date().timeIntervalSince(d) * 1000)) ms : \(texte)")
+                    }
                 }
             }
+            print("FIN")
         } catch {
             print("erreur : \(error)")
         }

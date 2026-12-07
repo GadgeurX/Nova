@@ -122,12 +122,13 @@ actor Moteur {
         }
     }
 
-    /// Modèle choisi : WhisperKit large-v3-turbo sur secteur ; sur batterie, Parakeet v3 (bien plus
-    /// léger). `ecoute.json` peut imposer l'un ou l'autre.
+    /// Modèle choisi : WhisperKit large-v3-turbo sur secteur ; sur batterie, « hybride » (Parakeet v3,
+    /// bien plus léger, repris par Whisper quand il sort autre chose que du français).
+    /// `ecoute.json` peut imposer un modèle (`parakeet` seul, un nom WhisperKit, `hybride`).
     private func modeleVoulu() -> String {
         if case .test = mode, let force = ProcessInfo.processInfo.environment["NOVA_MODELE"] { return force }
         if surBatterie() {
-            return reglagesLocaux.modele_batterie ?? "parakeet"
+            return reglagesLocaux.modele_batterie ?? "hybride"
         }
         return reglagesLocaux.modele ?? "large-v3-v20240930_turbo"
     }
@@ -140,6 +141,8 @@ actor Moteur {
         let nouveau: Transcripteur
         if voulu == "parakeet" {
             nouveau = try await TranscripteurParakeet()
+        } else if voulu == "hybride" {
+            nouveau = try await TranscripteurHybride(modeleWhisper: reglagesLocaux.modele ?? "large-v3-v20240930_turbo", consigne: reglages.consigneWhisper)
         } else {
             nouveau = try await TranscripteurWhisper(modele: voulu, consigne: reglages.consigneWhisper)
         }
@@ -331,11 +334,12 @@ actor Moteur {
             let duree = Double(audio.count) / frequence
             guard duree >= 0.4 else { continue }
             let debutT = Date()
-            let texte: String
-            do { texte = try await transcripteur.transcrire(audio) } catch {
+            let transcription: Transcription
+            do { transcription = try await transcripteur.transcrire(audio) } catch {
                 journal("transcription impossible : \(error.localizedDescription)")
                 continue
             }
+            let texte = transcription.texte
             let latence = Date().timeIntervalSince(debutT)
             statsLatence.append(latence / max(duree, 0.1))
             if statsLatence.count > 200 { statsLatence.removeFirst(100) }
@@ -425,7 +429,7 @@ actor Moteur {
                     alimentation: surBatterie() ? "batterie" : "secteur"
                 ),
                 etiquettes: etiquettes.liste,
-                meta: .init(dictee: estDictee, modele_stt: transcripteur.nom, pendant_voix_nova: pendantNova ? true : nil, duree_transcription_ms: Int(latence * 1000), test: estTest ? true : nil)
+                meta: .init(dictee: estDictee, modele_stt: transcription.modele, pendant_voix_nova: pendantNova ? true : nil, duree_transcription_ms: Int(latence * 1000), test: estTest ? true : nil)
             ))
         }
         guard !evenements.isEmpty else { return }

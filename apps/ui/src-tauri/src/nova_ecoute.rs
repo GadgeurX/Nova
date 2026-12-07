@@ -111,6 +111,14 @@ mod native {
             }
         }
 
+        fn envoyer_contexte(&self, ctx: &Value) {
+            self.envoyer(json!({
+                "cmd": "contexte",
+                "ssid": ctx.get("ssid"),
+                "reunion": ctx.get("reunion"),
+            }));
+        }
+
         pub fn etat(&self) -> Value {
             self.0.lock().map(|i| i.etat.clone()).unwrap_or(Value::Null)
         }
@@ -193,18 +201,11 @@ mod native {
                     let ctx = contexte();
                     let lien_vivant = ecoute_contexte.0.lock().map(|i| i.entree.is_some()).unwrap_or(false);
                     if lien_vivant && (ctx != dernier || dernier_envoi.elapsed() > Duration::from_secs(300)) {
-                        ecoute_contexte.envoyer(json!({
-                            "cmd": "contexte",
-                            "ssid": ctx.get("ssid"),
-                            "reunion": ctx.get("reunion"),
-                        }));
+                        ecoute_contexte.envoyer_contexte(&ctx);
                         dernier = ctx;
                         dernier_envoi = Instant::now();
                     }
-                    if !lien_vivant {
-                        dernier = Value::Null;
-                    }
-                    std::thread::sleep(Duration::from_secs(if lien_vivant { 20 } else { 2 }));
+                    std::thread::sleep(Duration::from_secs(20));
                 }
             })
             .ok();
@@ -237,6 +238,8 @@ mod native {
             drop(interne);
             ecoute.signal(SignalVueWeb { dictee: Some(dictee), nova_parle: Some(parle), texte: None });
         }
+        // Le nouveau processus reçoit tout de suite le wifi et l'agenda, sans attendre la relecture.
+        ecoute.envoyer_contexte(&contexte());
         if let Some(sortie) = sortie {
             for ligne in BufReader::new(sortie).lines() {
                 let Ok(ligne) = ligne else { break };

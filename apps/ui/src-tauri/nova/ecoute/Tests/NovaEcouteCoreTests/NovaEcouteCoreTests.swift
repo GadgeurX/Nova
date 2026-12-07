@@ -139,3 +139,11 @@ final class FileEnvoiTests: XCTestCase {
         XCTAssertEqual(file.premiers(10).map(\.json), ["{\"n\":3}"])
     }
 }
+
+final class LangueTests: XCTestCase {
+    func testRepereLeTexteQuiNEstPasDuFrancais() {
+        XCTAssertTrue(estProbablementFrancais("D'accord, et tu as pensé à acheter du pain pour demain matin ?"))
+        XCTAssertTrue(estProbablementFrancais("Ok."), "trop court pour juger : gardé")
+        XCTAssertFalse(estProbablementFrancais("Zackard, and through a spensey a cravel chatter too painful."))
+    }
+}
