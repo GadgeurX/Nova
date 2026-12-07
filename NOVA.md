@@ -155,8 +155,9 @@ texte transcrit). Si le binaire s'arrête, l'app le relance (10 s, puis jusqu'à
 Chaîne (tout en mémoire, aucun fichier audio) : micro intégré (AVAudioEngine, traitement vocal
 pendant un appel) et, pendant un appel, tap Core Audio sur l'appli d'appel (`source: "systeme"`) ;
 VAD Silero (FluidAudio) ; diarisation et empreintes FluidAudio ; transcription WhisperKit
-`large-v3-turbo` (`fr` imposé, consigne `consigne_whisper` du PC) sur secteur, Parakeet TDT v3 sur
-batterie ; SoundAnalysis ; scène ; événements `v = 1` vers `POST /cerveau/v1/evenements` par lots de
+`large-v3-turbo` (`fr` imposé, consigne `consigne_whisper` du PC) sur secteur ; sur batterie, Parakeet TDT
+v3 repris par Whisper quand son texte n'est pas du français (`meta.modele_stt` dit lequel a servi) ;
+SoundAnalysis ; scène ; événements `v = 1` vers `POST /cerveau/v1/evenements` par lots de
 10 s, via la file `~/Library/Application Support/Nova/ecoute-file.db` (texte seulement).
 
 | Élément | Où |
@@ -168,9 +169,10 @@ batterie ; SoundAnalysis ; scène ; événements `v = 1` vers `POST /cerveau/v1/
 
 Réglages : la liste `wifi_ecoute` et la consigne viennent du PC (`GET /cerveau/v1/mac/reglages`, relu
 toutes les 10 min). Facultatif, `~/Library/Application Support/Nova/ecoute.json` :
-`{"raccourci": "Alt+Super+KeyE", "modele": "large-v3-v20240930_turbo", "modele_batterie": "parakeet",
+`{"raccourci": "Alt+Super+KeyE", "modele": "large-v3-v20240930_turbo", "modele_batterie": "hybride",
 "lieux": {"SSID": "maison"}}`. Modèles téléchargés une fois dans `~/Library/Application Support/Nova/modeles`
 (WhisperKit) et `~/Library/Application Support/FluidAudio` (VAD, locuteurs, Parakeet).
+`modele_batterie` accepte `hybride` (défaut), `parakeet` seul ou un nom WhisperKit.
 
 Jeton du PC : trousseau, service `fr.gadgeurx.nova.ecoute`, compte `cerveau`. Après une installation :
 
@@ -181,7 +183,7 @@ security add-generic-password -U -s fr.gadgeurx.nova.ecoute -a cerveau -w '<jeto
 
 Mode test (jamais utilisé par l'app) : `nova-ecoute --fichier <audio>` fait passer un fichier par la
 même chaîne et envoie les événements avec `meta.test: true` et l'étiquette `test:fichier`.
-`nova-ecoute --banc <fichiers>` compare WhisperKit et Parakeet.
+`nova-ecoute --banc <fichiers>` compare WhisperKit et Parakeet (`NOVA_BANC=whisper|parakeet|hybride`).
 
 Retour à l'app d'avant l'écoute : `~/Applications/Nova-avant-ecoute.app` (copie de la 0.2.23) :
 

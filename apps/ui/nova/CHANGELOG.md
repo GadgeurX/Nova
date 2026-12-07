@@ -10,7 +10,8 @@ officiel) ; ce fichier ne suit que ce que le fork ajoute.
 - **Écoute continue sur le Mac** : le micro (intégré de préférence, pour ne jamais faire passer des
   AirPods en mode appel) est transcrit en local. Les silences ne sont jamais transcrits (VAD Silero).
 - **Transcription locale** : WhisperKit `large-v3-turbo` en français avec la consigne de vocabulaire
-  du PC sur secteur, Parakeet TDT v3 sur batterie (bien plus léger). Rien n'est envoyé à un modèle
+  du PC sur secteur ; sur batterie, Parakeet TDT v3 (bien plus léger), repris par Whisper quand il
+  sort autre chose que du français. Rien n'est envoyé à un modèle
   distant et aucun fichier audio n'est jamais écrit.
 - **Locuteurs** : identifiant local stable dans une session d'écoute et empreinte vocale (256 floats)
   pour chaque tour d'au moins 1,5 s ; le PC fait le regroupement global.
