@@ -337,6 +337,22 @@ describe('PetAppShellCompanionMount', () => {
         randomSpy.mockRestore();
     });
 
+    it('never plays the waiting animation as an idle ambient action, so it keeps meaning a session needs the user', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+        const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+        const { PetAppShellCompanionMount } = await import('./PetAppShellCompanionMount');
+
+        const screen = await renderScreen(<PetAppShellCompanionMount />);
+
+        await act(async () => {
+            vi.advanceTimersByTime(18_000);
+        });
+
+        expect(screen.findByTestId('pet-companion-state')?.props['data-pet-state']).toBe('waving');
+        randomSpy.mockRestore();
+    });
+
     it('holds the web companion still when the user prefers reduced motion', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(0);

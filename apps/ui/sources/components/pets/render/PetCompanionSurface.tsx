@@ -24,7 +24,8 @@ import { PetSprite } from '@/components/pets/render/PetSprite';
 import { usePetAnimatedFrame } from '@/components/pets/render/usePetAnimatedFrame';
 
 const PET_TAP_REACTION_STATE = 'jumping' satisfies PetAnimationStateV1;
-const PET_AMBIENT_ACTION_STATES = ['waving', 'waiting'] as const satisfies readonly PetAnimationStateV1[];
+// `waiting` is not ambient: it means a session needs the user, so idle never borrows it.
+const PET_AMBIENT_ACTION_STATES = ['waving'] as const satisfies readonly PetAnimationStateV1[];
 const PET_AMBIENT_ACTION_MIN_DELAY_MS = 8_000;
 const PET_AMBIENT_ACTION_MAX_DELAY_MS = 18_000;
 
