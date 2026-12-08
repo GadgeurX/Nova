@@ -7,6 +7,7 @@ import type { Message } from '@/sync/domains/messages/messageTypes';
 import type { OpenApprovalArtifactForSession } from '@/sync/domains/artifacts/approvalArtifacts';
 import type { PersistedSessionMessagePinV1 } from '@/sync/domains/messages/pins/sessionMessagePins';
 import { MessageView, MessageViewWithSessionCommon } from './MessageView';
+import { NovaUnreadDivider } from '@/nova/unread/NovaUnreadDivider';
 import { deriveReadOnlyTranscriptInteraction } from '@/components/sessions/transcript/forkContext/deriveReadOnlyTranscriptInteraction';
 import {
     hasTranscriptSessionCommonProps,
@@ -114,6 +115,7 @@ export const ChatListMessageRow = React.memo(function ChatListMessageRow(props: 
     return (
         <View testID={`${TRANSCRIPT_WEB_MESSAGE_PREPEND_ANCHOR_TEST_ID_PREFIX}${props.messageId}`}>
             <View testID={`transcript-message-${props.messageId}`}>
+                <NovaUnreadDivider sessionId={props.sessionId} messageId={props.messageId} />
                 {messageView}
             </View>
         </View>

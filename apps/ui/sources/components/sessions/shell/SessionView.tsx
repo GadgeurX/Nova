@@ -61,6 +61,7 @@ import { SessionHeaderInfoButton } from '@/components/sessions/actions/SessionHe
 import { NovaReleveHeaderButton } from '@/nova/releve/NovaReleveHeaderButton';
 import { isNovaConversationSession } from '@/nova/releve/novaConversationSession';
 import { useIsNovaReleveRunningFor, useNovaReleveAction } from '@/nova/releve/useNovaReleveAction';
+import { useNovaUnreadMarker } from '@/nova/unread/novaUnreadMarker';
 import { ActionOperationActivityButton } from '@/components/inbox/actionOperations/ActionOperationActivityButton';
 import { PANE_ACTION_RAIL_WIDTH } from '@/components/appShell/panes/PaneActionRailContext';
 import { useAppPaneActionRailVisible } from '@/components/appShell/panes/hooks/useAppPaneActionRailVisible';
@@ -1980,6 +1981,16 @@ const SessionPendingMessagesRefresh = React.memo(function SessionPendingMessages
         });
     }, [sessionId, pendingVersion]);
 
+    return null;
+});
+
+/** Nova: the "Nouveaux messages" line of the Nova conversation, placed from the read cursor at opening. */
+const NovaUnreadMarkerMount = React.memo(function NovaUnreadMarkerMount({
+    sessionId,
+    metadata,
+}: Readonly<{ sessionId: string; metadata: Session['metadata'] }>) {
+    const voiceSettings = useSetting('voice');
+    useNovaUnreadMarker(sessionId, isNovaConversationSession({ voice: voiceSettings, sessionId, metadata }));
     return null;
 });
 
@@ -6642,6 +6653,7 @@ function SessionViewLoaded({
                     eligibleMessageIdsInOrder={transcriptSelectionEligibleMessageIds}
                     enabled={transcriptMessageSelectionEnabled === true && !isEncryptedSessionLocked}
                 >
+                    <NovaUnreadMarkerMount sessionId={sessionId} metadata={session.metadata} />
                     <SessionViewedLifecycle
                         sessionId={sessionId}
                         serverId={session.serverId ?? sessionRouteServerId}
