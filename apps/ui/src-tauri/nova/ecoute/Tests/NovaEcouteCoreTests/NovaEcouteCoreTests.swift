@@ -296,3 +296,40 @@ final class CalendrierParDefautTests: XCTestCase {
         XCTAssertNil(choisirParDefautICloud([C(titre: "Calendrier", source: "Google", modifiable: true)], noms: ["Calendrier"]))
     }
 }
+
+final class ResolutionCalendrierTests: XCTestCase {
+    private typealias C = CalendrierCandidat
+    // Les calendriers réels du Mac de Romain (2026-12-08), plus un « Travail » Google pour l'ambiguïté.
+    private let calendriers = [
+        C(titre: "R & A 🐻👸🏼", source: "iCloud", modifiable: true, identifiant: "id-ra"),
+        C(titre: "Calendar", source: "hub.tail9bf1b2.ts.net:8910", modifiable: true, identifiant: "id-hub"),
+        C(titre: "Travail", source: "iCloud", modifiable: true, identifiant: "id-travail"),
+        C(titre: "Personnel", source: "iCloud", modifiable: true, identifiant: "id-perso"),
+        C(titre: "Travail", source: "Google", modifiable: true, identifiant: "id-travail-g"),
+        C(titre: "Anniversaires", source: "Autre", modifiable: false, identifiant: "id-anniv"),
+    ]
+
+    func testSansNomLeRepliEstRetA() {
+        XCTAssertEqual(resoudreCalendrier(calendriers, demande: nil, repli: repliEvenements), .trouve(0))
+        XCTAssertEqual(resoudreCalendrier(calendriers, demande: "  ", repli: repliEvenements), .trouve(0))
+    }
+
+    func testTousLesCalendriersSontAtteignablesParNom() {
+        XCTAssertEqual(resoudreCalendrier(calendriers, demande: "personnel", repli: repliEvenements), .trouve(3))
+        XCTAssertEqual(resoudreCalendrier(calendriers, demande: "Calendar", repli: repliEvenements), .trouve(1))
+    }
+
+    func testUnNomPorteParDeuxCalendriersEstAmbigu() {
+        XCTAssertEqual(resoudreCalendrier(calendriers, demande: "Travail", repli: repliEvenements), .ambigu([2, 4]))
+    }
+
+    func testLaSourceOuLIdentifiantLevelentLAmbiguite() {
+        XCTAssertEqual(resoudreCalendrier(calendriers, demande: "Travail (Google)", repli: repliEvenements), .trouve(4))
+        XCTAssertEqual(resoudreCalendrier(calendriers, demande: "id-travail", repli: repliEvenements), .trouve(2))
+    }
+
+    func testUnCalendrierEnLectureSeuleOuInconnuEstIntrouvable() {
+        XCTAssertEqual(resoudreCalendrier(calendriers, demande: "Anniversaires", repli: repliEvenements), .introuvable)
+        XCTAssertEqual(resoudreCalendrier(calendriers, demande: "Vacances", repli: repliEvenements), .introuvable)
+    }
+}

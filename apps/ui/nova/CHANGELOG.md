@@ -3,6 +3,22 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.9.0 - 2026-12-08
+
+### Exécuteur d'actions : tous les calendriers
+
+- **Nova écrit dans tous les calendriers modifiables de Romain**, pas seulement dans un calendrier
+  par défaut : le PC désigne le calendrier par son nom, par `Nom (Source)` ou par son identifiant.
+  Même chose pour les listes de rappels.
+- **Repli sans nom : « R & A »** (iCloud, jamais Google) pour les événements, « Rappels » pour les
+  rappels. Le résultat de `creer_evenement` et `creer_rappel` donne le calendrier (ou la liste) et
+  sa source, pour que la confirmation dise où l'élément a été ajouté.
+- **Nom ambigu** (deux calendriers du même nom) : échec explicite qui cite les candidats sous la
+  forme `Nom (Source)`, pour que le PC demande lequel à Romain.
+- **Liste des calendriers envoyée au PC** (`POST /v1/mac/calendriers`, au démarrage puis toutes
+  les heures, seulement quand elle change) : identifiant, titre, source, type (`evenement` ou
+  `rappel`) et repli. Un 404 est toléré tant que le PC ne sert pas la route.
+
 ## 0.8.0 - 2026-12-08
 
 ### Écoute
