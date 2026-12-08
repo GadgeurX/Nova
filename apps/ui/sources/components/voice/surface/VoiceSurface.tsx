@@ -49,7 +49,7 @@ import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
 import { readNovaConversationSessionId } from '@/nova/releve/novaConversationSession';
 import { useNovaReleveAction } from '@/nova/releve/useNovaReleveAction';
 import { useNovaConversationUnreadBadge } from '@/nova/unread/useNovaConversationUnread';
-import { readNovaConversationUnreadSummary } from '@/nova/unread/novaConversationUnread';
+import { readNovaUnreadJumpQuery } from '@/nova/unread/novaUnreadJump';
 import { SessionHeaderIconWithCount } from '@/components/sessions/actions/SessionHeaderIconWithCount';
 import { stopReadAloud, useIsReadAloudActive } from '@/voice/local/readAloudState';
 import type { VoiceSettings } from '@/sync/domains/settings/voiceSettings';
@@ -384,8 +384,8 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
                   }
                   if (!id) id = await ensureVoiceConversationSessionForVoiceHome();
                   // Opens at what is new, if anything ("Nouveaux messages").
-                  const jumpSeq = readNovaConversationUnreadSummary(storage.getState(), id)?.firstUnreadSeq ?? null;
-                  await navigateToSession(id, jumpSeq !== null ? { query: { jumpSeq } } : undefined);
+                  const query = readNovaUnreadJumpQuery(id);
+                  await navigateToSession(id, query ? { query } : undefined);
                 })(), { tag: 'VoiceSurface.openLastConversation' });
               }}
               style={({ pressed }) => [{ opacity: pressed ? 0.72 : 1 }, styles.iconAction as any]}

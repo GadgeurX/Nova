@@ -13,6 +13,7 @@ import {
 import { EXPO_NOTIFICATIONS_LOAD_TIMEOUT_MS, loadExpoNotifications, type ExpoNotificationsModule } from '@/utils/platform/loadExpoNotifications';
 import { withTimeout } from '@/utils/timing/time';
 import { navigateToSessionRoute } from '@/hooks/session/navigateToSessionRoute';
+import { readNovaUnreadJumpQuery } from '@/nova/unread/novaUnreadJump';
 import { readSessionIdFromPathname } from '@/components/sessions/shell/readSessionIdFromPathname';
 import { executeNotificationPermissionAction } from './notificationPermissionActions';
 import { markNotificationResponseHandled, wasNotificationResponseHandled } from './notificationResponseConsumption';
@@ -173,7 +174,9 @@ export function useNotificationResponseRouting(params: Readonly<{
             const navigateToRoute = (serverId?: string) => {
                 navigateToNotificationAccount(navigationTarget, () => {
                     if (routeSessionId) {
-                        navigateToSessionRoute({ router, sessionId: routeSessionId, serverId, refreshAuth: refreshAuthRef.current });
+                        // Nova: the conversation opens at its first new message.
+                        const query = readNovaUnreadJumpQuery(routeSessionId);
+                        navigateToSessionRoute({ router, sessionId: routeSessionId, serverId, refreshAuth: refreshAuthRef.current, ...(query ? { query } : {}) });
                     } else {
                         router.push(route);
                     }
