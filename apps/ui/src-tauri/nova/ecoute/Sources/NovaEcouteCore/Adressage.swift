@@ -120,13 +120,15 @@ public func deciderAdressage(_ i: IndicesAdressage, _ r: ReglagesAdressage) -> R
     return ResultatAdressage(decision: decision, score: score, declencheur: declencheur)
 }
 
-/// Le modèle local n'est utile que si les indices rapides ne tranchent pas déjà : voix de Nova,
-/// locuteur qui n'est pas Romain, autre voix active, déclencheur explicite, ou aucun indice de
-/// demande (ni forme, ni pause, ni échange en cours).
+/// Le modèle local n'est appelé que pour une phrase vraiment candidate, parce que chaque appel
+/// réveille le serveur de tri et le garde chargé (plusieurs Go) : voix de Romain confirmée par
+/// l'empreinte, aucune autre voix récente, pause présente, forme de demande déjà probable, et pas
+/// de déclencheur explicite. Sinon les indices rapides tranchent seuls (au mieux une carte).
 public func fautAppelerModele(_ i: IndicesAdressage, _ r: ReglagesAdressage) -> Bool {
-    if i.voixNova || estPasRomain(i, r) || i.autreVoix { return false }
+    if i.voixNova || i.sourceSysteme || i.autreVoix { return false }
     if r.declencheurExplicite && i.explicite { return false }
-    return i.forme >= 0.3 || i.pause >= 0.5 || i.echangeNova
+    guard let voix = i.voixRomain, voix >= r.voixRomainMin else { return false }
+    return i.pause >= 0.5 && i.forme >= 0.5
 }
 
 // MARK: - Vocatif

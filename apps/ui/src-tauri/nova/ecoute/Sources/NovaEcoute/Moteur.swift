@@ -30,6 +30,9 @@ actor Moteur {
     private var lotAdressage: [[String: Any]] = []
     private(set) var decisionsTest: [[String: Any]] = []
     private var tachesTest: [Task<Void, Never>] = []
+    private var chargementModeles: Task<Bool, Never>?
+    /// Passages en attente de transcription : les modèles restent tant qu'il en reste.
+    private var enFile = 0
 
     private var vad: VadManager?
     private var transcripteur: Transcripteur?
@@ -97,21 +100,10 @@ actor Moteur {
             }
             await lireReglages(cerveau)
         }
+        chargement = nil
         publierEtat()
-        do {
-            chargement = "VAD"
-            publierEtat()
-            vad = try await VadManager()
-            chargement = "locuteurs"
-            publierEtat()
-            locuteurs = try await Locuteurs()
-            try await choisirTranscripteur()
-            chargement = nil
-        } catch {
-            erreur = "chargement des modèles : \(error.localizedDescription)"
-            chargement = nil
-            journal(erreur!)
-        }
+        // Service : les modèles ne sont chargés que pendant l'écoute (`appliquerPolitique`).
+        if case .test = mode { _ = await chargerModeles() }
         let (flux, continuation) = AsyncStream<Passage>.makeStream(bufferingPolicy: .bufferingNewest(400))
         filPassages = continuation
         Task { await self.traiterPassages(flux) }
@@ -208,7 +200,7 @@ actor Moteur {
     private func boucleAlimentation() async {
         while true {
             try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
-            if modeleVoulu() != modeleCharge {
+            if transcripteur != nil, modeleVoulu() != modeleCharge {
                 do { try await choisirTranscripteur() } catch { journal("changement de modèle impossible : \(error.localizedDescription)") }
             }
         }
@@ -252,13 +244,65 @@ actor Moteur {
 
     private func appliquerPolitique() async {
         let doit: Bool
-        if case .test = mode { doit = false } else { doit = politique.active && transcripteur != nil && vad != nil }
+        if case .test = mode { doit = false } else { doit = politique.active }
         if doit && !enEcoute {
-            await demarrerEcoute()
+            guard await chargerModeles() else { publierEtat(); return }
+            // L'écoute a pu être coupée ou démarrée pendant le chargement.
+            if politique.active && !enEcoute { await demarrerEcoute() }
         } else if !doit && enEcoute {
             await arreterEcoute()
         }
+        dechargerSiInactif()
         publierEtat()
+    }
+
+    // MARK: - Modèles
+
+    /// VAD, diarisation et transcription (WhisperKit ou Parakeet) : plusieurs centaines de Mo
+    /// gardés seulement pendant l'écoute. Un seul chargement à la fois.
+    private func chargerModeles() async -> Bool {
+        if vad != nil && locuteurs != nil && transcripteur != nil { return true }
+        if let chargementModeles { return await chargementModeles.value }
+        let tache = Task { await self.chargerModelesMaintenant() }
+        chargementModeles = tache
+        let ok = await tache.value
+        chargementModeles = nil
+        return ok
+    }
+
+    private func chargerModelesMaintenant() async -> Bool {
+        do {
+            if vad == nil {
+                chargement = "VAD"
+                publierEtat()
+                vad = try await VadManager()
+            }
+            if locuteurs == nil {
+                chargement = "locuteurs"
+                publierEtat()
+                locuteurs = try await Locuteurs()
+            }
+            try await choisirTranscripteur()
+            chargement = nil
+            return true
+        } catch {
+            erreur = "chargement des modèles : \(error.localizedDescription)"
+            chargement = nil
+            journal(erreur!)
+            return false
+        }
+    }
+
+    /// Écoute coupée (hors wifi déclaré, pause à la main, commande vocale) et dernière parole
+    /// transcrite : les modèles sont rendus à la mémoire.
+    private func dechargerSiInactif() {
+        guard case .service = mode, !enEcoute, !politique.active, enFile == 0, chargementModeles == nil else { return }
+        guard vad != nil || locuteurs != nil || transcripteur != nil else { return }
+        vad = nil
+        locuteurs = nil
+        transcripteur = nil
+        modeleCharge = nil
+        journal("modèles de l'écoute déchargés (écoute coupée)")
     }
 
     // MARK: - Écoute
@@ -313,9 +357,9 @@ actor Moteur {
             for await bloc in flux {
                 let avant = segmenteur.enParole
                 let passages = await segmenteur.pousser(bloc)
-                if !avant && segmenteur.enParole { await self.noterDebutParole(source) }
+                if !avant && segmenteur.enParole { self.noterDebutParole(source) }
                 for passage in passages {
-                    await self.ajouterPassage(passage)
+                    self.ajouterPassage(passage)
                 }
             }
         }
@@ -326,12 +370,19 @@ actor Moteur {
     private func fermerSource(_ source: String) async {
         fluxEntree.removeValue(forKey: source)?.finish()
         if let segmenteur = segmenteurs.removeValue(forKey: source) {
-            for passage in await segmenteur.vider() { filPassages?.yield(passage) }
+            for passage in await segmenteur.vider() { ajouterPassage(passage) }
         }
     }
 
     private func ajouterPassage(_ passage: Passage) {
-        filPassages?.yield(passage)
+        guard let filPassages else { return }
+        enFile += 1
+        switch filPassages.yield(passage) {
+        case .enqueued: break
+        // Un passage abandonné par le tampon (ou la file fermée) ne sera jamais traité.
+        case .dropped, .terminated: enFile = max(0, enFile - 1)
+        @unknown default: break
+        }
     }
 
     /// Une parole commence (VAD) : sert à savoir si une phrase a été suivie d'un silence.
@@ -383,6 +434,8 @@ actor Moteur {
     private func traiterPassages(_ flux: AsyncStream<Passage>) async {
         for await passage in flux {
             await traiterPassage(passage)
+            enFile = max(0, enFile - 1)
+            dechargerSiInactif()
         }
     }
 
@@ -582,7 +635,7 @@ actor Moteur {
         let resultat = deciderAdressage(i, r)
         let latence = Date().timeIntervalSince(c.fin)
         if resultat.decision != .rien || i.forme > 0 || i.pause > 0 {
-            journal("adressage : \(resultat.decision.rawValue) (\(resultat.declencheur.rawValue), score \(arrondi(resultat.score)), \(String(format: "%.2f", latence)) s après la fin de la phrase\(i.modeleLocal == nil ? "" : ", modèle local"))")
+            journal("adressage : \(resultat.decision.rawValue) (\(resultat.declencheur.rawValue), score \(arrondi(resultat.score)), \(String(format: "%.2f", latence)) s après la fin de la phrase\(i.modeleLocal == nil ? "" : ", modèle local"), voix Romain \(i.voixRomain.map { String(format: "%.2f", $0) } ?? "inconnue"))")
         }
 
         switch resultat.decision {

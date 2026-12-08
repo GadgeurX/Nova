@@ -3,6 +3,22 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.6.0 - 2026-12-08
+
+### Mémoire
+
+- **Modèles de l'écoute déchargés quand elle est coupée** (hors wifi déclaré, pause à la main,
+  « Nova, arrête d'écouter ») : VAD, diarisation FluidAudio et transcription (WhisperKit ou
+  Parakeet) ne sont plus chargés au lancement mais au démarrage de l'écoute, et rendus à la mémoire
+  une fois la dernière parole transcrite. Reprise de l'écoute : le temps de recharger les modèles.
+- **Le modèle local n'est plus appelé que pour une phrase vraiment candidate** : voix de Romain
+  confirmée par son empreinte, aucune autre voix récente, pause présente, forme de demande déjà
+  probable. Sinon les indices rapides tranchent seuls (au mieux un doute). Le serveur de tri peut
+  donc s'endormir.
+- Serveurs llama du Mac (agents launchd, hors dépôt) : tri sur 8890 avec contexte 8192,
+  `--cache-ram 256` et mise en veille après 60 s ; embeddings sur 8891 mis en veille après 60 s.
+- Le journal local de l'adressage donne la similarité avec la voix de Romain (jamais le texte).
+
 ## 0.5.0 - 2026-12-08
 
 ### Adressage sans « Nova » (phase 6, Mac)

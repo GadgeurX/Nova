@@ -140,6 +140,33 @@ final class AdressageTests: XCTestCase {
         XCTAssertFalse(fautAppelerModele(muet, reglages))
     }
 
+    /// Le modèle garde le serveur de tri éveillé : seulement pour une phrase vraiment candidate.
+    func testLeModeleExigeRomainConfirmeUnePauseEtUneFormeProbable() {
+        var sansEmpreinte = indicesForts()
+        sansEmpreinte.voixRomain = nil
+        XCTAssertFalse(fautAppelerModele(sansEmpreinte, reglages))
+        var sansPause = indicesForts()
+        sansPause.pause = 0
+        XCTAssertFalse(fautAppelerModele(sansPause, reglages))
+        var formeFaible = indicesForts()
+        formeFaible.forme = 0.3
+        XCTAssertFalse(fautAppelerModele(formeFaible, reglages))
+        var echangeSeul = IndicesAdressage()
+        echangeSeul.voixRomain = 0.9
+        echangeSeul.echangeNova = true
+        XCTAssertFalse(fautAppelerModele(echangeSeul, reglages))
+    }
+
+    func testSansModeleUneQuestionDeRomainResteUneCarte() {
+        var i = indicesForts()
+        i.modeleLocal = nil
+        i.voixRomain = nil
+        XCTAssertEqual(deciderAdressage(i, reglages).decision, .carte)
+        var autre = IndicesAdressage()
+        autre.voixRomain = 0.9
+        XCTAssertEqual(deciderAdressage(autre, reglages).decision, .rien)
+    }
+
     func testLesReglagesDuPCSontLus() {
         let r = ReglagesAdressage(json: ["seuil_parler": 0.8, "seuil_carte": 0.3, "silence_attente_ms": 900, "declencheur_explicite": false, "inconnu": "x"])
         XCTAssertEqual(r.seuilParler, 0.8)
