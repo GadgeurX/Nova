@@ -487,6 +487,11 @@ export const fr: TranslationStructure = {
       childrenTitle: "Toujours suivies",
       continueAction: "Continuer",
     },
+    unread: {
+      newMessages: "Nouveaux messages",
+      surveillant: "Surveillant",
+      unreadCount: ({ count }: { count: number }) => count === 1 ? "1 nouveau message" : `${count} nouveaux messages`,
+    },
   },
     settingsKeyboard: {
         title: 'Raccourcis clavier',

@@ -24,6 +24,8 @@ export type SessionHeaderIconWithCountProps = Readonly<{
     count: number;
     /** Defaults to the accent colour; an attention-seeking count can pass the error colour. */
     badgeColor?: string;
+    /** With no count to show: a plain dot, for "something new" when the number is not known. */
+    dot?: boolean;
 }>;
 
 export const SessionHeaderIconWithCount = React.memo((props: SessionHeaderIconWithCountProps) => {
@@ -32,6 +34,20 @@ export const SessionHeaderIconWithCount = React.memo((props: SessionHeaderIconWi
     return (
         <View style={{ position: 'relative', alignItems: 'center', justifyContent: 'center' }}>
             {props.children}
+            {props.count <= 0 && props.dot ? (
+                <View
+                    pointerEvents="none"
+                    style={{
+                        position: 'absolute',
+                        top: -2,
+                        right: -4,
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: props.badgeColor ?? theme.colors.accent.blue,
+                    }}
+                />
+            ) : null}
             {props.count > 0 ? (
                 <View
                     pointerEvents="none"

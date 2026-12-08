@@ -6,18 +6,12 @@ import {
   waitForTurnFinalAssistantText,
 } from '@/voice/runtime/waitForNextAssistantTextMessage';
 import { novaSpeechDiag } from './fred/novaAppleSpeech';
+import { isNovaSurveillantMessage } from './novaSurveillantMessage';
 
 /**
- * Nova: messages written into the Nova session by the PC surveillant when a child session ends its
- * turn or waits for a permission. Nova answers them on its own, with no voice turn from this device;
- * that answer is the result Monsieur is waiting for, so its spoken line is read too.
+ * Nova: the surveillant messages (see novaSurveillantMessage) are answered by Nova on its own, with no
+ * voice turn from this device; that answer is the result Monsieur is waiting for, so its spoken line is read too.
  */
-export const NOVA_SURVEILLANT_PREFIX = '[Surveillant Nova]';
-
-export function isNovaSurveillantMessage(message: Message | undefined): boolean {
-  return message?.kind === 'user-text' && String(message.text ?? '').trimStart().startsWith(NOVA_SURVEILLANT_PREFIX);
-}
-
 type Speak = (sessionId: string, reply: string) => Promise<void>;
 
 let active: { sessionId: string; stop: () => void } | null = null;

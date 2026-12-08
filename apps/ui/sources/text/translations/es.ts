@@ -671,6 +671,11 @@ export const es: TranslationStructure = {
       childrenTitle: "Aún en seguimiento",
       continueAction: "Continuar",
     },
+    unread: {
+      newMessages: "Mensajes nuevos",
+      surveillant: "Supervisor",
+      unreadCount: ({ count }: { count: number }) => count === 1 ? "1 mensaje nuevo" : `${count} mensajes nuevos`,
+    },
   },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',

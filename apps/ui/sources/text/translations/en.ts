@@ -485,6 +485,11 @@ export const en = {
       childrenTitle: "Still followed",
       continueAction: "Continue",
     },
+    unread: {
+      newMessages: "New messages",
+      surveillant: "Monitor",
+      unreadCount: ({ count }: { count: number }) => count === 1 ? "1 new message" : `${count} new messages`,
+    },
   },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',

@@ -654,6 +654,11 @@ export const ja: TranslationStructure = {
       childrenTitle: "引き続き追跡中",
       continueAction: "続ける",
     },
+    unread: {
+      newMessages: "新しいメッセージ",
+      surveillant: "監視",
+      unreadCount: ({ count }: { count: number }) => count === 1 ? "新しいメッセージ 1 件" : `新しいメッセージ ${count} 件`,
+    },
   },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',

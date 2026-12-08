@@ -669,6 +669,11 @@ export const zhHans: TranslationStructure = {
       childrenTitle: "仍在跟进",
       continueAction: "继续",
     },
+    unread: {
+      newMessages: "新消息",
+      surveillant: "监控",
+      unreadCount: ({ count }: { count: number }) => count === 1 ? "1 条新消息" : `${count} 条新消息`,
+    },
   },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',

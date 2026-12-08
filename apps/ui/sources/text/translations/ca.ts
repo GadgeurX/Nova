@@ -661,6 +661,11 @@ export const ca: TranslationStructure = {
       childrenTitle: "Encara en seguiment",
       continueAction: "Continua",
     },
+    unread: {
+      newMessages: "Missatges nous",
+      surveillant: "Supervisor",
+      unreadCount: ({ count }: { count: number }) => count === 1 ? "1 missatge nou" : `${count} missatges nous`,
+    },
   },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',

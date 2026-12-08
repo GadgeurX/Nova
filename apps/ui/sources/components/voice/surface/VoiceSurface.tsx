@@ -48,6 +48,9 @@ import { Icon } from '@/components/ui/icons/Icon';
 import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
 import { readNovaConversationSessionId } from '@/nova/releve/novaConversationSession';
 import { useNovaReleveAction } from '@/nova/releve/useNovaReleveAction';
+import { useNovaConversationUnreadBadge } from '@/nova/unread/useNovaConversationUnread';
+import { readNovaConversationUnreadSummary } from '@/nova/unread/novaConversationUnread';
+import { SessionHeaderIconWithCount } from '@/components/sessions/actions/SessionHeaderIconWithCount';
 import { stopReadAloud, useIsReadAloudActive } from '@/voice/local/readAloudState';
 import type { VoiceSettings } from '@/sync/domains/settings/voiceSettings';
 import type { VoiceSessionStatus } from '@/voice/session/types';
@@ -186,6 +189,8 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
     ? readNovaConversationSessionId(voice)
     : null;
   const novaReleve = useNovaReleveAction(novaConversationSessionId);
+  // Nova: what came in the conversation since it was last on screen or read aloud.
+  const novaUnreadBadge = useNovaConversationUnreadBadge(novaReadableConversationEnabled ? novaReadableConversationSessionId : null);
   const fallbackOpenConversationControlSessionId = React.useMemo(() => {
     return controlSessionCandidates[0] ?? null;
   }, [controlSessionCandidates]);
@@ -366,7 +371,7 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
           {!props.readingAloud && novaReadableConversationEnabled ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t('common.open')}
+              accessibilityLabel={typeof novaUnreadBadge === 'number' ? `${t('common.open')}, ${t('nova.unread.unreadCount', { count: novaUnreadBadge })}` : t('common.open')}
               onPress={() => {
                 // Reading only: no binding, no microphone, no agent start. Right after launch the
                 // session list may not hold the voice conversation yet: load it once, then open it
@@ -378,12 +383,17 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
                     id = findLatestVoiceConversationSessionId(storage.getState());
                   }
                   if (!id) id = await ensureVoiceConversationSessionForVoiceHome();
-                  await navigateToSession(id);
+                  // Opens at what is new, if anything ("Nouveaux messages").
+                  const jumpSeq = readNovaConversationUnreadSummary(storage.getState(), id)?.firstUnreadSeq ?? null;
+                  await navigateToSession(id, jumpSeq !== null ? { query: { jumpSeq } } : undefined);
                 })(), { tag: 'VoiceSurface.openLastConversation' });
               }}
               style={({ pressed }) => [{ opacity: pressed ? 0.72 : 1 }, styles.iconAction as any]}
+              testID="nova-voice-conversation-open"
             >
-              <Icon name="chat-circle-dots" size={16} color={theme.colors.text.secondary} />
+              <SessionHeaderIconWithCount count={typeof novaUnreadBadge === 'number' ? novaUnreadBadge : 0} dot={novaUnreadBadge === true}>
+                <Icon name="chat-circle-dots" size={16} color={theme.colors.text.secondary} />
+              </SessionHeaderIconWithCount>
             </Pressable>
           ) : null}
 

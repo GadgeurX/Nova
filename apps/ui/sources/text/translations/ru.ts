@@ -686,6 +686,11 @@ export const ru: TranslationStructure = {
       childrenTitle: "По-прежнему отслеживаются",
       continueAction: "Продолжить",
     },
+    unread: {
+      newMessages: "Новые сообщения",
+      surveillant: "Наблюдатель",
+      unreadCount: ({ count }: { count: number }) => count === 1 ? "1 новое сообщение" : `Новых сообщений: ${count}`,
+    },
   },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',

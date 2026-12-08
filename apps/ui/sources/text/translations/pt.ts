@@ -720,6 +720,11 @@ export const pt: TranslationStructure = {
       childrenTitle: "Ainda acompanhadas",
       continueAction: "Continuar",
     },
+    unread: {
+      newMessages: "Novas mensagens",
+      surveillant: "Supervisor",
+      unreadCount: ({ count }: { count: number }) => count === 1 ? "1 nova mensagem" : `${count} novas mensagens`,
+    },
   },
     settingsKeyboard: {
         title: 'Keyboard shortcuts',
