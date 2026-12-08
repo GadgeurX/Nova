@@ -84,6 +84,9 @@ case "--fichier":
             if copie.auteur.vecteur != nil { copie.auteur.vecteur = "<\(copie.auteur.vecteur!.count) car. base64>" }
             print(String(data: try! encodeur.encode(copie), encoding: .utf8)!)
         }
+        for d in await moteur.decisionsTest {
+            print("adressage : " + String(data: try! JSONSerialization.data(withJSONObject: d, options: [.sortedKeys]), encoding: .utf8)!)
+        }
         print("traitement \(String(format: "%.1f", duree)) s, modèle \(await moteur.nomModele()), rtf moyen \(String(format: "%.3f", await moteur.latenceMoyenne())), envoyé au PC : \(envoye) \(erreurEnvoi ?? "")")
     }
 

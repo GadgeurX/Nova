@@ -62,13 +62,17 @@ public struct Evenement: Codable, Equatable {
         public var dictee: Bool
         public var modele_stt: String
         public var pendant_voix_nova: Bool?
+        /// La voix de Nova elle-même (pendant sa lecture et 600 ms après, ou phrase faite de ses
+        /// mots) : le PC l'ignore.
+        public var voix_nova: Bool?
         public var duree_transcription_ms: Int?
         public var test: Bool?
 
-        public init(dictee: Bool, modele_stt: String, pendant_voix_nova: Bool? = nil, duree_transcription_ms: Int? = nil, test: Bool? = nil) {
+        public init(dictee: Bool, modele_stt: String, pendant_voix_nova: Bool? = nil, voix_nova: Bool? = nil, duree_transcription_ms: Int? = nil, test: Bool? = nil) {
             self.dictee = dictee
             self.modele_stt = modele_stt
             self.pendant_voix_nova = pendant_voix_nova
+            self.voix_nova = voix_nova
             self.duree_transcription_ms = duree_transcription_ms
             self.test = test
         }

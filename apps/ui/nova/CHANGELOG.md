@@ -3,6 +3,41 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.5.0 - 2026-12-08
+
+### Adressage sans « Nova » (phase 6, Mac)
+
+- **Chaque phrase de Romain captée par l'écoute est classée en local** : `parler` (sûr : elle part
+  à la conversation Nova comme une dictée, et la ligne 🔊 de la réponse est lue à voix haute),
+  `carte` (doute : carte silencieuse « Vous me parliez ? » avec la phrase, boutons « Répondre » et
+  « Ignorer », jamais de son), ou `rien`. En cas de doute, Nova affiche, il ne parle pas.
+- **Indices combinés en un score de 0 à 1** : qui parle (empreinte FluidAudio du tour comparée à
+  celle de Romain, `GET /v1/mac/romain`), autre voix active dans les secondes précédentes (fait
+  fortement baisser le score), forme de question ou de demande, pause qui attend une réponse,
+  échange en cours avec Nova, contenu jugé par le modèle local du Mac (llama-server, réponse JSON
+  contrainte, appelé seulement si les indices rapides ne tranchent pas), scène (`reunion`, `appel`,
+  `media` ou son système : au mieux une carte sauf score très haut). Aucun token distant.
+- **Sans empreinte de Romain** (404 du PC) : locuteur incertain, donc au mieux une carte.
+- **« Nova » reste un déclencheur explicite** : vocatif en début ou en fin de phrase (variantes de
+  transcription comprises, « no va », « dis Nova »...). Dit par une voix qui n'est pas celle de
+  Romain, ou venant du son d'un appel, il ne donne qu'une carte. « Nova, arrête d'écouter » marche
+  toujours.
+- **Seuils réglables** depuis le PC (`adressage` dans `GET /v1/mac/reglages`, relus toutes les
+  10 minutes) ; empreinte de Romain relue au même rythme.
+- **Journal** : chaque `parler` et `carte`, et chaque `rien` qui avait une forme de demande ou une
+  pause, part par lots au PC (`POST /v1/adressage`) avec ses indices et sa latence. Les boutons de
+  la carte envoient le retour de Romain (`/cerveau/adressage/<id>/oui` ou `/non`) ; « Répondre »
+  envoie aussi la phrase à Nova.
+- **La voix de Nova n'est jamais prise pour une parole** : pendant sa lecture et 600 ms après, les
+  segments du micro partent avec `meta.voix_nova: true` (le PC les ignore) et ne sont jamais
+  classés ; second filet, une phrase faite à 80 % des mots que Nova vient de dire est marquée de même.
+- **Dictées marquées de façon fiable** : la dictée et la voix de Nova sont gardées comme plages de
+  temps et chaque tour est jugé sur le moment où il a été dit, plus sur celui où il est transcrit
+  (un retard de transcription pouvait faire perdre la marque `dictee`). Une dictée envoie son
+  empreinte dès 1 s de parole (1,5 s avant). Le journal de l'écoute note le début et la fin de
+  chaque dictée. Mode test : `NOVA_SANS_PC=1 nova-ecoute --fichier <audio>` affiche les décisions
+  sans trousseau ni envoi.
+
 ## 0.4.0 - 2026-12-07
 
 ### Exécuteur d'actions (phase 4, Mac)

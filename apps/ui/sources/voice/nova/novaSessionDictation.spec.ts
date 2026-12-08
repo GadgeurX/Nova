@@ -97,6 +97,24 @@ describe('novaSessionDictation', () => {
     expect(getNovaSessionDictationState()).toEqual({ sessionId: null, phase: 'idle' });
   });
 
+  it('sends a sentence the ambient listening addressed to Nova once, without opening the microphone', async () => {
+    const { sendNovaAmbientTurn, getNovaSessionDictationState } = await import('./novaSessionDictation');
+    await sendNovaAmbientTurn('nova', 'Quel temps fera-t-il demain ?');
+    expect(startNovaAppleSpeech).not.toHaveBeenCalled();
+    expect(submitMessage).toHaveBeenCalledTimes(1);
+    expect((submitMessage.mock.calls[0] as unknown[])[0]).toBe('nova');
+    expect(getNovaSessionDictationState()).toEqual({ sessionId: null, phase: 'idle' });
+  });
+
+  it('never sends an ambient sentence over a dictation that is listening', async () => {
+    startNovaAppleSpeech.mockImplementation(async () => ({ finish: vi.fn(), cancel: vi.fn() }));
+    const { sendNovaAmbientTurn, toggleNovaSessionDictation, stopNovaSessionDictation } = await import('./novaSessionDictation');
+    await toggleNovaSessionDictation('nova');
+    await sendNovaAmbientTurn('nova', 'Quel temps fera-t-il demain ?');
+    expect(submitMessage).not.toHaveBeenCalled();
+    stopNovaSessionDictation();
+  });
+
   it('ends a running voice assistant before using the microphone', async () => {
     localVoiceSessionId = '__voice_agent__';
     startNovaAppleSpeech.mockImplementation(async () => ({ finish: vi.fn(), cancel: vi.fn() }));

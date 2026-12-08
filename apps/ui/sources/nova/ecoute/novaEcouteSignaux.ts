@@ -1,5 +1,14 @@
-import { isTauriDesktop, invokeTauri } from '@/utils/platform/tauri';
-import { getNovaSessionDictationState, subscribeNovaSessionDictationState, type NovaSessionDictationPhase } from '@/voice/nova/novaSessionDictation';
+import { readNovaConversationSessionId } from '@/nova/releve/novaConversationSession';
+import { storage } from '@/sync/domains/state/storage';
+import { isTauriDesktop, invokeTauri, listenTauriEvent } from '@/utils/platform/tauri';
+import { getLocalVoiceState } from '@/voice/local/localVoiceState';
+import { novaSpeechDiag } from '@/voice/nova/fred/novaAppleSpeech';
+import {
+  getNovaSessionDictationState,
+  sendNovaAmbientTurn,
+  subscribeNovaSessionDictationState,
+  type NovaSessionDictationPhase,
+} from '@/voice/nova/novaSessionDictation';
 import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { useVoiceSessionStore } from '@/voice/session/voiceSessionStore';
 import type { VoiceSessionMode } from '@/voice/session/types';
@@ -68,15 +77,44 @@ export function signalerLectureNova(active: boolean, texte?: string): void {
   observerMaintenant();
 }
 
+/**
+ * Une phrase que l'écoute ambiante a jugée adressée à Nova (sûr, ou « Répondre » sur une carte) :
+ * elle part à la conversation Nova comme une dictée, et la réponse est lue. Rien si l'assistant
+ * vocal tourne déjà : il écoute lui-même.
+ */
+export async function parlerANovaDepuisEcoute(texte: string): Promise<void> {
+  const sessionId = readNovaConversationSessionId(storage.getState().settings?.voice);
+  if (!sessionId) {
+    novaSpeechDiag('ambient listening: no Nova conversation, sentence not sent');
+    return;
+  }
+  if (getLocalVoiceState().sessionId) {
+    novaSpeechDiag('ambient listening: the voice assistant is on, sentence not sent');
+    return;
+  }
+  await sendNovaAmbientTurn(sessionId, texte);
+}
+
 /** Branche les signaux (fenêtre principale d'une build Nova sur Mac). Rend la fonction de fin. */
 export function demarrerSignauxEcoute(): () => void {
   if (!isNovaVoiceBuild() || !isTauriDesktop() || signaux) return () => undefined;
   signaux = createSignauxEcoute((signal) => {
     void invokeTauri('nova_ecoute_signal', { signal }).catch(() => undefined);
   });
+  let fini = false;
+  let finParler: (() => void) | null = null;
+  void listenTauriEvent<Readonly<{ texte?: string }>>('nova-ecoute-parler', (evenement) => {
+    const texte = evenement?.texte?.trim();
+    if (texte) void parlerANovaDepuisEcoute(texte).catch(() => undefined);
+  }).then((fin) => {
+    if (fini) fin();
+    else finParler = fin;
+  });
   const fins = [useVoiceSessionStore.subscribe(observerMaintenant), subscribeNovaSessionDictationState(observerMaintenant)];
   observerMaintenant();
   return () => {
+    fini = true;
+    finParler?.();
     fins.forEach((fin) => fin());
     signaux = null;
   };

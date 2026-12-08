@@ -12,11 +12,24 @@ actor Moteur {
     private var reglages = Reglages()
     private let reglagesLocaux = lireReglagesLocaux()
     private var reunion: String?
-    private var dictee = false
-    private var dicteeFin = Date.distantPast
-    private var novaParle = false
-    private var novaFin = Date.distantPast
+    /// Dictées vers Nova et lectures de la voix de Nova, gardées comme plages de temps : un tour est
+    /// jugé sur le moment où il a été dit, même s'il est transcrit plus tard.
+    private var plagesDictee = Plages()
+    private var plagesNova = Plages()
     private var voixNova: [(Date, String)] = []
+
+    // Adressage : la phrase s'adresse-t-elle à Nova ?
+    private var cerveau: Cerveau?
+    private let modeleLocal = ModeleLocal()
+    private var empreinteRomain: [Float]?
+    private var debutsParole: [String: [Date]] = [:]
+    private var lignesRecentes: [(date: Date, qui: String, texte: String)] = []
+    private var voixAnonymes: [String: String] = [:]
+    private var dernierParler = Date.distantPast
+    private var cartes: [String: String] = [:]
+    private var lotAdressage: [[String: Any]] = []
+    private(set) var decisionsTest: [[String: Any]] = []
+    private var tachesTest: [Task<Void, Never>] = []
 
     private var vad: VadManager?
     private var transcripteur: Transcripteur?
@@ -38,7 +51,7 @@ actor Moteur {
 
     private var filSource = ""
     private var compteur = 0
-    private var historique: [(fin: Date, locuteur: String, duree: Double)] = []
+    private var historique: [(fin: Date, locuteur: String, duree: Double, romain: Bool?, voixNova: Bool)] = []
     private var voixVues: [String: Int] = [:]
     private var finPassagePrecedent: [String: Date] = [:]
     private var paroleContinue: [String: Double] = [:]
@@ -55,8 +68,11 @@ actor Moteur {
     func demarrer() async {
         // Le trousseau peut être momentanément illisible (session verrouillée, demande d'accès en
         // attente) : on réessaie toutes les 30 s au lieu de rester inerte jusqu'au prochain lancement.
-        var jetonLu = lireJetonTrousseau()
-        while jetonLu == nil {
+        // Mode test sans PC (`NOVA_SANS_PC=1`) : ni trousseau, ni envoi ; la chaîne locale seule.
+        var sansPC = false
+        if case .test = mode { sansPC = ProcessInfo.processInfo.environment["NOVA_SANS_PC"] == "1" }
+        var jetonLu = sansPC ? nil : lireJetonTrousseau()
+        while jetonLu == nil && !sansPC {
             if case .test = mode { break }
             erreur = "jeton illisible dans le trousseau (service \(serviceTrousseau)), nouvel essai dans 30 s"
             chargement = nil
@@ -64,20 +80,23 @@ actor Moteur {
             try? await Task.sleep(nanoseconds: 30 * 1_000_000_000)
             jetonLu = lireJetonTrousseau()
         }
-        guard let jeton = jetonLu else {
+        if jetonLu == nil && !sansPC {
             erreur = "jeton absent du trousseau (service \(serviceTrousseau))"
             publierEtat()
             return
         }
         erreur = nil
-        let cerveau = Cerveau(jeton: jeton)
-        do {
-            let dossier = dossierModeles.deletingLastPathComponent()
-            expediteur = Expediteur(file: try FileEnvoi(chemin: dossier.appendingPathComponent("ecoute-file.db")), cerveau: cerveau)
-        } catch {
-            erreur = "file d'attente : \(error.localizedDescription)"
+        if let jeton = jetonLu {
+            let cerveau = Cerveau(jeton: jeton)
+            self.cerveau = cerveau
+            do {
+                let dossier = dossierModeles.deletingLastPathComponent()
+                expediteur = Expediteur(file: try FileEnvoi(chemin: dossier.appendingPathComponent("ecoute-file.db")), cerveau: cerveau)
+            } catch {
+                erreur = "file d'attente : \(error.localizedDescription)"
+            }
+            await lireReglages(cerveau)
         }
-        await lireReglages(cerveau)
         publierEtat()
         do {
             chargement = "VAD"
@@ -96,7 +115,7 @@ actor Moteur {
         let (flux, continuation) = AsyncStream<Passage>.makeStream(bufferingPolicy: .bufferingNewest(400))
         filPassages = continuation
         Task { await self.traiterPassages(flux) }
-        if case .service = mode {
+        if case .service = mode, let cerveau {
             Task { await self.boucleReglages(cerveau) }
             Task { await self.boucleEnvoi() }
             Task { await self.boucleAppel() }
@@ -112,6 +131,15 @@ actor Moteur {
             transcripteur?.changerConsigne(reglages.consigneWhisper)
         } catch {
             journal("réglages du PC illisibles : \(error.localizedDescription)")
+        }
+        do {
+            let empreinte = try await cerveau.empreinteRomain()
+            if (empreinte == nil) != (empreinteRomain == nil) {
+                journal(empreinte == nil ? "empreinte de Romain absente du PC : locuteur incertain" : "empreinte de Romain reçue (\(empreinte!.count) valeurs)")
+            }
+            empreinteRomain = empreinte
+        } catch {
+            journal("empreinte de Romain illisible : \(error.localizedDescription)")
         }
     }
 
@@ -130,6 +158,19 @@ actor Moteur {
                 await expediteur.vider()
                 publierEtat()
             }
+            await envoyerJournalAdressage()
+        }
+    }
+
+    /// Les décisions partent par lots ; un lot refusé reste en mémoire pour le passage suivant.
+    private func envoyerJournalAdressage() async {
+        guard !lotAdressage.isEmpty, let cerveau else { return }
+        let lot = lotAdressage
+        do {
+            try await cerveau.envoyerAdressage(lot)
+            lotAdressage.removeFirst(min(lot.count, lotAdressage.count))
+        } catch {
+            journal("journal d'adressage non envoyé (\(lot.count) décisions) : \(error.localizedDescription)")
         }
     }
 
@@ -185,13 +226,20 @@ actor Moteur {
         case .activer(let valeur):
             politique.activer(valeur)
         case .dictee(let active):
-            if dictee && !active { dicteeFin = Date() }
-            dictee = active
+            if active { plagesDictee.ouvrir(Date()) } else { plagesDictee.fermer(Date()) }
+            plagesDictee.oublierAvant(Date().addingTimeInterval(-600))
+            journal(active ? "dictée vers Nova : début" : "dictée vers Nova : fin")
         case .novaParle(let active, let texte):
-            if novaParle && !active { novaFin = Date() }
-            novaParle = active
-            if let texte, !texte.isEmpty { voixNova.append((Date(), texte)) }
+            if active { plagesNova.ouvrir(Date()) } else { plagesNova.fermer(Date()) }
+            plagesNova.oublierAvant(Date().addingTimeInterval(-600))
+            if let texte, !texte.isEmpty {
+                voixNova.append((Date(), texte))
+                ajouterLigne(qui: "Nova", texte: texte)
+            }
             voixNova.removeAll { Date().timeIntervalSince($0.0) > 120 }
+        case .adressageRetour(let id, let oui):
+            await retourCarte(id: id, oui: oui)
+            return
         case .etat:
             break
         case .quitter:
@@ -220,6 +268,8 @@ actor Moteur {
         compteur = 0
         historique.removeAll()
         voixVues.removeAll()
+        voixAnonymes.removeAll()
+        lignesRecentes.removeAll()
         locuteurs?.oublier()
     }
 
@@ -261,7 +311,10 @@ actor Moteur {
         segmenteurs[source] = segmenteur
         Task {
             for await bloc in flux {
-                for passage in await segmenteur.pousser(bloc) {
+                let avant = segmenteur.enParole
+                let passages = await segmenteur.pousser(bloc)
+                if !avant && segmenteur.enParole { await self.noterDebutParole(source) }
+                for passage in passages {
                     await self.ajouterPassage(passage)
                 }
             }
@@ -279,6 +332,12 @@ actor Moteur {
 
     private func ajouterPassage(_ passage: Passage) {
         filPassages?.yield(passage)
+    }
+
+    /// Une parole commence (VAD) : sert à savoir si une phrase a été suivie d'un silence.
+    private func noterDebutParole(_ source: String, _ date: Date = Date()) {
+        debutsParole[source, default: []].append(date)
+        debutsParole[source]!.removeAll { date.timeIntervalSince($0) > 120 }
     }
 
     private func boucleAppel() async {
@@ -329,8 +388,6 @@ actor Moteur {
 
     func traiterPassage(_ passage: Passage) async {
         guard let transcripteur else { return }
-        let estDictee = passage.source == "micro" && (dictee || Date().timeIntervalSince(dicteeFin) < 1.5)
-        let pendantNova = passage.source == "micro" && (novaParle || Date().timeIntervalSince(novaFin) < 1.5)
 
         // Débit continu : passages qui s'enchaînent sans vraie pause.
         let ecart = finPassagePrecedent[passage.source].map { passage.debut.timeIntervalSince($0) } ?? 99
@@ -340,7 +397,7 @@ actor Moteur {
         var tours = locuteurs?.tours(passage.audio) ?? []
         if tours.isEmpty { tours = [Tour(debut: 0, fin: passage.audio.count, locuteur: "S?")] }
         var evenements: [Evenement] = []
-        for tour in tours {
+        for (index, tour) in tours.enumerated() {
             let audio = Array(passage.audio[tour.debut..<tour.fin])
             let duree = Double(audio.count) / frequence
             guard duree >= 0.4 else { continue }
@@ -361,21 +418,36 @@ actor Moteur {
                 Task { await self.appliquerPolitique() }
                 return
             }
-            if pendantNova && !estDictee {
-                let dit = voixNova.filter { Date().timeIntervalSince($0.0) < 60 }.map(\.1).joined(separator: " ")
-                if estEchoDeNova(texte, voixNova: dit) {
-                    jetes += 1
-                    continue
-                }
+            // Dictée et voix de Nova jugées sur le moment où le tour a été dit.
+            let debutTour = passage.debut.addingTimeInterval(Double(tour.debut) / frequence)
+            let maintenant = passage.debut.addingTimeInterval(Double(tour.fin) / frequence)
+            let surMicro = passage.source == "micro"
+            let estDictee = surMicro && plagesDictee.chevauche(debutTour, maintenant, marge: 0.5)
+            let pendantNova = surMicro && !estDictee && plagesNova.chevauche(debutTour, maintenant, marge: 0.6)
+            let dit = voixNova.filter { Date().timeIntervalSince($0.0) < 120 }.map(\.1).joined(separator: " ")
+            if pendantNova && estEchoDeNova(texte, voixNova: dit) {
+                jetes += 1
+                continue
             }
+            let motsDeNova = surMicro && !estDictee && estVoixNovaParRecouvrement(texte, dernierTexteNova: dit)
+            let estVoixNova = pendantNova || motsDeNova
             let inventee = estHallucination(texte, duree: duree)
                 || (mots(texte).count >= 4 && partDansVoixNova(texte, voixNova: reglages.consigneWhisper) >= 0.8)
 
             let analyse = sons.analyser(audio[...])
-            let vecteur = duree >= 1.5 ? locuteurs?.empreinte(audio[...]) : nil
+            // Empreinte : pour le PC à partir de 1,5 s (1 s pour une dictée, qui construit celle de
+            // Romain) ; pour l'adressage à partir de 1 s dès que celle de Romain est connue.
+            let besoinEmpreinte = duree >= 1.5 || (duree >= 1.0 && (estDictee || (empreinteRomain != nil && !estVoixNova)))
+            let empreinteTour = besoinEmpreinte ? locuteurs?.empreinte(audio[...]) : nil
+            let vecteur = duree >= 1.5 || estDictee ? empreinteTour : nil
             let ref = passage.source == "systeme" ? "\(tour.locuteur)-sys" : tour.locuteur
-            let maintenant = passage.debut.addingTimeInterval(Double(tour.fin) / frequence)
-            historique.append((maintenant, ref, duree))
+            let voixRomain = passage.source == "systeme" ? nil : empreinteTour.flatMap { e in empreinteRomain.flatMap { cosinus(e, $0) } }
+            let romain: Bool? = estDictee ? true : passage.source == "systeme" ? false : voixRomain.map { $0 >= reglages.adressage.voixRomainMin }
+            let autreVoix = historique.contains { e in
+                maintenant.timeIntervalSince(e.fin) <= reglages.adressage.interlocuteurActifS && !e.voixNova
+                    && (e.romain == false || (e.romain == nil && e.locuteur != ref))
+            }
+            historique.append((maintenant, ref, duree, romain, estVoixNova))
             historique.removeAll { maintenant.timeIntervalSince($0.fin) > 120 }
             voixVues[ref, default: 0] += 1
 
@@ -411,12 +483,13 @@ actor Moteur {
             if reunion != nil { etiquettes.ajouter("calendrier", "reunion") }
             if estDictee { etiquettes.ajouter("dictee", "oui") }
             if pendantNova { etiquettes.ajouter("voix_nova", "pendant") }
+            if motsDeNova { etiquettes.ajouter("voix_nova", "mots") }
             for son in analyse.marquants { etiquettes.ajouter("son", son) }
             etiquettes.ajouter("alimentation", surBatterie() ? "batterie" : "secteur")
             if case .test = mode { etiquettes.ajouter("test", "fichier") }
 
             compteur += 1
-            let debutTour = passage.debut.addingTimeInterval(Double(tour.debut) / frequence)
+            let sourceId = "\(filSource)-\(compteur)"
             var sonsJSON = ["musique": arrondi(analyse.musique), "rires": arrondi(analyse.rires)]
             if analyse.applaudissements > 0.05 { sonsJSON["applaudissements"] = arrondi(analyse.applaudissements) }
             if analyse.foule > 0.05 { sonsJSON["foule"] = arrondi(analyse.foule) }
@@ -424,7 +497,7 @@ actor Moteur {
             if case .test = mode { estTest = true }
             evenements.append(Evenement(
                 source: passage.source,
-                source_id: "\(filSource)-\(compteur)",
+                source_id: sourceId,
                 fil_source: filSource,
                 debut: dateISO(debutTour),
                 fin: dateISO(maintenant),
@@ -440,13 +513,155 @@ actor Moteur {
                     alimentation: surBatterie() ? "batterie" : "secteur"
                 ),
                 etiquettes: etiquettes.liste,
-                meta: .init(dictee: estDictee, modele_stt: transcription.modele, pendant_voix_nova: pendantNova ? true : nil, duree_transcription_ms: Int(latence * 1000), test: estTest ? true : nil)
+                meta: .init(dictee: estDictee, modele_stt: transcription.modele, pendant_voix_nova: pendantNova ? true : nil, voix_nova: estVoixNova ? true : nil, duree_transcription_ms: Int(latence * 1000), test: estTest ? true : nil)
             ))
+
+            // Adressage : jamais la voix de Nova, jamais une invention de la transcription ; une
+            // dictée est déjà adressée à Nova.
+            if !inventee && !estVoixNova {
+                let contexte = lignesContexte()
+                ajouterLigne(qui: romain == true ? "Romain" : nomAnonyme(ref), texte: texte)
+                if !estDictee {
+                    let candidat = Candidat(
+                        id: "adr-\(sourceId)", sourceId: sourceId, texte: texte, debut: debutTour, fin: maintenant,
+                        source: passage.source, scene: scene.valeur, voixRomain: voixRomain, autreVoix: autreVoix,
+                        dernierDuPassage: index == tours.count - 1 && !passage.coupe, contexte: contexte
+                    )
+                    let tache = Task { await self.trancherAdressage(candidat) }
+                    if case .test = mode { tachesTest.append(tache) }
+                }
+            }
         }
         guard !evenements.isEmpty else { return }
         if case .test = mode { evenementsTest.append(contentsOf: evenements) }
         await expediteur?.ajouter(evenements)
         publierEtat()
+    }
+
+    // MARK: - Adressage
+
+    private struct Candidat {
+        let id: String
+        let sourceId: String
+        let texte: String
+        let debut: Date
+        let fin: Date
+        let source: String
+        let scene: String
+        let voixRomain: Double?
+        let autreVoix: Bool
+        /// Dernier tour de son passage : seul lui peut être suivi d'un silence.
+        let dernierDuPassage: Bool
+        let contexte: [String]
+    }
+
+    /// Attend la fin du silence qui suit la phrase, demande l'avis du modèle local si les indices
+    /// rapides ne tranchent pas, décide, puis agit : la phrase part à Nova (`parler`) ou une carte
+    /// silencieuse s'affiche (`carte`).
+    private func trancherAdressage(_ c: Candidat) async {
+        let r = reglages.adressage
+        let echeance = c.fin.addingTimeInterval(r.silenceAttenteMs / 1000)
+        if case .service = mode, echeance.timeIntervalSinceNow > 0 {
+            try? await Task.sleep(nanoseconds: UInt64(echeance.timeIntervalSinceNow * 1_000_000_000))
+        }
+        var i = IndicesAdressage()
+        i.voixRomain = c.voixRomain
+        i.autreVoix = c.autreVoix
+        i.forme = formeDemande(c.texte)
+        let reprise = (debutsParole[c.source] ?? []).contains { $0 > c.fin && $0 <= echeance }
+        i.pause = c.dernierDuPassage && !reprise ? 1 : 0
+        let dernierNova = max(plagesNova.derniereFin(maintenant: Date()) ?? .distantPast, dernierParler)
+        i.echangeNova = c.debut.timeIntervalSince(dernierNova) <= r.echangeNovaS
+        i.scene = c.scene
+        i.sourceSysteme = c.source == "systeme"
+        i.explicite = estVocatifNova(c.texte)
+        if fautAppelerModele(i, r), let avis = await modeleLocal.juger(phrase: c.texte, contexte: c.contexte) {
+            i.forme = avis.demande
+            i.modeleLocal = avis.pourAssistant
+        }
+        let resultat = deciderAdressage(i, r)
+        let latence = Date().timeIntervalSince(c.fin)
+        if resultat.decision != .rien || i.forme > 0 || i.pause > 0 {
+            journal("adressage : \(resultat.decision.rawValue) (\(resultat.declencheur.rawValue), score \(arrondi(resultat.score)), \(String(format: "%.2f", latence)) s après la fin de la phrase\(i.modeleLocal == nil ? "" : ", modèle local"))")
+        }
+
+        switch resultat.decision {
+        case .parler:
+            envoyerANova(id: c.id, texte: c.texte)
+        case .carte:
+            // Une seule carte à l'écran : la nouvelle remplace l'ancienne.
+            cartes = [c.id: c.texte]
+            if case .service = mode {
+                emettre(["type": "adressage", "action": "carte", "id": c.id, "texte": c.texte])
+            }
+        case .rien:
+            break
+        }
+
+        guard resultat.decision != .rien || i.forme > 0 || i.pause > 0 else { return }
+        let decision: [String: Any] = [
+            "id": c.id,
+            "le": dateISO(Date()),
+            "source_id": c.sourceId,
+            "texte": c.texte,
+            "decision": resultat.decision.rawValue,
+            "score": arrondi(resultat.score),
+            "declencheur": resultat.declencheur.rawValue,
+            "scene": c.scene,
+            "latence_ms": Int(latence * 1000),
+            "indices": [
+                "voix_romain": i.voixRomain.map(arrondi) as Any? ?? NSNull(),
+                "autre_voix": i.autreVoix,
+                "forme": arrondi(i.forme),
+                "pause": arrondi(i.pause),
+                "echange_nova": i.echangeNova,
+                "modele_local": i.modeleLocal.map(arrondi) as Any? ?? NSNull(),
+            ] as [String: Any],
+        ]
+        if case .test = mode { decisionsTest.append(decision) } else { lotAdressage.append(decision) }
+    }
+
+    private func envoyerANova(id: String, texte: String) {
+        dernierParler = Date()
+        guard case .service = mode else { return }
+        emettre(["type": "adressage", "action": "parler", "id": id, "texte": texte])
+    }
+
+    /// Bouton de la carte : le retour part au PC ; « Répondre » envoie aussi la phrase à Nova.
+    private func retourCarte(id: String, oui: Bool) async {
+        let texte = cartes.removeValue(forKey: id)
+        journal("carte d'adressage : \(oui ? "Répondre" : "Ignorer")")
+        if oui, let texte { envoyerANova(id: id, texte: texte) }
+        guard let cerveau else { return }
+        do {
+            try await cerveau.retourAdressage(id, oui: oui)
+        } catch {
+            journal("retour de carte non envoyé : \(error.localizedDescription)")
+        }
+    }
+
+    /// Lignes de conversation récentes (10 au plus, 10 minutes au plus), locuteurs anonymisés.
+    private func ajouterLigne(qui: String, texte: String) {
+        lignesRecentes.append((Date(), qui, texte))
+        lignesRecentes.removeAll { Date().timeIntervalSince($0.date) > 600 }
+        if lignesRecentes.count > 10 { lignesRecentes.removeFirst(lignesRecentes.count - 10) }
+    }
+
+    private func lignesContexte() -> [String] {
+        lignesRecentes.filter { Date().timeIntervalSince($0.date) <= 600 }.map { "\($0.qui) : \($0.texte)" }
+    }
+
+    private func nomAnonyme(_ ref: String) -> String {
+        if let nom = voixAnonymes[ref] { return nom }
+        let nom = "Voix \(voixAnonymes.count + 1)"
+        voixAnonymes[ref] = nom
+        return nom
+    }
+
+    func attendreDecisions() async {
+        let taches = tachesTest
+        tachesTest.removeAll()
+        for tache in taches { await tache.value }
     }
 
     // MARK: - Mode test
@@ -466,7 +681,9 @@ actor Moteur {
             i = fin
         }
         passages += await segmenteur.vider()
+        for passage in passages { noterDebutParole("micro", passage.debut) }
         for passage in passages { await traiterPassage(passage) }
+        await attendreDecisions()
     }
 
     func viderEnvoi() async -> (Bool, String?) {

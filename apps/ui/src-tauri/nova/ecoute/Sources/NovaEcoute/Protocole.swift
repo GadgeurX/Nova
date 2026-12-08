@@ -29,6 +29,8 @@ enum Commande {
     case activer(Bool)
     case dictee(Bool)
     case novaParle(Bool, texte: String?)
+    /// Bouton d'une carte « Vous me parliez ? » : Répondre (oui) ou Ignorer (non).
+    case adressageRetour(id: String, oui: Bool)
     case etat
     case quitter
 
@@ -42,6 +44,9 @@ enum Commande {
         case "activer": return .activer(objet["valeur"] as? Bool ?? false)
         case "dictee": return .dictee(objet["active"] as? Bool ?? false)
         case "nova_parle": return .novaParle(objet["active"] as? Bool ?? false, texte: objet["texte"] as? String)
+        case "adressage_retour":
+            guard let id = objet["id"] as? String else { return nil }
+            return .adressageRetour(id: id, oui: objet["oui"] as? Bool ?? false)
         case "etat": return .etat
         case "quitter": return .quitter
         default: return nil
