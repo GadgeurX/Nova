@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Prebuild + build iOS de Nova. Usage :
 #   apps/ui/nova/build-ios.sh sim                  # simulateur, sans signature
-#   NOVA_APPLE_TEAM_ID=XXXXXXXXXX apps/ui/nova/build-ios.sh device   # iPhone, signature automatique
-# Le mode device demande un compte Apple de l'équipe connecté dans Xcode (Réglages > Comptes).
+#   apps/ui/nova/build-ios.sh device               # iPhone (+ Apple Watch), signature automatique
+# Le mode device demande le compte Apple de Romain connecté dans Xcode (Réglages > Comptes).
+# Équipe par défaut : l'équipe personnelle de Romain (H9BT79UGLL), jamais celle d'un client.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; source nova/nova.env; set +a
@@ -20,7 +21,7 @@ if [[ $mode == sim ]]; then
   exec xcodebuild -workspace Nova.xcworkspace -scheme Nova -configuration Debug -sdk iphonesimulator \
     -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build
 fi
-: "${NOVA_APPLE_TEAM_ID:?définis NOVA_APPLE_TEAM_ID (identifiant de l équipe Apple)}"
+: "${NOVA_APPLE_TEAM_ID:=H9BT79UGLL}"
 exec xcodebuild -workspace Nova.xcworkspace -scheme Nova -configuration Release -destination 'generic/platform=iOS' \
   -derivedDataPath build/dd-device DEVELOPMENT_TEAM="$NOVA_APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
   -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
