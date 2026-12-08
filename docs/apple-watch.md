@@ -216,8 +216,16 @@ Et depuis un téléphone en 4G (Wi-Fi et Tailscale coupés) : seules les URL `:8
 - Intégration Xcode : `apps/ui/plugins/withNovaAppleWatch.js` (cibles `NovaMontre` et
   `NovaMontreWidget`, intents de l'iPhone) et `withNovaCompanionLiveActivity.js` (widget et contrôle
   de l'iPhone dans l'extension existante). `NOVA_APPLE_WATCH=0` retire la montre et les intents.
-- Identifiants : `fr.romainallee.nova` (iPhone), `fr.romainallee.nova.watchkitapp` (montre),
-  `fr.romainallee.nova.watchkitapp.complication`, groupe d'apps `group.fr.romainallee.nova`.
-  Équipe : `H9BT79UGLL` (équipe personnelle de Romain), par défaut dans `nova/build-ios.sh device`.
+- Équipe : WASSA (`64Z6476XJF`), par défaut dans `nova/build-ios.sh device`. C'est elle qui a la clé
+  APNs : notifications push et mises à jour de l'activité en direct.
+- Identifiants : `fr.gadgeurx.nova` (iPhone, inchangé : même app, pas de QR à rescanner),
+  `fr.gadgeurx.nova.NovaCompanionWidget` (widget iPhone, existant), `fr.gadgeurx.nova.watchkitapp`
+  (montre), `fr.gadgeurx.nova.watchkitapp.complication` (complication), groupe d'apps
+  `group.fr.gadgeurx.nova` (existant). Tous dérivent de `EXPO_APP_BUNDLE_ID` (`nova/nova.env`).
+- Bascule possible un jour vers l'équipe personnelle de Romain (`H9BT79UGLL`) : changer
+  `EXPO_APP_BUNDLE_ID` (par exemple `fr.romainallee.nova`) et `NOVA_APPLE_TEAM_ID`. Ce serait une
+  nouvelle app (compte à relier de nouveau), et **les notifications push et l'activité en direct
+  s'arrêteraient** tant qu'une clé APNs de cette équipe n'est pas créée et installée sur le PC (avec le
+  nouveau sujet `<id>`). Une équipe gratuite n'a pas de notifications push du tout.
 - Captures sur simulateur : lancer l'app montre avec `-NovaDemo` (conversation d'exemple, sans réseau)
   et `-NovaDemoNouvelleSession`.
