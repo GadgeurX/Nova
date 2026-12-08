@@ -7,6 +7,11 @@ import WidgetKit
 struct NovaCompanionWidgetBundle: WidgetBundle {
   var body: some Widget {
     NovaCompanionLiveActivity()
+    // Lock screen widget and control of Nova (nova/apple/Widgets).
+    NovaComplication()
+    if #available(iOS 18.0, *) {
+      NovaControle()
+    }
   }
 }
 

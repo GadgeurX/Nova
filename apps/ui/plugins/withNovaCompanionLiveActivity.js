@@ -4,16 +4,19 @@
  * Adds the widget extension target (NovaCompanionWidget) that renders the Live Activity, an App
  * Group shared with the app (the app writes the pet frames there), and NSSupportsLiveActivities.
  * Sources live in modules/nova-companion (widget/ and the shared ios/NovaCompanionAttributes.swift).
+ * The same extension carries Nova's lock screen widget and control (nova/apple, see withNovaAppleWatch.js).
  */
 const { withEntitlementsPlist, withInfoPlist, withXcodeProject } = require('@expo/config-plugins');
 const { copyFileSync, mkdirSync, writeFileSync } = require('node:fs');
-const { join } = require('node:path');
+const { basename, join } = require('node:path');
+const { NOVA_APPLE_WIDGET_SOURCES } = require('./withNovaAppleWatch.js');
 
 const TARGET = 'NovaCompanionWidget';
 const MODULE_DIR = join(__dirname, '..', 'modules', 'nova-companion');
 const SOURCES = [
     { from: join(MODULE_DIR, 'widget', 'NovaCompanionWidget.swift'), name: 'NovaCompanionWidget.swift' },
     { from: join(MODULE_DIR, 'ios', 'NovaCompanionAttributes.swift'), name: 'NovaCompanionAttributes.swift' },
+    ...NOVA_APPLE_WIDGET_SOURCES.map((from) => ({ from, name: basename(from) })),
 ];
 
 function appGroupFor(bundleId) {

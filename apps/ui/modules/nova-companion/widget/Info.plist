@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NovaCompanionAppGroup</key>
 	<string>$(NOVA_COMPANION_APP_GROUP)</string>
+	<key>NovaAppGroup</key>
+	<string>$(NOVA_COMPANION_APP_GROUP)</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

@@ -468,6 +468,9 @@ const baseExpoConfig = {
             // Nova builds only: Live Activity extension for the pet companion. It needs an App Group
             // and a provisioning profile for the extension: NOVA_IOS_LIVE_ACTIVITY=0 leaves it out.
             ...(process.env.EXPO_PUBLIC_NOVA_VOICE_DEFAULTS === "1" && process.env.NOVA_IOS_LIVE_ACTIVITY !== "0" ? [require("./plugins/withNovaCompanionLiveActivity.js")] : []),
+            // Nova builds only: Apple Watch app + complication, Siri / Shortcuts intents (nova/apple,
+            // docs/apple-watch.md). NOVA_APPLE_WATCH=0 leaves them out.
+            ...(process.env.EXPO_PUBLIC_NOVA_BRAND === "1" && process.env.NOVA_APPLE_WATCH !== "0" ? [require("./plugins/withNovaAppleWatch.js")] : []),
         ],
         updates: updatesConfig,
         ...(devClientSilentLaunch === true && !iosMemoryProfilingRuntime ? { developmentClient: { silentLaunch: true } } : {}),
