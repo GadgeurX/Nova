@@ -1,4 +1,4 @@
-import { readFenceLayout } from '@/voice/output/codeFences';
+import { readFenceLayout } from '@happier-dev/protocol';
 import { nextSpeechMarkupToken } from '@/voice/output/speechMarkup';
 
 /** Delimiter context only; no assistant text is buffered. */

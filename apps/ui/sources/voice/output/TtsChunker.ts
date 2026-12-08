@@ -1,4 +1,4 @@
-import { readFenceLayout, type FenceLayout, type FenceSpan } from '@/voice/output/codeFences';
+import { readFenceLayout, type FenceLayout, type FenceSpan } from '@happier-dev/protocol';
 import { nextSpeechMarkupToken } from '@/voice/output/speechMarkup';
 
 export type TtsChunker = Readonly<{

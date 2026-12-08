@@ -1,7 +1,8 @@
 import { normalizeNonEmptyString } from '@/voice/shared/normalizeNonEmptyString';
 import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { readPinnedVoiceHome } from '@/voice/sessionBinding/pinnedVoiceHome';
-import { isNovaCoordinatorSessionMetadata, isSameVoiceHomeDirectory } from '@/voice/sessionBinding/voiceConversationSession';
+import { isNovaCoordinatorSessionMetadata } from '@happier-dev/protocol';
+import { isSameVoiceHomeDirectory } from '@/voice/sessionBinding/voiceConversationSession';
 
 /** The Nova coordinator conversation of the account (account setting), when there is one. */
 export function readNovaConversationSessionId(voice: unknown): string | null {

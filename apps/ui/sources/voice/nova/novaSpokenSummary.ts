@@ -1,4 +1,10 @@
-import { readFenceLayout } from '@/voice/output/codeFences';
+import {
+  SPOKEN_LINE_MARKER,
+  extractSpokenLine,
+  firstSpokenSentence,
+  readFenceLayout,
+  removeFencedCode,
+} from '@happier-dev/protocol';
 
 /**
  * Nova: what to say out loud for a voice reply. Details, code and lists stay on screen; only a short
@@ -8,7 +14,7 @@ import { readFenceLayout } from '@/voice/output/codeFences';
  * transcript through `displayText`) to end its reply with one line starting with the marker. When
  * that line is missing, the first useful prose sentence is read instead, never code or a table.
  */
-export const NOVA_SPOKEN_MARKER = '🔊';
+export const NOVA_SPOKEN_MARKER = SPOKEN_LINE_MARKER;
 
 /** Longest text sent to the TTS in one request (longer sentences are cut at a word boundary). */
 export const NOVA_SENTENCE_MAX_CHARS = 200;
@@ -31,69 +37,14 @@ export function withNovaSpokenLineInstruction(userText: string): { text: string;
   return { text: `${userText}${NOVA_SPOKEN_LINE_INSTRUCTION}`, displayText: userText };
 }
 
-function cutAtWord(text: string, maxChars: number): string {
-  if (text.length <= maxChars) return text;
-  const slice = text.slice(0, maxChars);
-  const lastSpace = slice.lastIndexOf(' ');
-  return `${(lastSpace > maxChars * 0.6 ? slice.slice(0, lastSpace) : slice).replace(/[\s,;:]+$/u, '')}…`;
-}
-
-function stripInlineMarkdown(text: string): string {
-  return text
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/gu, '$1')
-    .replace(/`([^`]*)`/gu, '$1')
-    .replace(/(\*\*|__|\*|_|~~)(\S(?:.*?\S)?)\1/gu, '$2')
-    .replace(/\s+/gu, ' ')
-    .trim();
-}
-
 /** The agent's spoken line (last line starting with the marker), without the marker. */
 export function extractNovaSpokenLine(reply: string): string | null {
-  const lines = reply.split(/\r?\n/u);
-  for (let index = lines.length - 1; index >= 0; index -= 1) {
-    const line = (lines[index] ?? '').trim().replace(/^[>*_\s]+/u, '');
-    if (!line.startsWith(NOVA_SPOKEN_MARKER)) continue;
-    const spoken = stripInlineMarkdown(line.slice(NOVA_SPOKEN_MARKER.length).replace(/^[\s:*_-]+/u, '').replace(/[\s*_]+$/u, ''));
-    return spoken ? cutAtWord(spoken, SPOKEN_LINE_MAX_CHARS) : null;
-  }
-  return null;
-}
-
-function removeFencedCode(text: string): { prose: string; hadCode: boolean } {
-  const { closed, openStart } = readFenceLayout(text);
-  let prose = '';
-  let cursor = 0;
-  for (const span of closed) {
-    prose += `${text.slice(cursor, span.start)}\n\n`;
-    cursor = span.end;
-  }
-  prose += openStart === null ? text.slice(cursor) : text.slice(cursor, openStart);
-  return { prose, hadCode: closed.length > 0 || openStart !== null };
-}
-
-function isProseLine(line: string): boolean {
-  const trimmed = line.trim();
-  if (!trimmed) return false;
-  if (/^#{1,6}\s/u.test(trimmed)) return false; // heading
-  if (/^\|/u.test(trimmed) || /^[-:| ]{3,}$/u.test(trimmed)) return false; // table
-  if (/^(?:[-*+]|\d+[.)])\s/u.test(trimmed)) return false; // list item
-  if (/^>/u.test(trimmed)) return false; // quote
-  if (trimmed.startsWith(NOVA_SPOKEN_MARKER)) return false;
-  return /\p{L}/u.test(trimmed);
-}
-
-function firstSentence(paragraph: string): string {
-  const match = paragraph.match(/^.*?[.!?…](?=\s|$)/u);
-  return (match ? match[0] : paragraph).trim();
+  return extractSpokenLine(reply, SPOKEN_LINE_MAX_CHARS);
 }
 
 /** First useful prose sentence (no heading, list, table, quote or code), cut to ~200 characters. */
 export function firstNovaSpokenSentence(reply: string): string | null {
-  const { prose } = removeFencedCode(reply);
-  const paragraph = prose.split(/\r?\n/u).find(isProseLine);
-  if (!paragraph) return null;
-  const sentence = stripInlineMarkdown(firstSentence(stripInlineMarkdown(paragraph)));
-  return sentence ? cutAtWord(sentence, NOVA_SPOKEN_FALLBACK_MAX_CHARS) : null;
+  return firstSpokenSentence(reply, NOVA_SPOKEN_FALLBACK_MAX_CHARS);
 }
 
 /** What to say for `reply` in summary mode. Always something short, never code or a table. */

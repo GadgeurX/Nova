@@ -2,6 +2,7 @@ import {
     PUSH_NOTIFICATION_ANDROID_CHANNEL_IDS,
     PUSH_NOTIFICATION_CATEGORY_IDS,
     buildReadyNotificationContent,
+    resolveNovaConversationNotificationTitle,
     summarizeToolInputForNotification,
     projectNotificationQuestion,
 } from '@happier-dev/protocol';
@@ -24,6 +25,8 @@ type ActivityLocalNotificationContent = Readonly<{
 }>;
 
 function resolveSessionNotificationTitle(session: Session | null | undefined): string {
+    const novaTitle = resolveNovaConversationNotificationTitle(session?.metadata);
+    if (novaTitle) return novaTitle;
     const summaryText = typeof session?.metadata?.summary?.text === 'string'
         ? session.metadata.summary.text.trim()
         : '';

@@ -2,6 +2,7 @@ import { novaSpeechDiag } from '@/voice/nova/fred/novaAppleSpeech';
 import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import {
   buildSystemSessionMetadataV1,
+  isNovaCoordinatorSessionMetadata,
 } from '@happier-dev/protocol';
 import { DEFAULT_AGENT_ID, type AgentId } from '@happier-dev/agents';
 
@@ -548,13 +549,6 @@ async function ensureVoiceConversationSessionForVoiceHomeOnce(): Promise<string>
 function readSharedNovaVoiceConversationId(): string | null {
   const agent: any = (storage.getState() as any).settings?.voice?.adapters?.local_conversation?.agent ?? null;
   return normalizeNonEmptyString(agent?.voiceHomeConversationSessionId);
-}
-
-/** Nova (the PC) tags the coordinator sessions it creates on a relève. */
-export const NOVA_COORDINATOR_SESSION_TAG = 'nova-coordinateur';
-
-export function isNovaCoordinatorSessionMetadata(metadata: unknown): boolean {
-  return normalizeNonEmptyString((metadata as any)?.tag) === NOVA_COORDINATOR_SESSION_TAG;
 }
 
 /** Same folder on the same machine: separators and a trailing one ignored, Windows drive paths case-insensitive. */

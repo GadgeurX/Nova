@@ -19,7 +19,7 @@ describe('TurnAssistantTextSnapshotStore', () => {
 
     expect(store.getForTurn({ turnToken, startSeqExclusive: 10 })).toMatchObject({
       turnToken,
-      text: 'The branch is ready.',
+      text: 'The branch\n\nis ready.',
       source: 'ephemeral',
       seq: null,
       localId: 'assistant-1',

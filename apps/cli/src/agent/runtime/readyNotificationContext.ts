@@ -2,6 +2,7 @@ import {
   getProviderCliRuntimeSpec,
   resolveAgentIdFromSessionMetadata,
 } from '@happier-dev/agents';
+import { resolveNovaConversationNotificationTitle } from '@happier-dev/protocol';
 
 function normalizeNotificationText(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -20,6 +21,8 @@ function readMetadataSnapshot(getMetadataSnapshot?: (() => unknown) | null): unk
 
 export function getSessionNotificationTitle(getMetadataSnapshot?: (() => unknown) | null): string | null {
   const metadata = readMetadataSnapshot(getMetadataSnapshot);
+  const novaTitle = resolveNovaConversationNotificationTitle(metadata);
+  if (novaTitle) return novaTitle;
   const summaryText = normalizeNotificationText((metadata as { summary?: { text?: unknown } } | null)?.summary?.text);
   if (summaryText) return summaryText;
   const nameText = normalizeNotificationText((metadata as { name?: unknown } | null)?.name);

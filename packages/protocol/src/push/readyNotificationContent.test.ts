@@ -42,4 +42,27 @@ describe('buildReadyNotificationContent', () => {
       body: 'Qwen Code is waiting for your command',
     });
   });
+
+  it('shows one plain sentence of a long Markdown reply, not the whole reply', () => {
+    const reply = [
+      '## Bilan',
+      '',
+      '| Session | État |',
+      '|---|---|',
+      '| Build iOS | attend une permission |',
+      '',
+      'La session **Build iOS** attend ton accord pour lancer `xcodebuild`, je n’ai rien autorisé à ta place.',
+      '',
+      '🔊 Le build iOS attend ton accord.',
+    ].join('\n');
+    expect(buildReadyNotificationContent({
+      sessionTitle: 'Nova',
+      defaultTitle: 'Claude Code',
+      waitingForCommandLabel: 'Claude Code',
+      fallbackBody: 'Claude Code is waiting for your command',
+      includeMessageText: true,
+      messageText: reply,
+    })).toEqual({ title: 'Nova', body: 'Le build iOS attend ton accord.' });
+  });
 });
+

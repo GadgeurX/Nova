@@ -54,6 +54,30 @@ describe('buildActivityLocalNotificationContent', () => {
         });
     });
 
+    it('Nova conversation: titled « Nova », one plain sentence (the 🔊 line) as body', async () => {
+        const { buildActivityLocalNotificationContent } = await import('./buildActivityLocalNotificationContent');
+
+        const notification = buildActivityLocalNotificationContent({
+            event: {
+                kind: 'ready',
+                sessionId: 'nova',
+                messages: [
+                    {
+                        kind: 'agent-text',
+                        id: 'message-1',
+                        createdAt: 1,
+                        text: '## Bilan\n\n| Session | État |\n|---|---|\n| Tests | fini |\n\nLes **142 tests** passent.\n\n🔊 Les tests de l’Atelier passent.',
+                    },
+                ] as any,
+            },
+            session: { id: 'nova', metadata: { tag: 'nova-coordinateur', summary: { text: 'Nova du 8 décembre 2026' } } } as any,
+            serverUrl: 'https://stack.example.test',
+            includeReadyMessageText: true,
+        });
+
+        expect(notification).toMatchObject({ title: 'Nova', body: 'Les tests de l’Atelier passent.' });
+    });
+
     it('falls back to the generic ready body when rich ready previews are disabled', async () => {
         const { buildActivityLocalNotificationContent } = await import('./buildActivityLocalNotificationContent');
 

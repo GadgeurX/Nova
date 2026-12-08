@@ -846,6 +846,27 @@ export {
 } from './push/readyNotificationContent.js';
 
 export {
+  NOTIFICATION_SUMMARY_MAX_CHARS,
+  SPOKEN_LINE_MARKER,
+  cutTextAtWord,
+  extractSpokenLine,
+  firstSpokenSentence,
+  removeFencedCode,
+  stripInlineMarkdown,
+  summarizeReplyForNotification,
+} from './text/spokenSummary.js';
+
+export { readFenceLayout, type FenceLayout, type FenceSpan } from './text/codeFences.js';
+
+export {
+  NOVA_CONVERSATION_NOTIFICATION_TITLE,
+  NOVA_COORDINATOR_SESSION_TAG,
+  isNovaConversationSessionMetadata,
+  isNovaCoordinatorSessionMetadata,
+  resolveNovaConversationNotificationTitle,
+} from './nova/novaConversation.js';
+
+export {
   CODEX_BACKEND_MODES,
   normalizeCodexBackendMode,
   type CodexBackendMode,

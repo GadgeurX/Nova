@@ -1,3 +1,5 @@
+import { summarizeReplyForNotification } from '../text/spokenSummary.js';
+
 type ReadyNotificationContent = Readonly<{
   title: string;
   body: string;
@@ -23,7 +25,10 @@ export function buildReadyNotificationContent(params: Readonly<{
     normalizeNotificationText(params.waitingForCommandLabel) ??
     'Session';
 
-  const previewText = params.includeMessageText === false ? null : normalizeNotificationText(params.messageText);
+  // One plain sentence (the 🔊 line when there is one): a lock screen or a watch shows a line, not a reply.
+  const previewText = params.includeMessageText === false
+    ? null
+    : summarizeReplyForNotification(typeof params.messageText === 'string' ? params.messageText : null);
   const fallbackBody =
     normalizeNotificationText(params.fallbackBody) ??
     `${normalizeNotificationText(params.waitingForCommandLabel) ?? 'Session'} is waiting for your command`;
