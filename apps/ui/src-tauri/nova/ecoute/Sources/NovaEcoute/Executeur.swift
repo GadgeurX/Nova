@@ -420,10 +420,16 @@ final class Executeur {
         let liste = listeCalendriers()
         guard !liste.isEmpty, liste != calendriersEnvoyes else { return }
         do {
-            try await cerveau.envoyerCalendriers(try JSONSerialization.data(withJSONObject: ["calendriers": liste]))
-            calendriersEnvoyes = liste
+            let reponse = try await cerveau.envoyerCalendriers(try JSONSerialization.data(withJSONObject: ["calendriers": liste]))
             routesAbsentes.remove("calendriers")
-            journal("calendriers envoyés (\(liste.count))")
+            let recus = reponse["calendriers"] as? Int
+            guard reponse["ok"] as? Bool == true, recus == liste.count else {
+                // Réponse inattendue : la liste repartira à la prochaine heure.
+                journal("calendriers : le PC n'a pas confirmé (\(liste.count) envoyés, réponse ok=\(reponse["ok"] ?? "absent"), calendriers=\(recus.map(String.init) ?? "absent"))")
+                return
+            }
+            calendriersEnvoyes = liste
+            journal("calendriers envoyés (\(liste.count)), confirmés par le PC")
         } catch {
             signaler("calendriers", error)
         }

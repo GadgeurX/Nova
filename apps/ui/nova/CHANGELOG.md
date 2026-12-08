@@ -3,6 +3,11 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.9.1 - 2026-12-08
+
+- **Envoi des calendriers vérifié** : la réponse du PC (`{"ok": true, "calendriers": N}`) doit
+  confirmer le nombre envoyé ; sinon c'est noté au journal et la liste repart à l'heure suivante.
+
 ## 0.9.0 - 2026-12-08
 
 ### Exécuteur d'actions : tous les calendriers
