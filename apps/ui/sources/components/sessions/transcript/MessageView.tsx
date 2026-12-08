@@ -23,6 +23,9 @@ import { useNavigateToSession } from '@/hooks/session/useNavigateToSession';
 import { buildSessionFileDeepLink } from '@/utils/url/sessionFileDeepLink';
 import { fireAndForget } from '@/utils/system/fireAndForget';
 import { Text } from '@/components/ui/text/Text';
+import { NovaSurveillantMessage } from '@/nova/unread/NovaSurveillantMessage';
+import { isNovaSurveillantText } from '@/voice/nova/novaSurveillantMessage';
+import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { useMessageStructuredReferences } from '@/components/sessions/transcript/references/messageStructuredReferences';
 import { StructuredReferencesRow } from '@/components/sessions/transcript/references/StructuredReferencesRow';
 import { useTranscriptMotion } from '@/components/sessions/transcript/motion/TranscriptMotionContext';
@@ -417,6 +420,10 @@ function RenderBlock(props: {
 }): React.ReactElement | null {
   switch (props.message.kind) {
     case 'user-text':
+      // Nova: the PC surveillant's notes stay quiet, Nova's answers to Romain stand out.
+      if (isNovaVoiceBuild() && isNovaSurveillantText(props.message.text)) {
+        return <NovaSurveillantMessage text={props.message.text} />;
+      }
       return (
         <UserTextBlock
           message={props.message}
