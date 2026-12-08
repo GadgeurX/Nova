@@ -297,7 +297,7 @@ function addAppleTargets(project, bundleId) {
         productName: `${WATCH_WIDGET}.appex`,
         buildConfigurationList: pbx.configurationList(WATCH_WIDGET, watchSettings({
             name: WATCH_WIDGET,
-            bundleId: `${bundleId}.watchkitapp.complication`,
+            bundleId: `${bundleId}.watchkitapp.${WATCH_WIDGET}`,
             plistName: `${WATCH_WIDGET}-Info.plist`,
             versions,
             extra: { LD_RUNPATH_SEARCH_PATHS: q('$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks') },

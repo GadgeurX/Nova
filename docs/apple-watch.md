@@ -220,7 +220,7 @@ Et depuis un téléphone en 4G (Wi-Fi et Tailscale coupés) : seules les URL `:8
   APNs : notifications push et mises à jour de l'activité en direct.
 - Identifiants : `fr.gadgeurx.nova` (iPhone, inchangé : même app, pas de QR à rescanner),
   `fr.gadgeurx.nova.NovaCompanionWidget` (widget iPhone, existant), `fr.gadgeurx.nova.watchkitapp`
-  (montre), `fr.gadgeurx.nova.watchkitapp.complication` (complication), groupe d'apps
+  (montre), `fr.gadgeurx.nova.watchkitapp.NovaMontreWidget` (complication ; `.complication` est déjà pris chez Apple), groupe d'apps
   `group.fr.gadgeurx.nova` (existant). Tous dérivent de `EXPO_APP_BUNDLE_ID` (`nova/nova.env`).
 - Bascule possible un jour vers l'équipe personnelle de Romain (`H9BT79UGLL`) : changer
   `EXPO_APP_BUNDLE_ID` (par exemple `fr.romainallee.nova`) et `NOVA_APPLE_TEAM_ID`. Ce serait une
