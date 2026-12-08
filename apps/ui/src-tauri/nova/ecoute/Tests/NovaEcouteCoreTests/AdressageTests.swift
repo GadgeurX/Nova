@@ -287,6 +287,12 @@ final class ReponseAuDouteTests: XCTestCase {
         XCTAssertFalse(estReponseDeRomain(voixRomain: 0.2, memeLocuteur: false, duree: 1.1, voixRomainMin: 0.5))
     }
 
+    func testLimiteDAttenteDuModeleLocal() {
+        XCTAssertEqual(limiteAttenteModele(dort: true), 15)
+        XCTAssertEqual(limiteAttenteModele(dort: false), 8)
+        XCTAssertEqual(limiteAttenteModele(dort: nil), 8, "état inconnu : la limite courte")
+    }
+
     func testReglagesDuDoute() {
         XCTAssertEqual(ReglagesAdressage().ecouteDouteS, 5)
         XCTAssertTrue(ReglagesAdressage().sonDoute)

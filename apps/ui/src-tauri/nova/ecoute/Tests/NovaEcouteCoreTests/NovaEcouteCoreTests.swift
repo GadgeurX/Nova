@@ -65,6 +65,35 @@ final class PolitiqueTests: XCTestCase {
         XCTAssertEqual(p.mode, .auto)
         XCTAssertTrue(p.active)
     }
+
+    func testLePremierWifiLuNAnnulePasLeGesteManuel() {
+        // Au lancement, le wifi n'est pas encore lu : sa première lecture n'est pas un changement.
+        var p = PolitiqueEcoute()
+        p.changerReseaux(["Maison"])
+        p.basculer()
+        XCTAssertTrue(p.active)
+        p.changerSsid("Bureau")
+        XCTAssertTrue(p.active, "le geste manuel l'emporte sur le mode auto")
+        // Une lecture vide (wifi coupé ou illisible un instant) n'est pas un changement de réseau.
+        p.changerSsid(nil)
+        p.changerSsid("Bureau")
+        XCTAssertTrue(p.active)
+        p.changerSsid("Gare")
+        XCTAssertEqual(p.mode, .auto, "nouveau réseau : retour au mode auto")
+    }
+
+    func testLeGesteManuelSurvitAuRelancement() {
+        var p = PolitiqueEcoute()
+        p.changerSsid("Bureau")
+        p.basculer()
+        var relance = PolitiqueEcoute(memoire: p.memoire)
+        relance.changerReseaux(["Maison"])
+        XCTAssertTrue(relance.active, "l'écoute reprend seule après une installation ou un lancement")
+        relance.changerSsid("Bureau")
+        XCTAssertTrue(relance.active)
+        relance.changerSsid("Maison")
+        XCTAssertEqual(relance.mode, .auto)
+    }
 }
 
 final class SceneTests: XCTestCase {

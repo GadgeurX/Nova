@@ -249,3 +249,9 @@ public struct Plages: Equatable {
         plages.removeAll { plage in plage.fin.map { $0 < date } ?? false }
     }
 }
+
+/// Attente de l'avis du modèle local pour l'adressage : 8 s, 15 s quand le serveur dort (il recharge
+/// alors le modèle). Au-delà, les indices rapides décident seuls.
+public func limiteAttenteModele(dort: Bool?) -> TimeInterval {
+    dort == true ? 15 : 8
+}

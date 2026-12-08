@@ -3,6 +3,20 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.8.0 - 2026-12-08
+
+### Écoute
+
+- **Un geste manuel l'emporte sur le mode auto jusqu'au prochain changement de réseau** (Option-
+  Commande-E, menu, « Nova, arrête d'écouter ») : la première lecture du wifi après un lancement,
+  ou une lecture vide passagère, ne l'annule plus ; seul un autre réseau ramène le mode auto.
+- **L'écoute reprend seule après une installation ou un lancement de l'app** : le geste manuel et
+  le réseau où il a été fait sont gardés dans `~/Library/Application Support/Nova/ecoute-politique.json`.
+- **Réveil du modèle de tri** : l'adressage attend son avis 15 s quand le serveur dort (il le dit
+  sur `/props` sans se réveiller), 8 s sinon ; au-delà, les indices rapides décident seuls.
+- Deux démarrages simultanés de l'écoute (au lancement, pendant le chargement des modèles)
+  ouvraient deux captures du micro ; un seul démarrage à la fois.
+
 ## 0.7.0 - 2026-12-08
 
 ### Doute : un petit son, puis Romain confirme à voix haute

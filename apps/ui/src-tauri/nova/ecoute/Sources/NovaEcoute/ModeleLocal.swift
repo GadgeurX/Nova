@@ -1,4 +1,5 @@
 import Foundation
+import NovaEcouteCore
 
 /// Le modèle local du Mac (llama-server lancé par l'agent launchd `fr.gadgeurx.nova.llm`) juge la
 /// forme et le contenu d'une phrase pour l'adressage. Adresse, port et clé sont lus dans la
@@ -16,11 +17,20 @@ final class ModeleLocal {
 
     init() {
         let configuration = URLSessionConfiguration.ephemeral
-        // Au-delà, la réponse à une phrase dite arriverait trop tard ; le premier appel après la mise
-        // en veille du serveur (rechargement du modèle) tient dans ce délai.
-        configuration.timeoutIntervalForRequest = 8
+        configuration.timeoutIntervalForRequest = 20
         configuration.waitsForConnectivity = false
         session = URLSession(configuration: configuration)
+    }
+
+    /// Le serveur dort-il (`--sleep-idle-seconds`) ? `/props` le dit sans le réveiller. Nil si
+    /// la question reste sans réponse.
+    private func dort(_ acces: (url: URL, cle: String?)) async -> Bool? {
+        guard let url = URL(string: "/props", relativeTo: acces.url)?.absoluteURL else { return nil }
+        var requete = URLRequest(url: url, timeoutInterval: 1)
+        if let cle = acces.cle { requete.setValue("Bearer \(cle)", forHTTPHeaderField: "Authorization") }
+        guard let (data, _) = try? await session.data(for: requete),
+              let objet = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return (objet["is_sleeping"] as? NSNumber)?.boolValue
     }
 
     private func lireAcces() -> (url: URL, cle: String?)? {
@@ -70,7 +80,10 @@ final class ModeleLocal {
             "max_tokens": 60,
             "response_format": ["type": "json_schema", "json_schema": ["name": "adressage", "strict": true, "schema": ModeleLocal.schema]],
         ]
-        var requete = URLRequest(url: acces.url)
+        // 8 s, 15 s si le serveur dort et doit recharger le modèle ; au-delà, les indices rapides
+        // décident seuls.
+        let endormi = await dort(acces)
+        var requete = URLRequest(url: acces.url, timeoutInterval: limiteAttenteModele(dort: endormi))
         requete.httpMethod = "POST"
         requete.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let cle = acces.cle { requete.setValue("Bearer \(cle)", forHTTPHeaderField: "Authorization") }
@@ -92,7 +105,7 @@ final class ModeleLocal {
             }
             return Avis(demande: min(1, max(0, demande)), pourAssistant: min(1, max(0, pour)))
         } catch {
-            journal("adressage : modèle local injoignable : \(error.localizedDescription)")
+            journal("adressage : modèle local injoignable\(endormi == true ? " (réveil)" : "") : \(error.localizedDescription)")
             self.acces = nil
             return nil
         }

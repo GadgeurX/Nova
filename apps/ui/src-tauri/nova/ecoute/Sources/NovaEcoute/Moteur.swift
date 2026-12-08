@@ -66,6 +66,26 @@ actor Moteur {
 
     init(mode: Mode) {
         self.mode = mode
+        // Le geste manuel (et le réseau où il a été fait) survit à un relancement de l'app.
+        if case .service = mode,
+           let data = try? Data(contentsOf: Moteur.fichierPolitique),
+           let memoire = try? JSONDecoder().decode(PolitiqueEcoute.Memoire.self, from: data) {
+            politique = PolitiqueEcoute(memoire: memoire)
+            memoirePolitique = memoire
+        }
+    }
+
+    private static let fichierPolitique = dossierModeles.deletingLastPathComponent().appendingPathComponent("ecoute-politique.json")
+    private var memoirePolitique: PolitiqueEcoute.Memoire?
+
+    private func garderPolitique() {
+        guard case .service = mode, politique.memoire != memoirePolitique else { return }
+        memoirePolitique = politique.memoire
+        do {
+            try JSONEncoder().encode(politique.memoire).write(to: Moteur.fichierPolitique, options: .atomic)
+        } catch {
+            journal("mode d'écoute non gardé : \(error.localizedDescription)")
+        }
     }
 
     // MARK: - Démarrage
@@ -242,6 +262,7 @@ actor Moteur {
     }
 
     private func appliquerPolitique() async {
+        garderPolitique()
         let doit: Bool
         if case .test = mode { doit = false } else { doit = politique.active }
         if doit && !enEcoute {
@@ -316,7 +337,14 @@ actor Moteur {
         locuteurs?.oublier()
     }
 
+    /// Un démarrage à la fois : deux applications de la politique peuvent attendre le même
+    /// chargement des modèles, et une seconde capture remplacerait la première sans l'arrêter.
+    private var demarrageEnCours = false
+
     private func demarrerEcoute() async {
+        guard !enEcoute, !demarrageEnCours else { return }
+        demarrageEnCours = true
+        defer { demarrageEnCours = false }
         nouvelleSession()
         guard let flux = await ouvrirSource("micro") else { return }
         let capture = CaptureMicro { echantillons in flux.yield(echantillons) }
