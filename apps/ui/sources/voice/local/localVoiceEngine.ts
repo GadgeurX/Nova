@@ -13,6 +13,7 @@ import { VOICE_AGENT_GLOBAL_SESSION_ID } from '@/voice/agent/voiceAgentGlobalSes
 import { findVoiceConversationSessionId } from '@/voice/sessionBinding/voiceConversationSession';
 import { voiceAgentSessions } from '@/voice/agent/voiceAgentSessions';
 import { speakAssistantText } from '@/voice/output/speakAssistantText';
+import { captureNovaConversationSeq, markNovaConversationHeard } from '@/nova/unread/markNovaConversationHeard';
 import { resolveVoiceNetworkTimeoutMs } from '@/voice/runtime/fetchWithTimeout';
 import { localVoicePlaybackController as playbackController } from '@/voice/runtime/VoicePlaybackController';
 import { voiceActivityController } from '@/voice/activity/voiceActivityController';
@@ -659,6 +660,7 @@ const NOVA_SESSION_REPLY_WAIT_MS = 180_000;
  */
 export async function speakNovaSessionReply(sessionId: string, reply: string): Promise<void> {
   if (!isNovaVoiceBuild() || !isNovaPillSession(sessionId)) return;
+  const heardSeq = captureNovaConversationSeq(sessionId);
   const deadline = Date.now() + NOVA_SESSION_REPLY_WAIT_MS;
   while (inFlight || inputStartup || inputShutdown || activeTurnAbortController || getNovaVoiceState() !== 'listening') {
     if (!isNovaPillSession(sessionId) || getNovaVoiceState() === 'off') return;
@@ -684,7 +686,7 @@ export async function speakNovaSessionReply(sessionId: string, reply: string): P
     novaSpeechDiag(`session reply: speaking the spoken line (${text.length} of ${reply.length} chars)`);
     const settings = storage.getState().settings as any;
     const { config } = resolveLocalVoiceAdapterSettings(settings);
-    await speakAssistantText({
+    const spoken = await speakAssistantText({
       text,
       settings,
       networkTimeoutMs: resolveVoiceNetworkTimeoutMs(config?.networkTimeoutMs, 15_000),
@@ -692,6 +694,7 @@ export async function speakNovaSessionReply(sessionId: string, reply: string): P
       onSpeaking: () => patchLocalVoiceState({ status: 'speaking', sessionId }),
     });
     novaVoiceTransition('spoken');
+    if (spoken) markNovaConversationHeard(sessionId, heardSeq);
     if (!isNovaPillSession(sessionId)) return;
     if (wasRecording) {
       if (wasHandsFree) deviceSttController.setHandsFreeSession(sessionId);

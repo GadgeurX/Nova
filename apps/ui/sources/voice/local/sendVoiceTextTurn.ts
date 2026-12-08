@@ -1,6 +1,7 @@
 import { sync } from '@/sync/sync';
 import { createTtsChunker, resolveStreamingTtsChunkChars } from '@/voice/output/TtsChunker';
 import { speakAssistantText } from '@/voice/output/speakAssistantText';
+import { captureNovaConversationSeq, markNovaConversationHeard } from '@/nova/unread/markNovaConversationHeard';
 import { createSpeechTextContext, type SpeechTextContext } from '@/voice/output/speechText';
 import { resolveVoiceNetworkTimeoutMs } from '@/voice/runtime/fetchWithTimeout';
 import {
@@ -339,11 +340,12 @@ async function dispatchVoiceTextTurn(
     setIdleStateUnlessRecording(sessionId);
     return;
   }
+  const heardSeq = captureNovaConversationSeq(sessionId);
   if (novaSpeechMode === 'summary') {
     const spokenLine = selectNovaSpokenText(assistantText);
     novaSpeechDiag(`voice turn: speaking the spoken line (${spokenLine.length} of ${assistantText.length} chars)`);
   }
-  await speakAssistantText({
+  const spoken = await speakAssistantText({
     // Nova (summary mode): only the short spoken line; the reply itself stays on screen.
     text: novaSpeechMode === 'summary' ? selectNovaSpokenText(assistantText) : assistantText,
     settings,
@@ -352,6 +354,7 @@ async function dispatchVoiceTextTurn(
     onSpeaking: () => patchLocalVoiceState({ status: 'speaking' }),
   });
   if (isNovaPillSession(sessionId)) novaVoiceTransition('spoken');
+  if (spoken) markNovaConversationHeard(sessionId, heardSeq);
   if (params.signal?.aborted) return;
   setIdleStateUnlessRecording(sessionId);
 }
