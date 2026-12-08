@@ -608,6 +608,15 @@ export const zhHans: TranslationStructure = {
       empty: "暂无成果。",
       urlTitle: "成果地址",
     },
+    questions: {
+      title: "待处理的问题",
+      answer: "回答",
+      ignore: "忽略",
+      tokenTitle: "大脑令牌",
+      tokenSet: "已保存",
+      tokenMissing: "未设置",
+      tokenRefused: "电脑拒绝了该令牌。",
+    },
     companion: {
       groupTitle: "伙伴",
       groupFooter: "iPhone：在应用内隐藏，在应用外显示（实时活动，以及试用的画中画）。",

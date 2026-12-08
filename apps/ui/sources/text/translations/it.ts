@@ -608,6 +608,15 @@ export const it: TranslationStructure = {
       empty: "Ancora nessun artefatto.",
       urlTitle: "Indirizzo degli artefatti",
     },
+    questions: {
+      title: "Domande in attesa",
+      answer: "Rispondi",
+      ignore: "Ignora",
+      tokenTitle: "Token del cervello",
+      tokenSet: "Salvato",
+      tokenMissing: "Non impostato",
+      tokenRefused: "Il PC ha rifiutato il token.",
+    },
     companion: {
       groupTitle: "Compagno",
       groupFooter: "iPhone: nascosto nell’app, visibile fuori (attività in tempo reale e, in prova, Picture in Picture).",

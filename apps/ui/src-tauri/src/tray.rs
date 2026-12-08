@@ -49,6 +49,10 @@ const TRAY_ICON: Image<'static> = tauri::include_image!("./icons/tray/tray-templ
 /// Nova fork: the Nova mark (ring and star) as a template image, from `nova/marque/generate.mjs`.
 #[cfg(target_os = "macos")]
 const NOVA_TRAY_ICON: Image<'static> = tauri::include_image!("./nova/icons/tray/tray-template.png");
+/// Nova fork: the same mark with a filled dot, shown while ambient listening runs.
+#[cfg(target_os = "macos")]
+const NOVA_TRAY_ICON_ECOUTE: Image<'static> =
+    tauri::include_image!("./nova/icons/tray/tray-ecoute-template.png");
 #[cfg(all(desktop, not(target_os = "macos")))]
 const TRAY_ICON_FOR_LIGHT_TRAY: Image<'static> = tauri::include_image!("./icons/tray/tray.png");
 #[cfg(all(desktop, not(target_os = "macos")))]
@@ -514,6 +518,28 @@ fn write_persisted_state(path: &std::path::Path, state: &PersistedTrayState) {
         });
     if let Err(error) = result {
         log::warn!("failed to persist the tray state for menu-bar mode: {error}");
+    }
+}
+
+/// Nova (Mac) : l'écoute ambiante dans le menu (case et raison) et dans l'icône (point plein).
+#[cfg(desktop)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn set_nova_ecoute(app: &AppHandle, active: bool, detail: String) {
+    let menu = model::NovaEcouteMenu { active, detail };
+    let changed = app
+        .try_state::<TrayState>()
+        .and_then(|state| state.0.lock().ok().map(|inner| inner.model.nova_ecoute.as_ref() != Some(&menu)))
+        .unwrap_or(false);
+    if !changed {
+        return;
+    }
+    update_model(app, |model| model.nova_ecoute = Some(menu));
+    #[cfg(target_os = "macos")]
+    if let Some(tray) = app.tray_by_id(TRAY_ICON_ID) {
+        let icon = if active { NOVA_TRAY_ICON_ECOUTE } else { NOVA_TRAY_ICON };
+        if let Err(error) = tray.set_icon(Some(icon)).and_then(|_| tray.set_icon_as_template(true)) {
+            log::warn!("failed to switch the Nova listening tray icon: {error}");
+        }
     }
 }
 

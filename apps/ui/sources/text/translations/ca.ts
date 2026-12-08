@@ -600,6 +600,15 @@ export const ca: TranslationStructure = {
       empty: "Encara no hi ha artefactes.",
       urlTitle: "Adreça dels artefactes",
     },
+    questions: {
+      title: "Preguntes pendents",
+      answer: "Respon",
+      ignore: "Ignora",
+      tokenTitle: "Testimoni del cervell",
+      tokenSet: "Desat",
+      tokenMissing: "No definit",
+      tokenRefused: "El PC ha rebutjat el testimoni.",
+    },
     companion: {
       groupTitle: "Company",
       groupFooter: "iPhone: amagat a l’app, visible fora (activitat en directe i, a prova, imatge en imatge).",

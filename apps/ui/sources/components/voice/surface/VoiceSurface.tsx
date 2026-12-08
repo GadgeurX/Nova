@@ -51,6 +51,7 @@ import { useNovaReleveAction } from '@/nova/releve/useNovaReleveAction';
 import { useNovaConversationUnreadBadge } from '@/nova/unread/useNovaConversationUnread';
 import { readNovaUnreadJumpQuery } from '@/nova/unread/novaUnreadJump';
 import { SessionHeaderIconWithCount } from '@/components/sessions/actions/SessionHeaderIconWithCount';
+import { NovaQuestionsEnAttente } from '@/nova/adressage/NovaQuestionsEnAttente';
 import { stopReadAloud, useIsReadAloudActive } from '@/voice/local/readAloudState';
 import type { VoiceSettings } from '@/sync/domains/settings/voiceSettings';
 import type { VoiceSessionStatus } from '@/voice/session/types';
@@ -483,6 +484,8 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
           </PrimaryCircleIconButton>
         </View>
       </View>
+
+      <NovaQuestionsEnAttente />
 
       {activityFeedEnabled ? <VoiceSurfaceActivityFeed
         variant={props.variant} sessionId={props.sessionId} expanded={props.expanded} setExpanded={props.setExpanded}

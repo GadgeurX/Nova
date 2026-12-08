@@ -593,6 +593,15 @@ export const ja: TranslationStructure = {
       empty: "まだ成果物はありません。",
       urlTitle: "成果物のアドレス",
     },
+    questions: {
+      title: "保留中の質問",
+      answer: "回答",
+      ignore: "無視",
+      tokenTitle: "ブレイントークン",
+      tokenSet: "保存済み",
+      tokenMissing: "未設定",
+      tokenRefused: "PC がトークンを拒否しました。",
+    },
     companion: {
       groupTitle: "コンパニオン",
       groupFooter: "iPhone：アプリ内では非表示、アプリ外で表示（ライブアクティビティと、試験的にピクチャ・イン・ピクチャ）。",

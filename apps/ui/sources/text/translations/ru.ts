@@ -625,6 +625,15 @@ export const ru: TranslationStructure = {
       empty: "Пока нет артефактов.",
       urlTitle: "Адрес артефактов",
     },
+    questions: {
+      title: "Ожидающие вопросы",
+      answer: "Ответить",
+      ignore: "Игнорировать",
+      tokenTitle: "Токен мозга",
+      tokenSet: "Сохранён",
+      tokenMissing: "Не задан",
+      tokenRefused: "ПК отклонил токен.",
+    },
     companion: {
       groupTitle: "Компаньон",
       groupFooter: "iPhone: скрыт в приложении, виден вне его (Live Activity и, в тестовом режиме, «картинка в картинке»).",

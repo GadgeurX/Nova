@@ -27,4 +27,20 @@ if [[ $sign == 0 ]]; then
   extra+=(--no-sign)
 fi
 
+# Écoute ambiante : binaire Swift `nova-ecoute` (SwiftPM : WhisperKit et FluidAudio), livré comme
+# externalBin (tauri.nova.conf.json). Signé ici avec un identifiant fixe pour que l'accès au jeton
+# du trousseau survive aux reconstructions.
+triple="$(rustc -vV | awk '/^host:/ {print $2}')"
+# NOVA_ECOUTE_TEST=1 : build d'essai seulement, avec le mode test par fichier `actions-test.json`
+# (essais de l'exécuteur d'actions avec les autorisations réelles de Nova). Jamais pour l'app installée.
+swift_test=()
+[[ "${NOVA_ECOUTE_TEST:-}" == 1 ]] && swift_test=(-Xswiftc -DNOVA_TEST_FICHIER)
+(cd src-tauri/nova/ecoute && xcrun swift build -c release --product nova-ecoute ${swift_test[@]+"${swift_test[@]}"})
+mkdir -p src-tauri/binaries
+cp src-tauri/nova/ecoute/.build/release/nova-ecoute "src-tauri/binaries/nova-ecoute-$triple"
+if [[ $sign == 1 && -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
+  codesign -f -s "$APPLE_SIGNING_IDENTITY" -i fr.gadgeurx.nova.ecoute --options runtime \
+    --entitlements src-tauri/nova/Nova.entitlements "src-tauri/binaries/nova-ecoute-$triple"
+fi
+
 exec node ./scripts/runTauriCli.mjs build --config "$NOVA_TAURI_CONFIG" --bundles app ${extra[@]+"${extra[@]}"}

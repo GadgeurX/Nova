@@ -426,6 +426,15 @@ export const de: TranslationStructure = {
       empty: "Noch keine Artefakte.",
       urlTitle: "Adresse der Artefakte",
     },
+    questions: {
+      title: "Offene Fragen",
+      answer: "Antworten",
+      ignore: "Ignorieren",
+      tokenTitle: "Gehirn-Token",
+      tokenSet: "Gespeichert",
+      tokenMissing: "Nicht gesetzt",
+      tokenRefused: "Der PC hat das Token abgelehnt.",
+    },
     companion: {
       groupTitle: "Begleiter",
       groupFooter: "iPhone: in der App ausgeblendet, außerhalb sichtbar (Live-Aktivität und testweise Bild-in-Bild).",

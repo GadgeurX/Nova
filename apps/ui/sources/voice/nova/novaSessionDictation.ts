@@ -42,6 +42,11 @@ export function getNovaSessionDictationState(): NovaSessionDictationState {
   return useStore.getState();
 }
 
+/** Nova (Mac) : l'écoute ambiante suit la dictée de session (`nova/ecoute/novaEcouteSignaux`). */
+export function subscribeNovaSessionDictationState(listener: () => void): () => void {
+  return useStore.subscribe(listener);
+}
+
 export function useNovaSessionDictationState(): NovaSessionDictationState {
   return useStore((state) => state);
 }
@@ -163,6 +168,24 @@ export async function toggleNovaSessionDictation(sessionId: string): Promise<voi
     if (run === myRun) stopNovaSessionDictation();
     throw error;
   }
+}
+
+/**
+ * Nova (Mac): a sentence the ambient listening judged addressed to Nova goes the way of a finished
+ * dictation (sent once with the spoken-line instruction, its reply read aloud), without opening the
+ * microphone. Never over a dictation that is listening: what Romain dictates goes through it.
+ */
+export async function sendNovaAmbientTurn(sessionId: string, text: string): Promise<void> {
+  if (getNovaSessionDictationState().phase === 'listening') {
+    novaSpeechDiag('ambient listening: a dictation is listening, sentence not sent');
+    return;
+  }
+  run += 1;
+  speech?.cancel();
+  speech = null;
+  localVoicePlaybackController.interrupt();
+  novaSpeechDiag(`ambient listening: sentence sent to Nova (${text.length} chars)`);
+  await sendOnce(sessionId, text.trim(), run);
 }
 
 async function sendOnce(sessionId: string, text: string, myRun: number): Promise<void> {

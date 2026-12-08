@@ -15,7 +15,7 @@ use serde_json::Value;
 use crate::menu::ids::{
     resolve_desktop_menu_action, service_menu_id, DesktopMenuAction, ServiceMenuAction,
     OPEN_SETTINGS_MENU_ID, OPEN_UPDATES_MENU_ID, QUIT_APP_MENU_ID, SHOW_MAIN_WINDOW_MENU_ID,
-    STOP_SERVICES_AND_QUIT_MENU_ID, TOGGLE_START_AT_LOGIN_MENU_ID,
+    NOVA_ECOUTE_MENU_ID, STOP_SERVICES_AND_QUIT_MENU_ID, TOGGLE_START_AT_LOGIN_MENU_ID,
 };
 
 /// The tray's platform theme; macOS instead uses AppKit's template tint.
@@ -358,6 +358,8 @@ impl MenuPlatform {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TrayMenuModel {
     pub labels: TrayLabels,
+    /// Nova (Mac) : l'écoute ambiante, quand le binaire d'écoute tourne ; absente ailleurs.
+    pub nova_ecoute: Option<NovaEcouteMenu>,
     /// The web UI's connection status line ("Connected · Online · 2/2"); none in menu-bar mode.
     pub status_line: Option<String>,
     pub services: ServiceList,
@@ -377,6 +379,7 @@ impl TrayMenuModel {
     pub fn new(platform: MenuPlatform) -> Self {
         Self {
             labels: TrayLabels::default(),
+            nova_ecoute: None,
             status_line: None,
             services: ServiceList::Unread,
             updates: None,
@@ -640,6 +643,13 @@ fn service_submenu(model: &TrayMenuModel, row: &ServiceRow) -> MenuEntry {
 /// Quit Happier                  ⌘Q
 /// Quit Happier (close background services)
 /// ```
+/// Nova (Mac) : état de l'écoute ambiante pour le menu (texte en français : build Nova seulement).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NovaEcouteMenu {
+    pub active: bool,
+    pub detail: String,
+}
+
 pub fn build_menu_entries(model: &TrayMenuModel) -> Vec<MenuEntry> {
     let labels = &model.labels;
     let mut entries = vec![disabled(&labels.title)];
@@ -665,6 +675,17 @@ pub fn build_menu_entries(model: &TrayMenuModel) -> Vec<MenuEntry> {
         )));
     }
     entries.push(MenuEntry::Separator);
+
+    if let Some(ecoute) = &model.nova_ecoute {
+        entries.push(MenuEntry::Check {
+            id: NOVA_ECOUTE_MENU_ID.to_string(),
+            text: "Écoute ambiante (⌥⌘E)".to_string(),
+            checked: ecoute.active,
+            enabled: true,
+        });
+        entries.push(disabled(&truncate_end(&ecoute.detail, MAX_NOTICE_CHARS)));
+        entries.push(MenuEntry::Separator);
+    }
 
     match &model.services {
         ServiceList::Unread => entries.push(disabled(&labels.checking)),
@@ -812,6 +833,30 @@ pub fn status_dot_rgba(state: ServiceState, size_px: u32) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nova_ambient_listening_shows_its_toggle_and_reason_only_when_it_exists() {
+        let mut model = TrayMenuModel::new(MenuPlatform::MacOs);
+        assert!(find_item(&build_menu_entries(&model), NOVA_ECOUTE_MENU_ID).is_none());
+
+        model.nova_ecoute = Some(NovaEcouteMenu {
+            active: true,
+            detail: "wifi « Maison »".into(),
+        });
+        let entries = build_menu_entries(&model);
+        assert!(matches!(
+            find_item(&entries, NOVA_ECOUTE_MENU_ID),
+            Some(MenuEntry::Check { checked: true, enabled: true, .. })
+        ));
+        assert!(entries.iter().any(|entry| matches!(
+            entry,
+            MenuEntry::Item { text, enabled: false, .. } if text.contains("wifi « Maison »")
+        )));
+        assert_eq!(
+            resolve_desktop_menu_action(NOVA_ECOUTE_MENU_ID),
+            Some(DesktopMenuAction::ToggleNovaEcoute)
+        );
+    }
 
     #[test]
     fn status_reads_and_unrelated_actions_do_not_erase_a_failed_action() {

@@ -201,6 +201,8 @@ fn build_nova_speech() {
     let sources = [
         manifest_dir.join("../modules/nova-speech/ios/NovaSpeechCore.swift"),
         manifest_dir.join("nova/speech/NovaSpeechBridge.swift"),
+        // Écoute ambiante : wifi et agenda lus par l'app (les autorisations macOS vont à l'app).
+        manifest_dir.join("nova/ecoute/pont/NovaEcoutePont.swift"),
     ];
     for source in &sources {
         println!("cargo:rerun-if-changed={}", source.display());
@@ -239,7 +241,7 @@ fn build_nova_speech() {
     println!("cargo:rustc-link-search=native={}", toolchain_swift.display());
     println!("cargo:rustc-link-search=native=/usr/lib/swift");
     println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
-    for framework in ["Foundation", "AVFoundation", "Speech"] {
+    for framework in ["Foundation", "AVFoundation", "Speech", "CoreWLAN", "CoreLocation", "EventKit"] {
         println!("cargo:rustc-link-lib=framework={framework}");
     }
     println!("cargo:rustc-cfg=nova_speech");

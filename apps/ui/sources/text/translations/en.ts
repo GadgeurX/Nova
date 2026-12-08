@@ -424,6 +424,15 @@ export const en = {
       empty: "No artifacts yet.",
       urlTitle: "Artifacts address",
     },
+    questions: {
+      title: "Pending questions",
+      answer: "Answer",
+      ignore: "Ignore",
+      tokenTitle: "Brain token",
+      tokenSet: "Saved",
+      tokenMissing: "Not set",
+      tokenRefused: "The PC refused the token.",
+    },
     companion: {
       groupTitle: "Companion",
       groupFooter: "iPhone: hidden in the app, shown outside it (Live Activity and, as a trial, Picture in Picture).",
