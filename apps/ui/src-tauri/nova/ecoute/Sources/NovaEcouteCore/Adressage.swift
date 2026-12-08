@@ -10,6 +10,8 @@ public enum DecisionAdressage: String, Codable, Equatable {
 
 public enum Declencheur: String, Codable, Equatable {
     case explicite, implicite
+    /// Question en doute, confirmée par la phrase suivante de Romain.
+    case confirmation
 }
 
 /// Seuils réglables, lus dans `GET /v1/mac/reglages` (champ `adressage`). Une clé absente ou d'un
@@ -23,6 +25,9 @@ public struct ReglagesAdressage: Equatable {
     public var echangeNovaS = 45.0
     public var voixRomainMin = 0.5
     public var declencheurExplicite = true
+    /// Doute : petit son puis écoute de la phrase suivante pendant ces secondes.
+    public var ecouteDouteS = 5.0
+    public var sonDoute = true
 
     public init() {}
 
@@ -38,6 +43,8 @@ public struct ReglagesAdressage: Equatable {
         echangeNovaS = nombre("echange_nova_s") ?? echangeNovaS
         voixRomainMin = nombre("voix_romain_min") ?? voixRomainMin
         declencheurExplicite = json["declencheur_explicite"] as? Bool ?? declencheurExplicite
+        ecouteDouteS = nombre("ecoute_doute_s") ?? ecouteDouteS
+        sonDoute = json["son_doute"] as? Bool ?? sonDoute
     }
 }
 

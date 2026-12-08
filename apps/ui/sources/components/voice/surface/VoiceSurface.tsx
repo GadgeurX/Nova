@@ -48,6 +48,7 @@ import { Icon } from '@/components/ui/icons/Icon';
 import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
 import { readNovaConversationSessionId } from '@/nova/releve/novaConversationSession';
 import { useNovaReleveAction } from '@/nova/releve/useNovaReleveAction';
+import { NovaQuestionsEnAttente } from '@/nova/adressage/NovaQuestionsEnAttente';
 import { stopReadAloud, useIsReadAloudActive } from '@/voice/local/readAloudState';
 import type { VoiceSettings } from '@/sync/domains/settings/voiceSettings';
 import type { VoiceSessionStatus } from '@/voice/session/types';
@@ -473,6 +474,8 @@ function VoiceSurfaceContent(props: VoiceSurfaceProps & Readonly<{
           </PrimaryCircleIconButton>
         </View>
       </View>
+
+      <NovaQuestionsEnAttente />
 
       {activityFeedEnabled ? <VoiceSurfaceActivityFeed
         variant={props.variant} sessionId={props.sessionId} expanded={props.expanded} setExpanded={props.setExpanded}

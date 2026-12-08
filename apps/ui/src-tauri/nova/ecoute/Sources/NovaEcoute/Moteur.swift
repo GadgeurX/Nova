@@ -26,7 +26,9 @@ actor Moteur {
     private var lignesRecentes: [(date: Date, qui: String, texte: String)] = []
     private var voixAnonymes: [String: String] = [:]
     private var dernierParler = Date.distantPast
-    private var cartes: [String: String] = [:]
+    /// Question en doute : Nova a joué le petit son et écoute la phrase suivante de Romain.
+    private var doute: DouteEnCours?
+    private let sonDoute = SonDoute()
     private var lotAdressage: [[String: Any]] = []
     private(set) var decisionsTest: [[String: Any]] = []
     private var tachesTest: [Task<Void, Never>] = []
@@ -229,9 +231,6 @@ actor Moteur {
                 ajouterLigne(qui: "Nova", texte: texte)
             }
             voixNova.removeAll { Date().timeIntervalSince($0.0) > 120 }
-        case .adressageRetour(let id, let oui):
-            await retourCarte(id: id, oui: oui)
-            return
         case .etat:
             break
         case .quitter:
@@ -491,6 +490,7 @@ actor Moteur {
             // Empreinte : pour le PC à partir de 1,5 s (1 s pour une dictée, qui construit celle de
             // Romain) ; pour l'adressage à partir de 1 s dès que celle de Romain est connue.
             let besoinEmpreinte = duree >= 1.5 || (duree >= 1.0 && (estDictee || (empreinteRomain != nil && !estVoixNova)))
+                || (doute != nil && empreinteRomain != nil && !estVoixNova)
             let empreinteTour = besoinEmpreinte ? locuteurs?.empreinte(audio[...]) : nil
             let vecteur = duree >= 1.5 || estDictee ? empreinteTour : nil
             let ref = passage.source == "systeme" ? "\(tour.locuteur)-sys" : tour.locuteur
@@ -574,14 +574,23 @@ actor Moteur {
             if !inventee && !estVoixNova {
                 let contexte = lignesContexte()
                 ajouterLigne(qui: romain == true ? "Romain" : nomAnonyme(ref), texte: texte)
+                // Une question est en doute : la première phrase qui suit décide.
+                if !estDictee, let d = doute, debutTour > d.finPhrase {
+                    doute = nil
+                    if debutTour > d.jusqua {
+                        journal("doute abandonné (rien dit à temps)")
+                    } else if await confirmerDoute(d, reponse: texte, sourceId: sourceId, voixRomain: voixRomain, memeLocuteur: ref == d.ref, duree: duree) {
+                        continue
+                    }
+                }
                 if !estDictee {
                     let candidat = Candidat(
                         id: "adr-\(sourceId)", sourceId: sourceId, texte: texte, debut: debutTour, fin: maintenant,
-                        source: passage.source, scene: scene.valeur, voixRomain: voixRomain, autreVoix: autreVoix,
+                        source: passage.source, ref: ref, scene: scene.valeur, voixRomain: voixRomain, autreVoix: autreVoix,
                         dernierDuPassage: index == tours.count - 1 && !passage.coupe, contexte: contexte
                     )
-                    let tache = Task { await self.trancherAdressage(candidat) }
-                    if case .test = mode { tachesTest.append(tache) }
+                    // Mode test : décisions dans l'ordre du fichier.
+                    if case .test = mode { await trancherAdressage(candidat) } else { Task { await self.trancherAdressage(candidat) } }
                 }
             }
         }
@@ -600,6 +609,7 @@ actor Moteur {
         let debut: Date
         let fin: Date
         let source: String
+        let ref: String
         let scene: String
         let voixRomain: Double?
         let autreVoix: Bool
@@ -608,9 +618,20 @@ actor Moteur {
         let contexte: [String]
     }
 
+    private struct DouteEnCours {
+        let id: String
+        let texte: String
+        let ref: String
+        let scene: String
+        /// Fin de la phrase en doute : seule une phrase commencée après compte.
+        let finPhrase: Date
+        /// Fin de l'écoute qui suit le petit son.
+        let jusqua: Date
+    }
+
     /// Attend la fin du silence qui suit la phrase, demande l'avis du modèle local si les indices
-    /// rapides ne tranchent pas, décide, puis agit : la phrase part à Nova (`parler`) ou une carte
-    /// silencieuse s'affiche (`carte`).
+    /// rapides ne tranchent pas, décide, puis agit : la phrase part à Nova (`parler`), ou, dans le
+    /// doute (`carte`), Nova joue un petit son et écoute la phrase suivante de Romain.
     private func trancherAdressage(_ c: Candidat) async {
         let r = reglages.adressage
         let echeance = c.fin.addingTimeInterval(r.silenceAttenteMs / 1000)
@@ -642,11 +663,10 @@ actor Moteur {
         case .parler:
             envoyerANova(id: c.id, texte: c.texte)
         case .carte:
-            // Une seule carte à l'écran : la nouvelle remplace l'ancienne.
-            cartes = [c.id: c.texte]
-            if case .service = mode {
-                emettre(["type": "adressage", "action": "carte", "id": c.id, "texte": c.texte])
-            }
+            var debutEcoute = Date()
+            if case .test = mode { debutEcoute = echeance }
+            doute = DouteEnCours(id: c.id, texte: c.texte, ref: c.ref, scene: c.scene, finPhrase: c.fin, jusqua: debutEcoute.addingTimeInterval(r.ecouteDouteS))
+            if case .service = mode, r.sonDoute { sonDoute.jouer() }
         case .rien:
             break
         }
@@ -680,17 +700,52 @@ actor Moteur {
         emettre(["type": "adressage", "action": "parler", "id": id, "texte": texte])
     }
 
-    /// Bouton de la carte : le retour part au PC ; « Répondre » envoie aussi la phrase à Nova.
-    private func retourCarte(id: String, oui: Bool) async {
-        let texte = cartes.removeValue(forKey: id)
-        journal("carte d'adressage : \(oui ? "Répondre" : "Ignorer")")
-        if oui, let texte { envoyerANova(id: id, texte: texte) }
-        guard let cerveau else { return }
-        do {
-            try await cerveau.retourAdressage(id, oui: oui)
-        } catch {
-            journal("retour de carte non envoyé : \(error.localizedDescription)")
+    /// La phrase qui suit le petit son : de Romain, et confirmation, reformulation ou demande
+    /// adressée (avis du modèle local) ? Alors la question en doute part à Nova et une seconde
+    /// décision `parler` (`declencheur: confirmation`) part au journal. Sinon rien.
+    private func confirmerDoute(_ d: DouteEnCours, reponse: String, sourceId: String, voixRomain: Double?, memeLocuteur: Bool, duree: Double) async -> Bool {
+        let r = reglages.adressage
+        let voix = voixRomain.map { String(format: "%.2f", $0) } ?? "inconnue"
+        guard estReponseDeRomain(voixRomain: voixRomain, memeLocuteur: memeLocuteur, duree: duree, voixRomainMin: r.voixRomainMin) else {
+            journal("doute abandonné (autre voix : voix Romain \(voix), \(memeLocuteur ? "même" : "autre") locuteur, \(String(format: "%.1f", duree)) s)")
+            return false
         }
+        let jugement = jugerReponseAuDoute(doute: d.texte, reponse: reponse)
+        var avisModele: Double?
+        switch jugement {
+        case .sansRapport:
+            journal("doute abandonné (réponse sans rapport)")
+            return false
+        case .aJugerParLeModele:
+            avisModele = await modeleLocal.juger(phrase: reponse, contexte: ["Voix 1 : \(d.texte)"])?.pourAssistant
+            guard (avisModele ?? 0) >= 0.6 else {
+                journal("doute abandonné (nouvelle demande, pas pour Nova)")
+                return false
+            }
+        case .confirmation, .reformulation:
+            break
+        }
+        let texte = texteConfirme(doute: d.texte, reponse: reponse, jugement: jugement)
+        journal("doute confirmé (\(jugement), voix Romain \(voix))")
+        envoyerANova(id: "\(d.id)-confirmation", texte: texte)
+        let decision: [String: Any] = [
+            "id": "\(d.id)-confirmation",
+            "le": dateISO(Date()),
+            "source_id": sourceId,
+            "texte": texte,
+            "decision": DecisionAdressage.parler.rawValue,
+            "score": 1,
+            "declencheur": Declencheur.confirmation.rawValue,
+            "scene": d.scene,
+            "indices": [
+                "doute_id": d.id,
+                "voix_romain": voixRomain.map(arrondi) as Any? ?? NSNull(),
+                "reponse": "\(jugement)",
+                "modele_local": avisModele.map(arrondi) as Any? ?? NSNull(),
+            ] as [String: Any],
+        ]
+        if case .test = mode { decisionsTest.append(decision) } else { lotAdressage.append(decision) }
+        return true
     }
 
     /// Lignes de conversation récentes (10 au plus, 10 minutes au plus), locuteurs anonymisés.

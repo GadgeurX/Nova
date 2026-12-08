@@ -17,6 +17,7 @@ import { resolveConfiguredLocalSttProvider, resolveEffectiveLocalSttProvider } f
 import { clampNovaSilenceMs } from './energyEndpointDetector';
 import { isNovaWebMicCaptureSupported } from './novaWebMicCapture';
 import { setNovaAppPrefs, useNovaAppPrefs } from '@/nova/novaAppPrefs';
+import { setNovaCerveauJeton, useNovaCerveauJeton } from '@/nova/adressage/novaCerveauJeton';
 import { clampNovaSpeechPauseMs, setNovaVoicePrefs, useNovaVoicePrefs, type NovaSpeechMode, type NovaSttEngine } from './novaVoicePrefs';
 
 type LocalTts = VoiceSettings['adapters']['local_conversation']['tts'];
@@ -41,6 +42,7 @@ export function NovaVoiceSettingsGroup(props: {
 }) {
   const prefs = useNovaVoicePrefs();
   const appPrefs = useNovaAppPrefs();
+  const cerveauJeton = useNovaCerveauJeton();
   const { theme } = useUnistyles();
   const sttProvider = resolveEffectiveLocalSttProvider(resolveConfiguredLocalSttProvider(props.cfgStt));
   const whisperOnWeb = sttProvider === 'openai_compat' && isNovaWebMicCaptureSupported();
@@ -186,6 +188,17 @@ export function NovaVoiceSettingsGroup(props: {
             if (raw === null || !String(raw).trim()) return;
             setNovaAppPrefs({ artefactsUrl: String(raw).trim() });
           })(), { tag: 'NovaVoiceSettingsGroup.artefactsUrl' });
+        }}
+      />
+      <Item
+        title={t('nova.questions.tokenTitle')}
+        detail={cerveauJeton ? t('nova.questions.tokenSet') : t('nova.questions.tokenMissing')}
+        onPress={() => {
+          fireAndForget((async () => {
+            const raw = await Modal.prompt(t('nova.questions.tokenTitle'), undefined, { inputType: 'secure-text' });
+            if (raw === null) return;
+            await setNovaCerveauJeton(String(raw));
+          })(), { tag: 'NovaVoiceSettingsGroup.cerveauJeton' });
         }}
       />
     </ItemGroup>

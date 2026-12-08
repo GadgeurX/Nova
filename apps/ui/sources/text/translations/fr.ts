@@ -426,6 +426,15 @@ export const fr: TranslationStructure = {
       empty: "Aucun artefact pour l’instant.",
       urlTitle: "Adresse des artefacts",
     },
+    questions: {
+      title: "Questions en attente",
+      answer: "Répondre",
+      ignore: "Ignorer",
+      tokenTitle: "Jeton du cerveau",
+      tokenSet: "Enregistré",
+      tokenMissing: "Absent",
+      tokenRefused: "Le PC a refusé le jeton.",
+    },
     companion: {
       groupTitle: "Compagnon",
       groupFooter: "iPhone : caché dans l’app, visible en dehors (activité en direct et, à l’essai, image dans l’image).",

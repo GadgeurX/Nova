@@ -78,7 +78,7 @@ export function signalerLectureNova(active: boolean, texte?: string): void {
 }
 
 /**
- * Une phrase que l'écoute ambiante a jugée adressée à Nova (sûr, ou « Répondre » sur une carte) :
+ * Une phrase que l'écoute ambiante a jugée adressée à Nova (sûre, ou question en doute confirmée) :
  * elle part à la conversation Nova comme une dictée, et la réponse est lue. Rien si l'assistant
  * vocal tourne déjà : il écoute lui-même.
  */

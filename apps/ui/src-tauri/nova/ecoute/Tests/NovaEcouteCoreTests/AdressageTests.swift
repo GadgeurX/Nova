@@ -239,3 +239,59 @@ final class PlagesTests: XCTestCase {
         XCTAssertFalse(plages.chevauche(t0, t0.addingTimeInterval(1), marge: 0))
     }
 }
+
+/// Après le petit son du doute : la phrase suivante de Romain confirme-t-elle la question ?
+final class ReponseAuDouteTests: XCTestCase {
+    let doute = "Quel temps fera-t-il demain à Paris ?"
+
+    func testAcquiescementsCourts() {
+        for reponse in ["oui", "Ouais, vas-y.", "d'accord", "go", "Oui s'il te plaît", "yes please", "ok", "euh oui", "bien sûr", "yeah sure"] {
+            XCTAssertEqual(jugerReponseAuDoute(doute: doute, reponse: reponse), .confirmation, reponse)
+        }
+    }
+
+    func testLeVocatifConfirme() {
+        XCTAssertEqual(jugerReponseAuDoute(doute: doute, reponse: "Nova ?"), .confirmation)
+        XCTAssertEqual(jugerReponseAuDoute(doute: doute, reponse: "Nova, je voulais dire la météo pour le week-end"), .reformulation)
+    }
+
+    func testUneReformulationProcheConfirmeEtPrecise() {
+        XCTAssertEqual(jugerReponseAuDoute(doute: doute, reponse: "la météo de demain à Paris"), .reformulation)
+    }
+
+    func testUneAutreDemandeEstJugeeParLeModele() {
+        XCTAssertEqual(jugerReponseAuDoute(doute: doute, reponse: "tu peux me dire si je dois prendre un parapluie ?"), .aJugerParLeModele)
+    }
+
+    func testCeQuiNARienAVoirAbandonne() {
+        for reponse in ["non laisse tomber", "Nova non c'est bon", "il fait froid dans cette pièce", "bon je vais me faire un café", "non", "nope"] {
+            XCTAssertEqual(jugerReponseAuDoute(doute: doute, reponse: reponse), .sansRapport, reponse)
+        }
+    }
+
+    func testLeTexteEnvoyeANova() {
+        XCTAssertEqual(texteConfirme(doute: doute, reponse: "oui", jugement: .confirmation), doute)
+        XCTAssertEqual(texteConfirme(doute: doute, reponse: "la météo de demain à Paris", jugement: .reformulation), "\(doute)\nla météo de demain à Paris")
+    }
+
+    func testRomainSurUneReponseCourte() {
+        // Tour assez long : l'empreinte décide seule.
+        XCTAssertTrue(estReponseDeRomain(voixRomain: 0.7, memeLocuteur: false, duree: 1.5, voixRomainMin: 0.5))
+        XCTAssertFalse(estReponseDeRomain(voixRomain: 0.2, memeLocuteur: true, duree: 1.5, voixRomainMin: 0.5))
+        // « oui » trop court pour une empreinte fiable : même voix que la question.
+        XCTAssertTrue(estReponseDeRomain(voixRomain: 0.3, memeLocuteur: true, duree: 0.5, voixRomainMin: 0.5))
+        XCTAssertFalse(estReponseDeRomain(voixRomain: nil, memeLocuteur: false, duree: 0.5, voixRomainMin: 0.5))
+        XCTAssertTrue(estReponseDeRomain(voixRomain: nil, memeLocuteur: true, duree: 0.5, voixRomainMin: 0.5))
+        // « Oui, vas-y » dure à peine plus d'une seconde : empreinte encore instable, la voix compte.
+        XCTAssertTrue(estReponseDeRomain(voixRomain: 0.48, memeLocuteur: true, duree: 1.1, voixRomainMin: 0.5))
+        XCTAssertFalse(estReponseDeRomain(voixRomain: 0.2, memeLocuteur: false, duree: 1.1, voixRomainMin: 0.5))
+    }
+
+    func testReglagesDuDoute() {
+        XCTAssertEqual(ReglagesAdressage().ecouteDouteS, 5)
+        XCTAssertTrue(ReglagesAdressage().sonDoute)
+        let r = ReglagesAdressage(json: ["ecoute_doute_s": 8, "son_doute": false])
+        XCTAssertEqual(r.ecouteDouteS, 8)
+        XCTAssertFalse(r.sonDoute)
+    }
+}

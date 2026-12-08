@@ -3,6 +3,30 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.7.0 - 2026-12-08
+
+### Doute : un petit son, puis Romain confirme à voix haute
+
+- **Plus de carte flottante sur le Mac.** Quand l'adressage doute (score entre `seuil_carte` et
+  `seuil_parler`, ou scène sensible), Nova joue un petit son bref et doux (une note, jamais une
+  voix ; réglage `son_doute`, silence si `false`), puis écoute pendant `ecoute_doute_s` secondes
+  (5 par défaut), deux réglages lus dans `adressage` de `GET /v1/mac/reglages`.
+- **La phrase suivante de Romain décide** (empreinte vocale à partir de 1,5 s ; une réponse plus
+  courte, trop brève pour une empreinte fiable, compte si elle vient de la même voix que la
+  question). Le journal local dit pourquoi un doute est abandonné. Elle confirme si elle
+  contient le vocatif « Nova », si c'est un acquiescement court (oui, ouais, vas-y, go, d'accord,
+  s'il te plaît..., en français ou en anglais courant) ou si elle reformule la même demande (mots
+  en commun, ou nouvelle demande que le modèle local juge adressée à Nova). Nova traite alors la
+  question en doute, avec la reformulation si elle précise, et répond à voix haute. Sinon (phrase
+  sans rapport, refus, autre voix, rien dit), Nova abandonne sans rien dire.
+- **Journal** : la décision du doute reste `carte` ; une confirmation envoie une seconde décision
+  `parler` avec `declencheur: "confirmation"` et `indices.doute_id`.
+- **« Questions en attente »** dans la surface vocale de l'app (Mac et iPhone) : les doutes que
+  Romain n'a pas confirmés, lus sur `GET /cerveau/v1/adressage/en-attente`. « Répondre » envoie la
+  question à la conversation Nova et `POST /cerveau/adressage/<id>/oui` ; « Ignorer » envoie `/non`.
+  Le jeton du cerveau se saisit une fois par appareil dans les réglages Nova (trousseau sur
+  l'iPhone). Liste relue à l'affichage et au retour dans l'app.
+
 ## 0.6.0 - 2026-12-08
 
 ### Mémoire

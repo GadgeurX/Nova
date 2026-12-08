@@ -37,18 +37,9 @@ struct ReponseEvenements {
     var rejets: [(String, String)] = []
 }
 
-/// Le retour de la carte répond par une redirection 303 (pensée pour un navigateur) : on s'arrête
-/// à elle au lieu de la suivre.
-private final class SansRedirection: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? {
-        nil
-    }
-}
-
 final class Cerveau {
     private let jeton: String
     private let session: URLSession
-    private let sessionSansRedirection: URLSession
 
     init(jeton: String) {
         self.jeton = jeton
@@ -56,7 +47,6 @@ final class Cerveau {
         configuration.timeoutIntervalForRequest = 20
         configuration.waitsForConnectivity = false
         session = URLSession(configuration: configuration)
-        sessionSansRedirection = URLSession(configuration: configuration, delegate: SansRedirection(), delegateQueue: nil)
     }
 
     private func requete(_ chemin: String, corps: Data? = nil) -> URLRequest {
@@ -138,16 +128,6 @@ final class Cerveau {
     func envoyerAdressage(_ decisions: [[String: Any]]) async throws {
         let corps = try JSONSerialization.data(withJSONObject: ["decisions": decisions])
         _ = try await appeler(requete("v1/adressage", corps: corps))
-    }
-
-    /// Retour de Romain sur une carte : « Répondre » (oui) ou « Ignorer » (non). Réponse 303 attendue.
-    func retourAdressage(_ id: String, oui: Bool) async throws {
-        let chemin = "adressage/\(id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id)/\(oui ? "oui" : "non")"
-        let (_, reponse) = try await sessionSansRedirection.data(for: requete(chemin, corps: Data()))
-        let code = (reponse as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<400).contains(code) else {
-            throw NSError(domain: "Cerveau", code: code, userInfo: [NSLocalizedDescriptionKey: "PC : HTTP \(code)"])
-        }
     }
 
     func etat() async throws -> [String: Any] {

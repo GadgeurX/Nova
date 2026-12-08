@@ -3,7 +3,7 @@
   "productName": "Nova",
   "mainBinaryName": "nova-desktop",
   "identifier": "fr.gadgeurx.nova",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "bundle": {
     "publisher": "GadgeurX",
     "icon": [

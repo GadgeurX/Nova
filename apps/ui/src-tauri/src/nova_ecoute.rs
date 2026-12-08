@@ -17,29 +17,24 @@ pub const ETAT_EVENT: &str = "nova-ecoute-etat";
 #[cfg_attr(not(nova_app), allow(dead_code))]
 pub const PARLER_EVENT: &str = "nova-ecoute-parler";
 
-/// Ce que le binaire demande quand une phrase s'adresse (sûrement ou peut-être) à Nova.
+/// Phrase que le binaire envoie à Nova : adressée à coup sûr, ou question en doute confirmée par
+/// Romain après le petit son. Sa réponse est lue à voix haute.
 #[cfg_attr(not(nova_app), allow(dead_code))]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Adressage {
-    /// Sûr : la phrase part à Nova et sa réponse est lue.
-    Parler { id: String, texte: String },
-    /// Doute : carte silencieuse « Vous me parliez ? ».
-    Carte { id: String, texte: String },
+pub struct Parler {
+    pub id: String,
+    pub texte: String,
 }
 
-/// Ligne `{"type":"adressage","action":"parler"|"carte","id","texte"}` du binaire ; None sinon.
+/// Ligne `{"type":"adressage","action":"parler","id","texte"}` du binaire ; None sinon.
 #[cfg_attr(not(nova_app), allow(dead_code))]
-pub fn lire_adressage(ligne: &Value) -> Option<Adressage> {
+pub fn lire_adressage(ligne: &Value) -> Option<Parler> {
     if ligne.get("type").and_then(Value::as_str) != Some("adressage") {
         return None;
     }
     let id = ligne.get("id").and_then(Value::as_str)?.to_string();
     let texte = ligne.get("texte").and_then(Value::as_str)?.to_string();
-    match ligne.get("action").and_then(Value::as_str)? {
-        "parler" => Some(Adressage::Parler { id, texte }),
-        "carte" => Some(Adressage::Carte { id, texte }),
-        _ => None,
-    }
+    (ligne.get("action").and_then(Value::as_str)? == "parler").then_some(Parler { id, texte })
 }
 
 /// Ce que la vue web signale : une dictée vers Nova en cours, la voix de Nova en cours de lecture.
@@ -80,13 +75,13 @@ pub fn ecoute_active(etat: &Value) -> bool {
 
 #[cfg(nova_app)]
 mod native {
-    use super::{Adressage, SignalVueWeb, ETAT_EVENT, PARLER_EVENT};
+    use super::{Parler, SignalVueWeb, ETAT_EVENT, PARLER_EVENT};
     use serde_json::{json, Value};
-    use std::ffi::{c_char, CStr, CString};
+    use std::ffi::{c_char, CStr};
     use std::io::{BufRead, BufReader, Write};
     use std::path::PathBuf;
     use std::process::{ChildStdin, Command, Stdio};
-    use std::sync::{Arc, Mutex, OnceLock};
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
     use tauri::{AppHandle, Emitter, Manager};
 
@@ -94,26 +89,6 @@ mod native {
         fn nova_ecoute_demander_autorisations();
         fn nova_ecoute_contexte() -> *mut c_char;
         fn nova_ecoute_liberer(pointeur: *mut c_char);
-        fn nova_ecoute_carte_rappel(rappel: extern "C" fn(*const c_char, bool));
-        fn nova_ecoute_carte_afficher(id: *const c_char, texte: *const c_char);
-    }
-
-    /// L'écoute en cours, pour le rappel des boutons de la carte (appelé par AppKit).
-    static ECOUTE: OnceLock<Ecoute> = OnceLock::new();
-
-    extern "C" fn rappel_carte(id: *const c_char, oui: bool) {
-        if id.is_null() {
-            return;
-        }
-        let id = unsafe { CStr::from_ptr(id) }.to_string_lossy().into_owned();
-        if let Some(ecoute) = ECOUTE.get() {
-            ecoute.envoyer(json!({ "cmd": "adressage_retour", "id": id, "oui": oui }));
-        }
-    }
-
-    fn afficher_carte(app: &AppHandle, id: String, texte: String) {
-        let (Ok(id), Ok(texte)) = (CString::new(id), CString::new(texte)) else { return };
-        let _ = app.run_on_main_thread(move || unsafe { nova_ecoute_carte_afficher(id.as_ptr(), texte.as_ptr()) });
     }
 
     #[derive(Default)]
@@ -217,11 +192,7 @@ mod native {
         };
         let ecoute = Ecoute::default();
         app.manage(ecoute.clone());
-        let _ = ECOUTE.set(ecoute.clone());
-        let _ = app.run_on_main_thread(|| unsafe {
-            nova_ecoute_demander_autorisations();
-            nova_ecoute_carte_rappel(rappel_carte);
-        });
+        let _ = app.run_on_main_thread(|| unsafe { nova_ecoute_demander_autorisations() });
         crate::tray::set_nova_ecoute(app, false, "Démarrage…".to_string());
 
         let app_lecture = app.clone();
@@ -301,12 +272,8 @@ mod native {
                     ecoute.recevoir_etat(app, valeur);
                     continue;
                 }
-                match super::lire_adressage(&valeur) {
-                    Some(Adressage::Parler { id, texte }) => {
-                        let _ = app.emit(PARLER_EVENT, json!({ "id": id, "texte": texte }));
-                    }
-                    Some(Adressage::Carte { id, texte }) => afficher_carte(app, id, texte),
-                    None => {}
+                if let Some(Parler { id, texte }) = super::lire_adressage(&valeur) {
+                    let _ = app.emit(PARLER_EVENT, json!({ "id": id, "texte": texte }));
                 }
             }
         }
@@ -434,13 +401,14 @@ mod tests {
         let parler = json!({"type": "adressage", "action": "parler", "id": "adr-1", "texte": "Quel temps demain ?"});
         assert_eq!(
             lire_adressage(&parler),
-            Some(Adressage::Parler { id: "adr-1".into(), texte: "Quel temps demain ?".into() })
+            Some(Parler { id: "adr-1".into(), texte: "Quel temps demain ?".into() })
         );
+        // Le doute ne s'affiche plus : seul le binaire le gère (petit son, puis écoute).
         let carte = json!({"type": "adressage", "action": "carte", "id": "adr-2", "texte": "Tu viens ?"});
-        assert_eq!(lire_adressage(&carte), Some(Adressage::Carte { id: "adr-2".into(), texte: "Tu viens ?".into() }));
+        assert_eq!(lire_adressage(&carte), None);
         assert_eq!(lire_adressage(&json!({"type": "etat", "ecoute": true})), None);
         assert_eq!(lire_adressage(&json!({"type": "adressage", "action": "rien", "id": "x", "texte": "y"})), None);
-        assert_eq!(lire_adressage(&json!({"type": "adressage", "action": "carte", "id": "x"})), None);
+        assert_eq!(lire_adressage(&json!({"type": "adressage", "action": "parler", "id": "x"})), None);
     }
 
     #[test]
