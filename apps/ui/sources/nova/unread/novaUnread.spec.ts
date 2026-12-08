@@ -57,10 +57,19 @@ describe('readNovaConversationUnread', () => {
     expect(readNovaConversationUnread(state, 'nova')).toEqual({ hasUnread: false, count: 0 });
   });
 
-  it('without loaded messages, only says whether something came after the cursor', async () => {
+  it('without loaded messages, follows the app’s own unread state for the session', async () => {
     const { readNovaConversationUnread } = await import('./novaConversationUnread');
-    expect(readNovaConversationUnread({ sessions: { nova: { id: 'nova', seq: 9, lastViewedSessionSeq: 4 } }, sessionMessages: {} }, 'nova'))
-      .toEqual({ hasUnread: true, count: null });
+    // The session list's own unread state: Romain's own messages or an unfinished turn are not "new".
+    expect(readNovaConversationUnread({
+      sessions: { nova: { id: 'nova', seq: 9, lastViewedSessionSeq: 4 } },
+      sessionListRenderables: { nova: { hasUnreadMessages: false } },
+      sessionMessages: {},
+    }, 'nova')).toEqual({ hasUnread: false, count: null });
+    expect(readNovaConversationUnread({
+      sessions: { nova: { id: 'nova', seq: 9, lastViewedSessionSeq: 4 } },
+      sessionListRenderables: { nova: { hasUnreadMessages: true } },
+      sessionMessages: {},
+    }, 'nova')).toEqual({ hasUnread: true, count: null });
     expect(readNovaConversationUnread({ sessions: {}, sessionMessages: {} }, null)).toBeNull();
   });
 });

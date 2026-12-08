@@ -26,10 +26,8 @@ export function readNovaConversationUnread(state: any, sessionId: string | null)
   if (!sessionId) return null;
   const summary = readNovaConversationUnreadSummary(state, sessionId);
   if (summary) return { hasUnread: summary.count > 0, count: summary.count };
-  // Messages not loaded here: the session's own sequence still tells whether something came after the cursor.
-  const session = state?.sessions?.[sessionId];
-  if (!session) return null;
-  const cursor = resolveLastViewedSessionSeq(session) ?? 0;
-  const seq = typeof session.seq === 'number' ? session.seq : 0;
-  return { hasUnread: seq > cursor, count: null };
+  // Messages not loaded here: the app's own unread state for the session (the session list's dot).
+  const renderable = state?.sessionListRenderables?.[sessionId];
+  if (!renderable) return null;
+  return { hasUnread: renderable.hasUnreadMessages === true, count: null };
 }
