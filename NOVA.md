@@ -118,6 +118,30 @@ Code : `apps/ui/modules/nova-companion` (module natif et extension widget),
 Apple de l'équipe connecté dans Xcode ; `NOVA_IOS_LIVE_ACTIVITY=0` construit sans eux (prebuild
 `--clean` pour retirer une cible déjà ajoutée).
 
+## Non-lus de la conversation Nova et notifications
+
+Ce qui est nouveau dans la conversation Nova suit le curseur de lecture de la session
+(`lastViewedSessionSeq`, côté serveur, donc le même sur l'iPhone et le Mac). Un message est lu quand
+la conversation est affichée à l'écran (règle de l'app), ou quand l'Assistant vocal l'a dit à voix
+haute (`nova/unread/markNovaConversationHeard.ts`).
+
+- Pastille sur le bouton qui ouvre la conversation dans la surface vocale : nombre de réponses de
+  Nova non lues, ou un point quand les messages ne sont pas chargés sur cet appareil (état non-lu de
+  la liste des sessions). Le bouton, et une notification de la conversation, l'ouvrent au premier
+  non-lu (`jumpSeq`).
+- Ligne « Nouveaux messages » au premier message nouveau à l'ouverture ; elle reste en place pendant
+  la lecture (`nova/unread/novaUnreadMarker.ts`).
+- Messages « [Surveillant Nova] » affichés sur une ligne discrète, dépliable d'un appui.
+- Notifications de fin de tour (composées par le CLI sur le PC, et par l'app pour ses notifications
+  locales) : titre « Nova » pour la conversation Nova (étiquette `nova-coordinateur` ou conversation
+  vocale), sinon le titre de la session ; corps d'une phrase, la ligne 🔊 si la réponse en a une,
+  sinon la première phrase utile sans Markdown, coupée vers 100 caractères
+  (`packages/protocol/src/text/spokenSummary.ts`, partagé avec la voix). Le changement côté CLI ne
+  prend effet qu'une fois le CLI du PC recompilé (voir plus bas).
+- Pas de regroupement par conversation (`thread-id`) : le service de push d'Expo ne transmet pas ce
+  champ. Il faudrait une extension de notification iOS (Notification Service Extension) qui le pose
+  à partir de `data.sessionId`.
+
 ## Icône Nova
 
 Source `apps/ui/nova/icone/nova-icon.svg`, rendu opaque 1024 `nova-icon-1024.png` (sharp). Mac :
