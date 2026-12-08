@@ -76,6 +76,7 @@ const removeLocalPetSourceSpy = vi.hoisted(() => vi.fn((sourceKey: string) => {
     delete next[sourceKey];
     localPetSourcesState.current = next;
 }));
+const thisComputerState = vi.hoisted((): { machineId: string | null } => ({ machineId: null }));
 const machinesState = vi.hoisted((): { current: Machine[] } => ({
     current: [
         {
@@ -325,6 +326,17 @@ vi.mock('@/sync/runtime/orchestration/serverScopedRpc/serverScopedMachineRpc', (
 
 vi.mock('@/components/ui/forms/dropdown/DropdownMenu', () => createPassThroughModule(['DropdownMenu']));
 
+// Boundary: the desktop shell's local daemon inspection (Tauri). Only the machine it reports matters here.
+vi.mock('@/setup/desktopSetupCoordinator', () => ({
+    desktopSetupCoordinator: {
+        subscribe: () => () => {},
+        readInspectionSnapshot: () => thisComputerState,
+    },
+    resolveThisComputerServiceForActiveRelay: (inspection: { machineId: string | null }) => (
+        inspection.machineId ? { facts: { auth: { machineId: inspection.machineId } } } : null
+    ),
+}));
+
 function findAllSourceRows(screen: RenderScreenResult) {
     return screen.findAll((node) => {
         const testID = node.props?.testID;
@@ -382,6 +394,7 @@ describe('PetsSettingsScreen', () => {
         accountPetsState.current = {};
         localPetSourcesState.current = {};
         machinesState.current = [createMachineFixture({ id: 'machine-pets' })];
+        thisComputerState.machineId = null;
         activeServerSnapshotState.current = {
             serverId: 'server-pets',
             serverUrl: 'https://pets.example.test',
@@ -847,6 +860,53 @@ describe('PetsSettingsScreen', () => {
         expect(machineRpcWithServerScopeMock).toHaveBeenCalledWith(expect.objectContaining({
             machineId: 'machine-active',
             serverId: 'server-pets',
+        }));
+    });
+
+    it('detects Codex pets on this computer in the desktop app even when another daemon machine is listed first', async () => {
+        machinesState.current = [
+            createMachineFixture({ id: 'machine-remote', active: true }),
+            createMachineFixture({ id: 'machine-this-computer', active: true }),
+        ];
+        thisComputerState.machineId = 'machine-this-computer';
+        machineRpcWithServerScopeMock.mockResolvedValueOnce({ ok: true, pets: [detectedPet] });
+
+        const { PetsSettingsScreen } = await import('./PetsSettingsScreen');
+        const screen = await renderScreen(<PetsSettingsScreen />);
+        await screen.pressByTestIdAsync('settings-pets-detect-codex-pets');
+
+        expect(machineRpcWithServerScopeMock).toHaveBeenCalledWith(expect.objectContaining({
+            machineId: 'machine-this-computer',
+            method: PET_DAEMON_RPC_METHODS.DISCOVER_PACKAGES,
+        }));
+    });
+
+    it('lets the user choose which machine to detect Codex pets on when several are connected', async () => {
+        machinesState.current = [
+            createMachineFixture({ id: 'machine-a', active: true }),
+            createMachineFixture({ id: 'machine-b', active: true }),
+        ];
+        machineRpcWithServerScopeMock.mockResolvedValue({ ok: true, pets: [] });
+
+        const { PetsSettingsScreen } = await import('./PetsSettingsScreen');
+        const screen = await renderScreen(<PetsSettingsScreen />);
+
+        const machineDropdown = screen.root.findAll((node) => (
+            String(node.type) === 'DropdownMenu'
+            && Array.isArray(node.props.items)
+            && node.props.items.some((item: { id?: string }) => item.id === 'machine-b')
+        ))[0] ?? null;
+        expect(machineDropdown).not.toBeNull();
+        expect(machineDropdown?.props.selectedId).toBe('machine-a');
+
+        await act(async () => {
+            machineDropdown?.props.onSelect?.('machine-b');
+        });
+        await screen.pressByTestIdAsync('settings-pets-detect-codex-pets');
+
+        expect(machineRpcWithServerScopeMock).toHaveBeenCalledWith(expect.objectContaining({
+            machineId: 'machine-b',
+            method: PET_DAEMON_RPC_METHODS.DISCOVER_PACKAGES,
         }));
     });
 

@@ -115,3 +115,20 @@ export function isRpcMethodNotAvailableError(value: unknown): boolean {
         || isRpcMethodNotAvailableError(value.payload)
         || isRpcMethodNotAvailableError(value.response);
 }
+
+/**
+ * The daemon machine pet detection and imports talk to: the user's explicit choice while it is
+ * still listed, else this computer (desktop app), else the first active machine, else the first.
+ */
+export function resolvePetsTargetMachineId(params: Readonly<{
+    machines: readonly Readonly<{ id: string; active?: boolean }>[];
+    chosenMachineId: string | null;
+    thisComputerMachineId: string | null;
+}>): string {
+    const listed = (id: string | null) => (id && params.machines.some((machine) => machine.id === id) ? id : null);
+    return listed(params.chosenMachineId)
+        ?? listed(params.thisComputerMachineId)
+        ?? params.machines.find((machine) => machine.active)?.id
+        ?? params.machines[0]?.id
+        ?? '';
+}

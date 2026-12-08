@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useUnistyles } from 'react-native-unistyles';
 
 import type { BuiltInPetPackage } from '@/components/pets/builtIns/builtInPetRegistry';
+import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/forms/dropdown/DropdownMenu';
 import { Item } from '@/components/ui/lists/Item';
 import { ItemGroup } from '@/components/ui/lists/ItemGroup';
 import { t } from '@/text';
@@ -24,6 +25,14 @@ type PetsLocalLibrarySectionProps = Readonly<{
     onDiscoverPets: () => void;
     onSelectBuiltInPet: (petId: string) => void;
     importDiagnostic: LocalPetImportDiagnostic | null;
+    /** Present only when several daemon machines could answer detection. */
+    machinePicker: Readonly<{
+        items: readonly DropdownMenuItem[];
+        selectedId: string;
+        open: boolean;
+        onOpenChange: (open: boolean) => void;
+        onSelect: (machineId: string) => void;
+    }> | null;
     removalDiagnostic: LocalPetRemovalDiagnostic | null;
     selectedBuiltInPetId: string | null;
 }>;
@@ -71,6 +80,24 @@ export function PetsLocalLibrarySection(props: PetsLocalLibrarySectionProps): Re
                 <View testID="settings-pets-codex-library-list">
                     <View testID="settings-pets-codex-detect-group">
                         <ItemGroup>
+                            {props.machinePicker ? (
+                                <View testID="settings-pets-detection-machine">
+                                    <DropdownMenu
+                                        open={props.machinePicker.open}
+                                        onOpenChange={props.machinePicker.onOpenChange}
+                                        selectedId={props.machinePicker.selectedId}
+                                        items={props.machinePicker.items}
+                                        onSelect={props.machinePicker.onSelect}
+                                        itemTrigger={{
+                                            title: t('settingsPets.detectionMachineTitle'),
+                                            subtitle: t('settingsPets.detectionMachineSubtitle'),
+                                            icon: <Icon name="desktop" size={24} color={theme.colors.accent.blue} />,
+                                            showSelectedSubtitle: false,
+                                        }}
+                                        rowKind="item"
+                                    />
+                                </View>
+                            ) : null}
                             <Item
                                 testID="settings-pets-detect-codex-pets"
                                 title={t('settingsPets.detectCodexPetsTitle')}

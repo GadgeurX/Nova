@@ -34,6 +34,8 @@ import { storage, useAllMachines, useLocalSettings, useSettings } from '@/sync/d
 import { machineRpcWithServerScope } from '@/sync/runtime/orchestration/serverScopedRpc/serverScopedMachineRpc';
 import { useApplyLocalSettings, useApplySettings } from '@/sync/store/settingsWriters';
 import { isTauriDesktop } from '@/utils/platform/tauri';
+import { getMachineDisplayName } from '@/utils/sessions/machineUtils';
+import { useThisComputerMachineId } from '@/setup/useThisComputerMachineId';
 import { fireAndForget } from '@/utils/system/fireAndForget';
 
 import { PetsAccountLibrarySection } from './petsSettingsScreen/PetsAccountLibrarySection';
@@ -47,6 +49,7 @@ import {
     isRpcMethodNotAvailableError,
     localPetMetadataToRow,
     localPetSourceMatchesDaemonTarget,
+    resolvePetsTargetMachineId,
     upsertByKey,
 } from './petsSettingsScreen/helpers';
 import { usePetSourceActionRows } from './petsSettingsScreen/usePetSourceActionRows';
@@ -91,8 +94,23 @@ export function PetsSettingsScreen() {
     const importingAccountPetKeysRef = React.useRef(new Set<string>());
     const removingLocalPetSourceKeysRef = React.useRef(new Set<string>());
     const showDesktopOverlaySettings = isTauriDesktop();
+    const thisComputerMachineId = useThisComputerMachineId();
+    const [chosenMachineId, setChosenMachineId] = React.useState<string | null>(null);
+    const [machinePickerOpen, setMachinePickerOpen] = React.useState(false);
 
-    const targetMachineId = machines.find((machine) => machine.active)?.id ?? machines[0]?.id ?? '';
+    const targetMachineId = resolvePetsTargetMachineId({ machines, chosenMachineId, thisComputerMachineId });
+    const machinePickerItems = React.useMemo((): DropdownMenuItem[] => machines.map((machine) => ({
+        id: machine.id,
+        title: getMachineDisplayName(machine) ?? machine.id,
+        ...(machine.id === thisComputerMachineId ? { subtitle: t('settingsPets.detectionMachineThisComputer') } : {}),
+    })), [machines, thisComputerMachineId]);
+    const handleSelectMachine = React.useCallback((machineId: string) => {
+        setChosenMachineId(machineId);
+        // Detected pets and import diagnostics belong to the previous machine's daemon.
+        setDiscoveredPets([]);
+        setCodexDetectionState('idle');
+        setLocalImportDiagnostic(null);
+    }, []);
     const targetServerId = String(activeServerSnapshot.serverId ?? '').trim();
     const daemonTarget = React.useMemo(
         () => targetMachineId && targetServerId
@@ -424,6 +442,13 @@ export function PetsSettingsScreen() {
                 onDiscoverPets={discoverPets}
                 onSelectBuiltInPet={handleSelectBuiltInPet}
                 importDiagnostic={localImportDiagnostic}
+                machinePicker={machinePickerItems.length > 1 ? {
+                    items: machinePickerItems,
+                    selectedId: targetMachineId,
+                    open: machinePickerOpen,
+                    onOpenChange: setMachinePickerOpen,
+                    onSelect: handleSelectMachine,
+                } : null}
                 removalDiagnostic={localRemovalDiagnostic}
                 selectedBuiltInPetId={selectedBuiltInPetId}
             />
