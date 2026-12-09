@@ -2,10 +2,7 @@ import { storage } from '@/sync/domains/state/storage';
 import { readStoredSessionMessages } from '@/sync/domains/messages/readStoredSessionMessages';
 import { registerSessionRealtimeTranscriptConsumer } from '@/sync/runtime/sessionRealtimeTranscriptConsumers';
 import type { Message } from '@/sync/domains/messages/messageTypes';
-import {
-  captureSessionTurnBaseline,
-  waitForTurnFinalAssistantText,
-} from '@/voice/runtime/waitForNextAssistantTextMessage';
+import { waitForReplyAfterUserMessage } from '@/voice/runtime/waitForNextAssistantTextMessage';
 import { novaEnReunion } from '@/nova/ecoute/novaReunion';
 import { novaSpeechDiag } from './fred/novaAppleSpeech';
 import { isNovaSurveillantMessage } from './novaSurveillantMessage';
@@ -66,12 +63,10 @@ export function startNovaSessionAnnouncer(sessionId: string, speak: Speak, optio
   };
 
   const follow = async (message: Message, signal: AbortSignal) => {
-    // Messages at or before this one are never the reply.
-    const baseline = captureSessionTurnBaseline(sessionId);
     const localId = message.kind === 'user-text' ? message.localId ?? undefined : undefined;
     const origin = isNovaSurveillantMessage(message) ? 'surveillant message' : 'message';
     novaSpeechDiag(`session reply: ${origin} seen in ${sessionId}, waiting for Nova's answer`);
-    const reply = await waitForTurnFinalAssistantText({ sessionId, baseline, signal, submittedUserLocalId: localId })
+    const reply = await waitForReplyAfterUserMessage({ sessionId, messageId: message.id, signal })
       .catch(() => null);
     if (signal.aborted || abort.signal.aborted) return;
     if (localId && readByTurn.delete(localId)) return;

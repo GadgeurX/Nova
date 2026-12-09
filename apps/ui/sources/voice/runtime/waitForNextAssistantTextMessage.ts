@@ -304,3 +304,41 @@ export async function waitForTurnFinalAssistantText(params: Readonly<{
   if (signal?.aborted) return null;
   return collectFinalAssistantReplySinceBaseline(sessionId, baseline, submittedReply);
 }
+
+/**
+ * Resolves with the final reply to a user message this client did not submit and only observes
+ * (another device, a relay). Its turn may already be running, or over, when the message lands: a
+ * hidden conversation receives the turn's end before the message bodies. So no turn baseline is
+ * taken. The reply is read once the session is no longer in a turn and an assistant text follows
+ * the message.
+ */
+export async function waitForReplyAfterUserMessage(params: Readonly<{
+  sessionId: string;
+  messageId: string;
+  signal?: AbortSignal;
+}>): Promise<string | null> {
+  const { sessionId, messageId, signal } = params;
+  const baselineAfterMessage = (): AssistantTextMessageBaseline | null => {
+    const messages = getSessionMessages(sessionId);
+    const index = messages.findIndex((message) => message.id === messageId);
+    if (index < 0) return null;
+    const upTo = messages.slice(0, index + 1);
+    return { baselineCount: upTo.length, baselineIds: new Set(upTo.map((message) => message.id)) };
+  };
+  const ended = await waitForStorageCondition(() => {
+    const baseline = baselineAfterMessage();
+    if (!baseline || !collectFinalAssistantReplySinceBaseline(sessionId, baseline)) return { done: false };
+    const session = getSession(sessionId);
+    if (!session) return { done: true, value: 'ended' };
+    if (hasTurnProjection(readSessionTurnMarker(session))) {
+      return isTerminalPrimaryTurnStatus(session.latestTurnStatus ?? null) ? { done: true, value: 'ended' } : { done: false };
+    }
+    return isSessionTurnWorking(session) ? { done: false } : { done: true, value: 'ended' };
+  }, { signal });
+  if (ended === null || signal?.aborted) return null;
+
+  await settleReceivedSessionMessages(sessionId);
+  if (signal?.aborted) return null;
+  const baseline = baselineAfterMessage();
+  return baseline ? collectFinalAssistantReplySinceBaseline(sessionId, baseline) : null;
+}
