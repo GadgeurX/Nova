@@ -62,4 +62,14 @@ extension NovaConversation.Etat: Encodable {
         case .releve: return "Nouvelle session…"
         }
     }
+
+    /// State of a session in the sessions list.
+    var libelleSession: String {
+        switch self {
+        case .attend: return "A fini"
+        case .repond: return "Travaille"
+        case .bloquee: return "Attend une permission"
+        case .releve: return "Nouvelle session…"
+        }
+    }
 }

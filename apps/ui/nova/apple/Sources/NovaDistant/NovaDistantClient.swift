@@ -20,10 +20,20 @@ struct NovaDistantClient {
     let acces: () -> NovaAcces?
     var session: URLSession = .shared
 
-    /// `attendre`: seconds the PC may hold the answer while Nova replies (long poll, 0 to 25).
-    func conversation(attendre: Int = 0, limite: Int = 8) async throws -> NovaConversation {
-        var composants = URLComponents()
-        composants.path = "conversation"
+    /// The active sessions of the account, most recent first (`GET /distant/v1/sessions`).
+    func sessions() async throws -> [NovaSessionResume] {
+        let data = try await envoyerRequete(methode: "GET", chemin: Self.chemin("sessions"), corps: nil)
+        do {
+            return try JSONDecoder().decode(NovaListeSessions.self, from: data).sessions
+        } catch {
+            throw NovaDistantErreur.serveur(statut: 200, message: "réponse illisible")
+        }
+    }
+
+    /// `session`: nil for the Nova conversation (the coordinator), else any active session id.
+    /// `attendre`: seconds the PC may hold the answer while the agent replies (long poll, 0 to 25).
+    func conversation(session: String? = nil, attendre: Int = 0, limite: Int = 8) async throws -> NovaConversation {
+        var composants = Self.chemin(session.map { "sessions/\($0)" } ?? "conversation")
         composants.queryItems = [
             URLQueryItem(name: "limite", value: String(limite)),
             URLQueryItem(name: "attendre", value: String(max(0, min(attendre, 25)))),
@@ -37,10 +47,41 @@ struct NovaDistantClient {
     }
 
     /// `idClient` lets the PC drop a retried duplicate.
-    func envoyer(texte: String, idClient: String = UUID().uuidString) async throws {
+    func envoyer(texte: String, session: String? = nil, idClient: String = UUID().uuidString) async throws {
         let net = texte.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !net.isEmpty else { throw NovaDistantErreur.messageVide }
-        _ = try await envoyerRequete(methode: "POST", chemin: URLComponents(string: "message")!, corps: ["texte": net, "idClient": idClient])
+        _ = try await envoyerRequete(methode: "POST", chemin: Self.chemin(Self.routeMessage(session)), corps: ["texte": net, "idClient": idClient])
+    }
+
+    /// Dictation: the recorded voice (AAC in MP4) goes to the PC, Whisper transcribes it and the text
+    /// is sent as a message. Returns the transcribed text. 422 (nothing heard) is an empty message.
+    func envoyerVocal(audio: Data, session: String? = nil, idClient: String = UUID().uuidString) async throws -> String {
+        let data: Data
+        do {
+            data = try await envoyerRequete(
+                methode: "POST",
+                chemin: Self.chemin(Self.routeMessage(session) + "-vocal"),
+                brut: audio,
+                type: "audio/mp4",
+                entetes: ["X-Id-Client": idClient],
+                delai: 90
+            )
+        } catch NovaDistantErreur.serveur(statut: 422, _) {
+            throw NovaDistantErreur.messageVide
+        }
+        let texte = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["texte"] as? String
+        return texte?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    private static func routeMessage(_ session: String?) -> String {
+        session.map { "sessions/\($0)/message" } ?? "message"
+    }
+
+    /// A relative route, percent-encoded (session ids are opaque).
+    private static func chemin(_ route: String) -> URLComponents {
+        var composants = URLComponents()
+        composants.path = route
+        return composants
     }
 
     /// "Résumer et repartir" then, when given, the first message of the new session. Answers at once;
@@ -50,7 +91,7 @@ struct NovaDistantClient {
         if let premier = premierMessage?.trimmingCharacters(in: .whitespacesAndNewlines), !premier.isEmpty {
             corps["premierMessage"] = premier
         }
-        _ = try await envoyerRequete(methode: "POST", chemin: URLComponents(string: "nouvelle-session")!, corps: corps)
+        _ = try await envoyerRequete(methode: "POST", chemin: Self.chemin("nouvelle-session"), corps: corps)
     }
 
     /// Waits (long polls) until Nova is no longer busy or `delai` seconds have passed, and returns the
@@ -67,15 +108,21 @@ struct NovaDistantClient {
     }
 
     private func envoyerRequete(methode: String, chemin: URLComponents, corps: [String: String]?, delai: TimeInterval = 20) async throws -> Data {
+        let json = try corps.map { try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
+        return try await envoyerRequete(methode: methode, chemin: chemin, brut: json, type: "application/json", entetes: [:], delai: delai)
+    }
+
+    private func envoyerRequete(methode: String, chemin: URLComponents, brut: Data?, type: String, entetes: [String: String], delai: TimeInterval) async throws -> Data {
         guard let acces = acces() else { throw NovaDistantErreur.nonJumele }
         guard let url = chemin.url(relativeTo: acces.urlBase)?.absoluteURL else { throw NovaDistantErreur.nonJumele }
         var requete = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: delai)
         requete.httpMethod = methode
         requete.setValue("Bearer \(acces.jeton)", forHTTPHeaderField: "Authorization")
         requete.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let corps {
-            requete.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            requete.httpBody = try JSONSerialization.data(withJSONObject: corps, options: [.sortedKeys])
+        for (cle, valeur) in entetes { requete.setValue(valeur, forHTTPHeaderField: cle) }
+        if let brut {
+            requete.setValue(type, forHTTPHeaderField: "Content-Type")
+            requete.httpBody = brut
         }
 
         let data: Data
@@ -108,7 +155,7 @@ extension NovaDistantErreur {
         case .nonJumele: return "Montre non jumelée. Sur l'iPhone : Raccourcis, « Jumeler l'Apple Watch avec Nova »."
         case .jetonRefuse: return "Accès refusé par le PC. Jumelez de nouveau depuis l'iPhone."
         case .tropDeDemandes: return "Trop de demandes. Réessayez dans un instant."
-        case .messageVide: return "Message vide."
+        case .messageVide: return "Rien entendu. Réessayez en parlant plus près de la montre."
         case .serveur(_, let message): return message.map { "Nova : \($0)" } ?? "Nova n'a pas pu répondre."
         case .reseau: return "Nova est injoignable. Le PC est-il allumé ?"
         }

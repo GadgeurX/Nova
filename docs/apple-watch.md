@@ -1,16 +1,22 @@
 # Nova sur Apple Watch, raccourcis Siri et complication
 
 Statut : app montre, intents et complication livrés côté app (branche `apple-watch`, fork Nova).
-Les routes côté PC (dépôt `nova`) restent à faire, **après validation du plan de sécurité** ci-dessous :
-elles exposent un point d'entrée sur Internet.
+Plan de sécurité approuvé par Romain ; les routes côté PC (dépôt `nova`) sont en cours. L'amendement
+3.6 (dictée vocale, liste des sessions) ajoute des routes : elles exposent elles aussi un point
+d'entrée sur Internet.
 
 ## 1. Ce que fait la montre
 
 - **Conversation** : la conversation vocale Nova (la coordinatrice courante, celle du registre du PC),
   les 6 derniers messages en bref, et l'état : Nova attend, Nova répond, autorisation demandée,
   nouvelle session en cours.
-- **Dicter** : bouton micro (dictée watchOS, griffonnage ou clavier), envoi, puis la réponse : la ligne
-  🔊 en gras (touchez-la pour l'entendre sur la montre) et le texte raccourci à 280 caractères.
+- **Dicter** : toucher le micro enregistre tout de suite (pas de clavier) ; toucher encore envoie.
+  L'audio part au PC, qui le transcrit avec Whisper puis l'envoie. La réponse : la ligne 🔊 en gras
+  (touchez-la pour l'entendre sur la montre) et le texte raccourci à 280 caractères. Le clavier et le
+  griffonnage restent disponibles, en second. La complication ouvre directement la dictée.
+- **Sessions** : le bouton liste montre les sessions actives du compte (titre, machine, état :
+  travaille, a fini, attend une permission). En touchant une session : ses 3 derniers messages et le
+  même bouton micro pour lui répondre.
 - **Nouvelle session** : « Résumer et repartir » (la relève déjà livrée), avec un premier message dicté
   ou sans message.
 - **Raccourcis** (montre et iPhone) : « Demander à Nova » (Siri demande le message, envoie, et dit la
@@ -29,6 +35,7 @@ bouton Action ou la complication), l'état visible en permanence (écoute, réfl
 « nouvelle session », une app qui marche sans l'iPhone une fois connectée, et une connexion de la montre
 renouvelée périodiquement depuis l'iPhone. Laissé de côté : la liste des conversations (Nova n'en a
 qu'une, la coordinatrice) et les cartes d'approbation (voir 3.4, c'est un choix de sécurité).
+Ajouté ensuite à la demande de Romain (amendement du 2026-12-09, voir 3.6) : la liste des sessions.
 
 ## 2. Architecture retenue : la montre parle directement au PC
 
@@ -81,10 +88,12 @@ Cloudflare déchiffre le trafic chez lui, et c'est un compte et un service de pl
 ### 3.2 Une passerelle à part, minuscule
 
 - Un processus séparé (ou un second serveur HTTP dans l'aiguillage) qui écoute **uniquement sur
-  127.0.0.1:8790** et ne connaît que les 3 routes de la section 4.1. Tout le reste : 404.
-- Aucune route pour choisir une session : elle agit seulement sur la coordinatrice courante.
+  127.0.0.1:8790** et ne connaît que les routes de la section 4.1. Tout le reste : 404.
+- Sessions : la coordinatrice courante, et depuis l'amendement 3.6 les sessions actives du compte
+  (lecture et message seulement).
 - Aucune route d'approbation, de fichiers, d'artefacts, de machines ni de terminal.
-- Corps JSON seulement, 8 Ko au plus, `texte` 2 000 caractères au plus. Les erreurs ne renvoient
+- Corps JSON, 8 Ko au plus, `texte` 2 000 caractères au plus ; sauf les routes `message-vocal` :
+  `audio/mp4`, 2 Mo au plus. Les erreurs ne renvoient
   jamais de trace ni de chemin de fichier.
 
 ### 3.3 Jetons par appareil
@@ -101,7 +110,8 @@ Cloudflare déchiffre le trafic chez lui, et c'est un compte et un service de pl
 
 ### 3.4 Limites et journal
 
-- Par jeton : 60 lectures par minute, 10 messages par minute, 3 nouvelles sessions par heure.
+- Par jeton : 60 lectures par minute, 10 messages par minute (vocaux compris), 3 nouvelles sessions
+  par heure, et au plus 2 transcriptions Whisper en même temps.
   Au-delà : 429 avec `Retry-After`.
 - Par adresse IP (`X-Forwarded-For` posé par Funnel) : 10 échecs d'authentification par minute, puis
   blocage 15 minutes. Plus de 100 échecs en une heure, toutes IP confondues : la passerelle refuse
@@ -127,6 +137,18 @@ En clair : ce point d'entrée donne, à qui a le jeton, à peu près le pouvoir 
 La protection repose sur le secret du jeton, la petitesse de la passerelle et la révocation rapide.
 Si ce niveau ne convient pas, la seule voie sans exposition est le relais par l'iPhone, avec ses
 limites (iPhone à portée, Tailscale actif).
+
+### 3.6 Amendement du 2026-12-09 : dictée vocale et liste des sessions
+
+À la demande de Romain, après un premier essai sur la montre :
+
+- **Dictée** : la montre envoie l'audio (AAC, 16 kHz mono, 2 min au plus) ; le PC le transcrit avec
+  son Whisper local, puis l'envoie comme un message texte. L'audio n'est ni gardé ni journalisé.
+- **Sessions** : le jeton ne donne plus seulement la coordinatrice, mais **toutes les sessions actives
+  du compte** : lire leurs derniers messages et leur envoyer un message. Toujours aucune approbation,
+  aucun fichier, aucun terminal. Pour qui a le jeton, cela ne change guère le pouvoir réel (Nova pouvait
+  déjà lancer des agents partout), mais un message va maintenant droit à une session sans passer par
+  Nova.
 
 ## 4. Spécification côté PC (dépôt `nova`)
 
@@ -184,6 +206,26 @@ URL publique : `https://nova.tail9bf1b2.ts.net:8443/distant/v1/`. Toutes les rou
   `POST /message`. Pendant ce temps, `GET /conversation` répond `etat: "releve"`.
 - Même dédoublonnage par `idClient`.
 
+**`POST /distant/v1/message-vocal`** (corps `audio/mp4`, 2 Mo au plus, en-tête `X-Id-Client: uuid`)
+
+- Transcription Whisper (français), puis exactement comme `POST /message`.
+- 202 `{"session": "...", "idClient": "...", "texte": "<transcription>"}` ; la montre affiche `texte`.
+- 422 `{"error": "rien entendu"}` si la transcription est vide. 413 au-delà de 2 Mo.
+- Même dédoublonnage par `idClient` (renvoyer le `texte` déjà transcrit).
+
+**`GET /distant/v1/sessions`** (amendement 3.6)
+
+- 200 `{"sessions": [{"id": "...", "titre": "...", "machine": "DESKTOP-...", "etat": "attend", "majA": 1765190000000}]}`.
+- Sessions actives, non archivées, de toutes les machines du compte (`happier session list --json`),
+  les plus récentes d'abord, 30 au plus. `etat` : `repond` (travaille), `bloquee` (attend une
+  permission), sinon `attend` (a fini). `titre` et `machine` facultatifs.
+
+**`GET /distant/v1/sessions/<id>?limite=3&attendre=0`** : même forme et même calcul que
+`/conversation`, pour cette session. 404 si elle n'est pas dans la liste ci-dessus.
+
+**`POST /distant/v1/sessions/<id>/message`** et **`POST /distant/v1/sessions/<id>/message-vocal`** :
+comme `/message` et `/message-vocal`, vers cette session. 404 si elle n'est pas active.
+
 ### 4.2 Routes de gestion (tailnet seulement, jamais sur Funnel)
 
 - `POST /aiguillage/v1/distant/appareils` `{"nom": "Apple Watch", "remplace": true}` vers
@@ -195,7 +237,7 @@ URL publique : `https://nova.tail9bf1b2.ts.net:8443/distant/v1/`. Toutes les rou
 ### 4.3 Tests d'acceptation sur le PC
 
 ```sh
-# Sans jeton : 401 partout, 404 hors des 3 routes.
+# Sans jeton : 401 partout, 404 hors des routes de 4.1.
 curl -i https://nova.tail9bf1b2.ts.net:8443/distant/v1/conversation
 curl -i https://nova.tail9bf1b2.ts.net:8443/aiguillage/v1/coordinatrice     # 404, pas 200
 # Jumelage (depuis le tailnet), puis lecture et envoi.

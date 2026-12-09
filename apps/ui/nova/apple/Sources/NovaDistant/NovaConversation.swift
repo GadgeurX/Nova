@@ -56,3 +56,23 @@ struct NovaConversation: Decodable, Equatable {
         return NovaInstantane(etat: etat, parole: reponse?.parole, texte: reponse?.court(maximum: 120), date: Date())
     }
 }
+
+/// One active session of the account, as listed for the watch (`GET /distant/v1/sessions`).
+struct NovaSessionResume: Decodable, Equatable, Identifiable {
+    let id: String
+    let titre: String?
+    /// Host name of the machine that runs it.
+    let machine: String?
+    /// attend = a fini, repond = travaille, bloquee = attend une permission.
+    let etat: NovaConversation.Etat
+    let majA: Double?
+
+    var titreAffiche: String {
+        let net = titre?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return net.isEmpty ? "Session sans titre" : net
+    }
+}
+
+struct NovaListeSessions: Decodable {
+    let sessions: [NovaSessionResume]
+}

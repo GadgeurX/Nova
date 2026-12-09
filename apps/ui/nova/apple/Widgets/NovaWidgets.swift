@@ -38,10 +38,11 @@ struct NovaComplication: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "NovaComplication", provider: NovaFournisseur()) { entree in
             NovaComplicationVue(entree: entree)
+                .lienDictee()
                 .fondDeWidget()
         }
         .configurationDisplayName("Nova")
-        .description("État de Nova et sa dernière réponse. Touchez pour ouvrir Nova.")
+        .description("État de Nova et sa dernière réponse. Touchez pour dicter.")
         .supportedFamilies(familles)
     }
 }
@@ -91,6 +92,15 @@ struct NovaComplicationVue: View {
 }
 
 private extension View {
+    /// Watch: a tap on the complication opens Nova straight into dictation.
+    @ViewBuilder func lienDictee() -> some View {
+        #if os(watchOS)
+        widgetURL(URL(string: "nova-montre://dicter"))
+        #else
+        self
+        #endif
+    }
+
     @ViewBuilder func fondDeWidget() -> some View {
         if #available(iOS 17.0, watchOS 10.0, *) {
             containerBackground(.fill.tertiary, for: .widget)

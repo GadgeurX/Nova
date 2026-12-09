@@ -98,6 +98,28 @@ final class NovaDistantClientTests: XCTestCase {
         XCTAssertEqual(body, ["premierMessage": "On repart sur le site", "idClient": "c2"])
     }
 
+    func testSendsTheRecordedVoiceForTranscriptionOnThePC() async throws {
+        StubProtocol.reply = .init(status: 202, body: #"{"session":"cmx1","idClient":"v1","texte":"Lance les tests du site"}"#)
+        let audio = Data([0x00, 0x01, 0x02, 0x03])
+        let texte = try await client(acces: acces).envoyerVocal(audio: audio, idClient: "v1")
+
+        let request = try XCTUnwrap(StubProtocol.requests.first)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/distant/v1/message-vocal")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "audio/mp4")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "X-Id-Client"), "v1")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer jeton-secret")
+        XCTAssertEqual(request.httpBody, audio)
+        XCTAssertEqual(texte, "Lance les tests du site")
+    }
+
+    func testSilenceComesBackAsAnEmptyMessage() async {
+        StubProtocol.reply = .init(status: 422, body: #"{"error":"rien entendu"}"#)
+        await XCTAssertThrowsErrorAsync(try await client(acces: acces).envoyerVocal(audio: Data([1]), idClient: "v2")) { error in
+            XCTAssertEqual(error as? NovaDistantErreur, .messageVide)
+        }
+    }
+
     func testWithoutPairingNothingLeavesTheDevice() async {
         await XCTAssertThrowsErrorAsync(try await client(acces: nil).conversation()) { error in
             XCTAssertEqual(error as? NovaDistantErreur, .nonJumele)
@@ -127,5 +149,50 @@ func XCTAssertThrowsErrorAsync<T>(_ expression: @autoclosure () async throws -> 
         XCTFail("aucune erreur levée", file: file, line: line)
     } catch {
         handler(error)
+    }
+}
+
+final class NovaSessionsClientTests: XCTestCase {
+    private let acces = NovaAcces(urlBase: URL(string: "https://nova.exemple.ts.net:8443/distant/v1/")!, jeton: "j", appareil: "a1")
+
+    private func client() -> NovaDistantClient {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubProtocol.self]
+        return NovaDistantClient(acces: { [acces] in acces }, session: URLSession(configuration: configuration))
+    }
+
+    override func setUp() {
+        StubProtocol.requests = []
+    }
+
+    func testListsTheActiveSessionsWithMachineAndState() async throws {
+        StubProtocol.reply = .init(status: 200, body: """
+        {"sessions":[
+          {"id":"s1","titre":"Lexium : mise en ligne","machine":"DESKTOP-RNU4KGO","etat":"repond","majA":1765190000000},
+          {"id":"s2","titre":null,"machine":"MacBook-Air","etat":"bloquee","majA":1765180000000}
+        ]}
+        """)
+        let sessions = try await client().sessions()
+        XCTAssertEqual(StubProtocol.requests.first?.url?.path, "/distant/v1/sessions")
+        XCTAssertEqual(sessions.map(\.id), ["s1", "s2"])
+        XCTAssertEqual(sessions.map(\.etat), [.repond, .bloquee])
+        XCTAssertEqual(sessions[1].titreAffiche, "Session sans titre")
+        XCTAssertEqual(sessions[0].machine, "DESKTOP-RNU4KGO")
+    }
+
+    func testTargetsAnotherSessionForReadingAndReplying() async throws {
+        StubProtocol.reply = .init(status: 200, body: #"{"session":"s 1","etat":"attend","messages":[]}"#)
+        _ = try await client().conversation(session: "s 1", attendre: 0)
+        StubProtocol.reply = .init(status: 202, body: "{}")
+        try await client().envoyer(texte: "Continue", session: "s 1", idClient: "c")
+        StubProtocol.reply = .init(status: 202, body: #"{"texte":"Oui"}"#)
+        _ = try await client().envoyerVocal(audio: Data([1]), session: "s 1", idClient: "v")
+
+        XCTAssertEqual(StubProtocol.requests.map { $0.url?.path }, [
+            "/distant/v1/sessions/s 1",
+            "/distant/v1/sessions/s 1/message",
+            "/distant/v1/sessions/s 1/message-vocal",
+        ])
+        XCTAssertEqual(StubProtocol.requests.first?.url?.absoluteString.contains("sessions/s%201?"), true)
     }
 }

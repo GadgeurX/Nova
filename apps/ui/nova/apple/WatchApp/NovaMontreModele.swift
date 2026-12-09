@@ -1,7 +1,8 @@
 import AVFoundation
 import Foundation
 
-/// The watch screen state: the Nova conversation, read from the PC while the app is on screen.
+/// One conversation on the watch: the Nova conversation (`session` nil, the coordinator) or another
+/// active session, read from the PC while it is on screen, with dictation.
 @MainActor
 final class NovaMontreModele: ObservableObject {
     enum Phase: Equatable {
@@ -11,20 +12,35 @@ final class NovaMontreModele: ObservableObject {
         case erreur(String)
     }
 
+    enum Dictee: Equatable {
+        case aucune
+        /// The watch records: one more tap sends.
+        case ecoute
+        /// Whisper transcribes on the PC.
+        case transcription
+    }
+
     @Published private(set) var phase: Phase = .chargement
     @Published private(set) var conversation: NovaConversation?
     /// The message just dictated, shown until the PC lists it.
     @Published private(set) var envoiEnCours: String?
+    @Published private(set) var dictee: Dictee = .aucune
 
+    /// nil: the Nova conversation (coordinator). Else another session of the account.
+    let session: String?
     private let client: NovaDistantClient
     private let demo: Bool
     private var suivi: Task<Void, Never>?
     private let voix = AVSpeechSynthesizer()
+    private let enregistreur = NovaEnregistreur()
 
-    init(client: NovaDistantClient = NovaDistantClient(acces: NovaTrousseau.lire), demo: Bool = false) {
+    init(session: String? = nil, client: NovaDistantClient = NovaDistantClient(acces: NovaTrousseau.lire), demo: Bool = false) {
+        self.session = session
         self.client = client
         self.demo = demo
     }
+
+    var estNova: Bool { session == nil }
 
     var etat: NovaConversation.Etat { envoiEnCours != nil ? .repond : (conversation?.etat ?? .attend) }
 
@@ -38,7 +54,7 @@ final class NovaMontreModele: ObservableObject {
             var attendre = 0
             while !Task.isCancelled {
                 do {
-                    let lue = try await client.conversation(attendre: attendre)
+                    let lue = try await client.conversation(session: session, attendre: attendre)
                     guard !Task.isCancelled else { return }
                     appliquer(lue)
                     guard lue.etat == .repond || lue.etat == .releve else { return }
@@ -66,7 +82,7 @@ final class NovaMontreModele: ObservableObject {
         envoiEnCours = net
         Task {
             do {
-                try await client.envoyer(texte: net)
+                try await client.envoyer(texte: net, session: session)
                 suivre()
             } catch let erreur as NovaDistantErreur {
                 envoiEnCours = nil
@@ -74,6 +90,61 @@ final class NovaMontreModele: ObservableObject {
             }
         }
     }
+
+    /// One tap starts recording, the next one sends; the PC transcribes (Whisper) and sends the text.
+    func basculerDictee() {
+        switch dictee {
+        case .aucune: demarrerDictee()
+        case .ecoute: envoyerDictee()
+        case .transcription: break
+        }
+    }
+
+    func annulerDictee() {
+        guard dictee == .ecoute else { return }
+        enregistreur.annuler()
+        dictee = .aucune
+    }
+
+    private func demarrerDictee() {
+        guard !demo else { dictee = .ecoute; return }
+        voix.stopSpeaking(at: .immediate)
+        messageFugace = nil
+        dictee = .ecoute
+        Task {
+            do {
+                try await enregistreur.demarrer()
+            } catch NovaEnregistreur.Erreur.microRefuse {
+                dictee = .aucune
+                phase = .erreur("Micro refusé. Autorisez-le dans Réglages › Confidentialité › Micro › Nova.")
+            } catch {
+                dictee = .aucune
+                phase = .erreur("Impossible d'enregistrer. Réessayez.")
+            }
+        }
+    }
+
+    private func envoyerDictee() {
+        guard let audio = enregistreur.terminer(), !audio.isEmpty else {
+            dictee = .aucune
+            return
+        }
+        dictee = .transcription
+        Task {
+            defer { dictee = .aucune }
+            do {
+                let texte = try await client.envoyerVocal(audio: audio, session: session)
+                if !texte.isEmpty { envoiEnCours = texte }
+                suivre()
+            } catch let erreur as NovaDistantErreur {
+                phase = erreur == .messageVide ? phase : .erreur(erreur.phrase)
+                if erreur == .messageVide { messageFugace = erreur.phrase }
+            }
+        }
+    }
+
+    /// A short notice shown under the conversation (nothing heard), cleared by the next action.
+    @Published var messageFugace: String?
 
     func nouvelleSession(premierMessage: String?) {
         guard !demo else { return }
@@ -107,13 +178,13 @@ final class NovaMontreModele: ObservableObject {
         if lue.etat != .repond { envoiEnCours = nil }
         if conversation != lue { conversation = lue }
         if phase != .pret { phase = .pret }
-        NovaInstantane.publier(lue.instantane)
+        if estNova { NovaInstantane.publier(lue.instantane) }
     }
 
     // MARK: Demo (simulator screenshots only: launch argument -NovaDemo)
 
-    static func demonstration() -> NovaMontreModele {
-        let modele = NovaMontreModele(demo: true)
+    static func demonstration(session: String? = nil) -> NovaMontreModele {
+        let modele = NovaMontreModele(session: session, demo: true)
         let maintenant = Date().timeIntervalSince1970 * 1000
         modele.conversation = NovaConversation(session: "demo", titre: "Nova", etat: .attend, messages: [
             .init(id: "1", role: .utilisateur, texte: "Où en est la mise en ligne du site Lexium ?", a: maintenant - 240_000),
@@ -122,6 +193,7 @@ final class NovaMontreModele: ObservableObject {
             .init(id: "4", role: .nova, texte: "C'est noté : je valide la bannière et je programme la mise en ligne à 20 h.\n🔊 Mise en ligne programmée à 20 h.", a: maintenant - 20_000),
         ])
         modele.phase = .pret
+        if ProcessInfo.processInfo.arguments.contains("-NovaDemoEcoute") { modele.dictee = .ecoute }
         return modele
     }
 }

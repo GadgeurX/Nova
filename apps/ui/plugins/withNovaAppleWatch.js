@@ -108,6 +108,7 @@ function writeFiles(iosRoot, bundleId, group) {
         WKCompanionAppBundleIdentifier: bundleId,
         // The watch reaches the PC by itself (its own network and token), iPhone nearby or not.
         WKRunsIndependentlyOfCompanionApp: true,
+        NSMicrophoneUsageDescription: 'Nova enregistre votre voix pour la dictée : le PC la transcrit avec Whisper.',
         NovaAppGroup: group,
     }));
     writeFileSync(join(dir, `${WATCH_WIDGET}-Info.plist`), plist({
