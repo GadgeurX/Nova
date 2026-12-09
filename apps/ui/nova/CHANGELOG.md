@@ -3,6 +3,13 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.10.1 - 2026-12-09
+
+- **Écran « Écoute ambiante » sans saisie de jeton sur Mac** : l'écoute, seule autorisée à lire le
+  jeton du cerveau dans le trousseau, le transmet à l'app en mémoire (jamais écrit ni journalisé).
+  Un jeton saisi dans les réglages vocaux ne sert plus que si le trousseau n'en a pas.
+- Libellés de l'écran au vouvoiement, dans toutes les langues.
+
 ## 0.10.0 - 2026-12-09
 
 ### Écran « Écoute ambiante » (Mac et iPhone)

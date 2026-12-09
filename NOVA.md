@@ -197,7 +197,8 @@ SoundAnalysis ; scène ; événements `v = 1` vers `POST /cerveau/v1/evenements`
 (`GET /cerveau/v1/ecoute/passages`) avec corrections (texte, « c'était moi », « pour Nova »,
 suppression d'un passage ou d'un fait), décisions et engagements (`/v1/ecoute/decisions` : confirmer,
 corriger, supprimer) et réglages (`POST /v1/reglages`). Les suppressions partent à la corbeille du PC
-(30 jours). Les écrans de l'iPhone lisent les mêmes routes ; seul le Mac écoute.
+(30 jours). Sur Mac, l'écran reçoit le jeton du trousseau par l'écoute (`nova_cerveau_jeton`) ;
+sur iPhone, il se saisit dans les réglages vocaux de Nova. Les écrans de l'iPhone lisent les mêmes routes ; seul le Mac écoute.
 
 Réglages : tous stockés sur le PC (`GET /cerveau/v1/mac/reglages`), partagés par le Mac et l'iPhone :
 `ecoute_autorisee` (coupe tout, même le geste manuel), `pause_jusqu_a` et `plages` (coupent le seul
