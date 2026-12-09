@@ -296,3 +296,95 @@ final class CalendrierParDefautTests: XCTestCase {
         XCTAssertNil(choisirParDefautICloud([C(titre: "Calendrier", source: "Google", modifiable: true)], noms: ["Calendrier"]))
     }
 }
+
+/// Réglages de l'écran « Écoute ambiante » (venus du PC) appliqués par la politique.
+final class ReglesEcouteTests: XCTestCase {
+    private let paris = TimeZone(identifier: "Europe/Paris")!
+
+    /// Mardi 8 décembre 2026 à l'heure donnée, heure de Paris.
+    private func mardi(_ heure: Int, _ minute: Int = 0) -> Date {
+        var c = DateComponents(year: 2026, month: 12, day: 8, hour: heure, minute: minute)
+        c.timeZone = paris
+        return Calendar(identifier: .gregorian).date(from: c)!
+    }
+
+    private func maison(_ regles: [String: Any], a heure: Date) -> PolitiqueEcoute {
+        var p = PolitiqueEcoute()
+        p.fuseau = paris
+        p.changerReseaux(["Maison"])
+        p.changerSsid("Maison")
+        p.changerRegles(ReglesEcoute(json: regles))
+        p.heure = heure
+        return p
+    }
+
+    func testLesReglesSeLisentDuJSONDuPC() {
+        let r = ReglesEcoute(json: [
+            "ecoute_autorisee": false,
+            "pause_jusqu_a": "2026-12-08T10:30:00.000Z",
+            "plages": [["jours": [1, 2, 3, 4, 5], "debut": "08:00", "fin": "19:30"]],
+            "lieux_exclus": ["Bureau"],
+            "applis_exclues": ["com.microsoft.teams2"],
+        ])
+        XCTAssertFalse(r.autorisee)
+        XCTAssertEqual(r.pauseJusqua, lireDateISO("2026-12-08T10:30:00.000Z")?.date)
+        XCTAssertEqual(r.plages, [PlageHoraire(jours: [1, 2, 3, 4, 5], debut: 480, fin: 1170)])
+        XCTAssertEqual(r.lieuxExclus, ["Bureau"])
+        XCTAssertEqual(r.applisExclues, ["com.microsoft.teams2"])
+        XCTAssertEqual(ReglesEcoute(json: nil), ReglesEcoute(), "rien du PC : tout est permis")
+        XCTAssertTrue(ReglesEcoute(json: ["plages": [["debut": "25:00", "fin": "x"]]]).plages.isEmpty, "plage illisible ignorée")
+    }
+
+    func testLaPauseCoupeLAutomatiqueJusquALHeureDite() {
+        var p = maison(["pause_jusqu_a": ISO8601DateFormatter().string(from: mardi(11))], a: mardi(10))
+        XCTAssertFalse(p.active)
+        XCTAssertEqual(p.raison, "en pause jusqu'à 11:00")
+        p.heure = mardi(11, 1)
+        XCTAssertTrue(p.active, "la pause finit seule")
+    }
+
+    func testUneNouvellePauseAnnuleLeGesteManuel() {
+        var p = maison([:], a: mardi(10))
+        p.activer(true)
+        p.changerRegles(ReglesEcoute(json: ["pause_jusqu_a": ISO8601DateFormatter().string(from: mardi(12))]))
+        XCTAssertEqual(p.mode, .auto)
+        XCTAssertFalse(p.active)
+        p.activer(true)
+        XCTAssertTrue(p.active, "réactiver à la main passe outre la pause")
+        p.changerRegles(ReglesEcoute(json: ["pause_jusqu_a": ISO8601DateFormatter().string(from: mardi(12))]))
+        XCTAssertTrue(p.active, "la même pause relue n'annule pas le geste")
+    }
+
+    func testHorsDesPlagesHorairesLAutomatiqueSArrete() {
+        let semaine: [String: Any] = ["plages": [["jours": [1, 2, 3, 4, 5], "debut": "08:00", "fin": "19:30"]]]
+        XCTAssertTrue(maison(semaine, a: mardi(8)).active)
+        XCTAssertFalse(maison(semaine, a: mardi(19, 30)).active, "la fin est exclue")
+        XCTAssertEqual(maison(semaine, a: mardi(7, 59)).raison, "hors des plages horaires")
+        let nuit: [String: Any] = ["plages": [["jours": [2], "debut": "22:00", "fin": "02:00"]]]
+        XCTAssertTrue(maison(nuit, a: mardi(23)).active, "une plage peut passer minuit")
+        XCTAssertFalse(maison(nuit, a: mardi(1)).active, "mardi 1 h est la suite de lundi soir")
+        var p = maison(semaine, a: mardi(21))
+        p.activer(true)
+        XCTAssertTrue(p.active, "le geste manuel l'emporte sur les plages")
+    }
+
+    func testLesInterditsTiennentMemeActiveeALaMain() {
+        var p = maison(["ecoute_autorisee": false], a: mardi(10))
+        p.activer(true)
+        XCTAssertFalse(p.active)
+        XCTAssertEqual(p.raison, "écoute désactivée dans les réglages")
+
+        p = maison(["lieux_exclus": ["Maison"]], a: mardi(10))
+        p.activer(true)
+        XCTAssertFalse(p.active)
+        XCTAssertEqual(p.raison, "wifi « Maison » exclu")
+
+        p = maison(["applis_exclues": ["com.microsoft.teams2"]], a: mardi(10))
+        p.activer(true)
+        p.appliExclueActive = "Teams"
+        XCTAssertFalse(p.active)
+        XCTAssertEqual(p.raison, "Teams utilise l'audio")
+        p.appliExclueActive = nil
+        XCTAssertTrue(p.active)
+    }
+}

@@ -29,6 +29,10 @@ struct Reglages {
     var consigneWhisper = ""
     var lieux: [String: String] = [:]
     var adressage = ReglagesAdressage()
+    /// Écran « Écoute ambiante » : marche, pause, plages horaires, wifi et applis exclus.
+    var regles = ReglesEcoute()
+    /// `hybride`, `parakeet` ou `whisper` ; nil tant que l'écran ne l'a pas réglé.
+    var modeleBatterie: String?
 }
 
 struct ReponseEvenements {
@@ -76,6 +80,8 @@ final class Cerveau {
         r.consigneWhisper = objet["consigne_whisper"] as? String ?? ""
         r.lieux = objet["lieux_wifi"] as? [String: String] ?? [:]
         r.adressage = ReglagesAdressage(json: objet["adressage"] as? [String: Any])
+        r.regles = ReglesEcoute(json: objet)
+        r.modeleBatterie = (objet["modele_batterie"] as? String).flatMap { ["hybride", "parakeet", "whisper"].contains($0) ? $0 : nil }
         return r
     }
 

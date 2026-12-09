@@ -1,3 +1,4 @@
+import AppKit
 import CoreAudio
 import Foundation
 
@@ -92,4 +93,9 @@ func appelEnCours(_ processus: [ProcessusAudio]) -> EtatAppel? {
 /// Une appli de vidéo ou de musique joue du son sur le Mac.
 func mediaEnLecture(_ processus: [ProcessusAudio]) -> String? {
     processus.first { $0.sortie && nom($0.bundle, dans: applisMedia) != nil }.flatMap { nom($0.bundle, dans: applisMedia) }
+}
+
+/// Nom affichable d'une appli (« Microsoft Teams »), nil si le processus est parti.
+func nomAppli(_ pid: pid_t) -> String? {
+    NSRunningApplication(processIdentifier: pid)?.localizedName
 }
