@@ -159,11 +159,22 @@ actor Moteur {
         }
     }
 
+    /// Réglages relus toutes les 10 min (empreinte comprise), et dès que leur date de mise à jour
+    /// change : une pause posée depuis l'iPhone arrive ainsi en moins d'une minute, le PC n'ayant
+    /// aucun moyen de prévenir le Mac. La vérification d'une minute ne lit que cette date.
     private func boucleReglages(_ cerveau: Cerveau) async {
+        var derniereLecture = Date()
+        var majConnue = try? await cerveau.dateReglages()
         while true {
-            try? await Task.sleep(nanoseconds: 600 * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
+            let maj = try? await cerveau.dateReglages()
+            let changes = maj != nil && maj != majConnue
+            guard changes || Date().timeIntervalSince(derniereLecture) >= 600 else { continue }
+            if let maj { majConnue = maj }
+            derniereLecture = Date()
             await lireReglages(cerveau)
             await appliquerPolitique()
+            publierEtat()
         }
     }
 

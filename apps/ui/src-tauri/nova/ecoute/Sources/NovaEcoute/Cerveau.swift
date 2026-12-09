@@ -85,6 +85,11 @@ final class Cerveau {
         return r
     }
 
+    /// Date de dernière écriture des réglages (`GET /v1/ecoute/reglages`, route légère).
+    func dateReglages() async throws -> String? {
+        try await appeler(requete("v1/ecoute/reglages"))["reglages_maj_le"] as? String
+    }
+
     /// Envoie des événements déjà encodés en JSON (tels qu'ils sont rangés dans la file).
     func envoyer(_ jsons: [String]) async throws -> ReponseEvenements {
         let corps = "{\"evenements\":[" + jsons.joined(separator: ",") + "]}"
