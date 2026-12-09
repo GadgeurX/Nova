@@ -271,3 +271,24 @@ Et depuis un téléphone en 4G (Wi-Fi et Tailscale coupés) : seules les URL `:8
   nouveau sujet `<id>`). Une équipe gratuite n'a pas de notifications push du tout.
 - Captures sur simulateur : lancer l'app montre avec `-NovaDemo` (conversation d'exemple, sans réseau)
   et `-NovaDemoNouvelleSession`.
+
+## 6. Dépannage : « Nova injoignable »
+
+Sous ce titre, la montre affiche la cause, le code URLSession, l'adresse visée et l'IP que son DNS a
+donnée, par exemple `délai dépassé (-1001, nova.tail9bf1b2.ts.net:8443 → 100.127.72.73)`. Une IP en
+`100.` est le tailnet ; une IP publique (`176.58.90.x`) est Funnel.
+
+Incident du 2026-12-09 (hypothèse la plus probable, non prouvée par un code d'erreur) :
+
+- De 10:33 à 10:53, la montre joignait le PC par le relais de l'iPhone **et son tunnel Tailscale** :
+  le journal de la passerelle montre l'IP tailnet de l'iPhone (`100.81.146.32`), jamais une IP publique.
+  MagicDNS résout alors `nova.tail9bf1b2.ts.net` en `100.127.72.73`.
+- Ensuite, plus aucune requête n'est arrivée, alors que Funnel répondait par Internet et que Safari
+  sur l'iPhone ouvrait la même URL. Couper Tailscale sur l'iPhone n'a pas suffi.
+- Après un **redémarrage de la montre** (Tailscale coupé), la montre a de nouveau joint le PC (17:20).
+  Lecture : la montre gardait en cache la réponse DNS tailnet (`100.x`), injoignable hors du tunnel.
+
+À faire si cela revient : redémarrer la montre. Lire la ligne d'erreur : `→ 100.` confirme le cache
+DNS tailnet ; une IP publique avec `-1001` désigne plutôt le réseau ou le PC (journal
+`assistant/.nova/distant/acces.log` sur le PC : une ligne par requête, même abandonnée).
+Le PC ne voit rien tant que la montre n'atteint pas la passerelle.
