@@ -10,6 +10,10 @@ officiel) ; ce fichier ne suit que ce que le fork ajoute.
 - **Correctif de la 0.11.1** : les réponses n'étaient lues que si la conversation Nova était ouverte à
   l'écran, car l'app ne recevait pas les nouveaux messages d'une conversation cachée. Le lecteur se
   déclare maintenant consommateur de la conversation Nova tant qu'il tourne.
+- **Second correctif de la 0.11.1** : même reçue, la réponse n'était jamais lue. Le lecteur attendait
+  le début d'un nouveau tour de Nova, alors que ce tour était souvent déjà terminé quand le message
+  arrivait. Il lit maintenant la réponse qui suit le message, dès que Nova n'est plus en train de
+  travailler.
 
 ### Fin de réunion (contrat du cerveau)
 

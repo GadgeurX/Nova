@@ -24,9 +24,9 @@ import {
   stopNovaSessionAnnouncer,
 } from './novaSessionAnnouncer';
 
-function setMessages(messages: any[]) {
+function setMessages(messages: any[], session?: Record<string, unknown>) {
   state.current = {
-    sessions: {},
+    sessions: session ? { nova: { id: 'nova', ...session } } : {},
     sessionMessages: {
       nova: {
         messageIdsOldestFirst: messages.map((m) => m.id),
@@ -83,6 +83,43 @@ describe('novaSessionAnnouncer', () => {
     setMessages(withSurveillant);
     setMessages([...withSurveillant, { id: 'a2', kind: 'agent-text', text: 'The file is created.\n🔊 The file is created.' }]);
     await vi.waitFor(() => expect(spoken).toEqual(['It is noon.\n🔊 Noon.', 'The file is created.\n🔊 The file is created.']));
+  });
+
+  it('reads a reply whose turn had already ended when the message arrived', async () => {
+    const done = (turnId: string) => ({ latestTurnId: turnId, latestTurnStatus: 'completed', latestTurnStatusObservedAt: 1 });
+    setMessages([], done('t0'));
+    const spoken = listen();
+
+    // A hidden conversation: the turn's end lands first, then its messages come in one batch.
+    setMessages([], done('t1'));
+    setMessages([
+      { id: 'u1', kind: 'user-text', localId: 'typed-1', text: 'question' },
+      { id: 'a1', kind: 'agent-text', text: 'Answer.\n🔊 Answer.' },
+    ], done('t1'));
+    await vi.waitFor(() => expect(spoken).toEqual(['Answer.\n🔊 Answer.']));
+  });
+
+  it('waits for the end of a running turn before reading its reply', async () => {
+    const turn = (status: string) => ({ latestTurnId: 't1', latestTurnStatus: status, latestTurnStatusObservedAt: 1 });
+    setMessages([], { latestTurnId: 't0', latestTurnStatus: 'completed', latestTurnStatusObservedAt: 1 });
+    const spoken = listen();
+
+    const asked = [{ id: 'u1', kind: 'user-text', localId: 'typed-1', text: 'question' }];
+    setMessages(asked, turn('in_progress'));
+    setMessages([...asked, { id: 'n1', kind: 'agent-text', text: 'Let me look.' }], turn('in_progress'));
+    await flush();
+    await flush();
+    expect(spoken).toEqual([]);
+
+    const answered = [
+      ...asked,
+      { id: 'n1', kind: 'agent-text', text: 'Let me look.' },
+      { id: 'c1', kind: 'tool-call' },
+      { id: 'a1', kind: 'agent-text', text: 'Found it.\n🔊 Found it.' },
+    ];
+    setMessages(answered, turn('in_progress'));
+    setMessages(answered, turn('completed'));
+    await vi.waitFor(() => expect(spoken).toEqual(['Found it.\n🔊 Found it.']));
   });
 
   it('leaves a reply to its voice turn, unless that turn gave up waiting', async () => {
