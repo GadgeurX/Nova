@@ -15,7 +15,7 @@ use serde_json::Value;
 use crate::menu::ids::{
     resolve_desktop_menu_action, service_menu_id, DesktopMenuAction, ServiceMenuAction,
     OPEN_SETTINGS_MENU_ID, OPEN_UPDATES_MENU_ID, QUIT_APP_MENU_ID, SHOW_MAIN_WINDOW_MENU_ID,
-    NOVA_ECOUTE_MENU_ID, STOP_SERVICES_AND_QUIT_MENU_ID, TOGGLE_START_AT_LOGIN_MENU_ID,
+    NOVA_ECOUTE_MENU_ID, NOVA_ECOUTE_OPEN_MENU_ID, STOP_SERVICES_AND_QUIT_MENU_ID, TOGGLE_START_AT_LOGIN_MENU_ID,
 };
 
 /// The tray's platform theme; macOS instead uses AppKit's template tint.
@@ -684,6 +684,13 @@ pub fn build_menu_entries(model: &TrayMenuModel) -> Vec<MenuEntry> {
             enabled: true,
         });
         entries.push(disabled(&truncate_end(&ecoute.detail, MAX_NOTICE_CHARS)));
+        entries.push(MenuEntry::Item {
+            id: Some(NOVA_ECOUTE_OPEN_MENU_ID.to_string()),
+            text: "Réglages de l'écoute…".to_string(),
+            enabled: true,
+            accelerator: None,
+            dot: None,
+        });
         entries.push(MenuEntry::Separator);
     }
 
@@ -855,6 +862,14 @@ mod tests {
         assert_eq!(
             resolve_desktop_menu_action(NOVA_ECOUTE_MENU_ID),
             Some(DesktopMenuAction::ToggleNovaEcoute)
+        );
+        assert!(matches!(
+            find_item(&entries, NOVA_ECOUTE_OPEN_MENU_ID),
+            Some(MenuEntry::Item { enabled: true, .. })
+        ));
+        assert_eq!(
+            resolve_desktop_menu_action(NOVA_ECOUTE_OPEN_MENU_ID),
+            Some(DesktopMenuAction::OpenNovaEcoute)
         );
     }
 

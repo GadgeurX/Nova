@@ -134,6 +134,7 @@ actor Moteur {
             Task { await self.boucleEnvoi() }
             Task { await self.boucleAppel() }
             Task { await self.boucleAlimentation() }
+            Task { await self.bouclePolitique() }
         }
         await appliquerPolitique()
     }
@@ -142,6 +143,7 @@ actor Moteur {
         do {
             reglages = try await cerveau.reglages()
             politique.changerReseaux(reglages.wifiEcoute)
+            politique.changerRegles(reglages.regles)
             transcripteur?.changerConsigne(reglages.consigneWhisper)
         } catch {
             journal("réglages du PC illisibles : \(error.localizedDescription)")
@@ -157,11 +159,22 @@ actor Moteur {
         }
     }
 
+    /// Réglages relus toutes les 10 min (empreinte comprise), et dès que leur date de mise à jour
+    /// change : une pause posée depuis l'iPhone arrive ainsi en moins d'une minute, le PC n'ayant
+    /// aucun moyen de prévenir le Mac. La vérification d'une minute ne lit que cette date.
     private func boucleReglages(_ cerveau: Cerveau) async {
+        var derniereLecture = Date()
+        var majConnue = try? await cerveau.dateReglages()
         while true {
-            try? await Task.sleep(nanoseconds: 600 * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
+            let maj = try? await cerveau.dateReglages()
+            let changes = maj != nil && maj != majConnue
+            guard changes || Date().timeIntervalSince(derniereLecture) >= 600 else { continue }
+            if let maj { majConnue = maj }
+            derniereLecture = Date()
             await lireReglages(cerveau)
             await appliquerPolitique()
+            publierEtat()
         }
     }
 
@@ -188,15 +201,23 @@ actor Moteur {
         }
     }
 
-    /// Modèle choisi : WhisperKit large-v3-turbo sur secteur ; sur batterie, « hybride » (Parakeet v3,
-    /// bien plus léger, repris par Whisper quand il sort autre chose que du français).
-    /// `ecoute.json` peut imposer un modèle (`parakeet` seul, un nom WhisperKit, `hybride`).
+    /// Modèle choisi : WhisperKit large-v3-turbo sur secteur ; sur batterie, le mode de l'écran
+    /// « Écoute ambiante » (`modele_batterie` du PC), « hybride » par défaut (Parakeet v3, bien plus
+    /// léger, repris par Whisper quand il sort autre chose que du français). `ecoute.json` peut
+    /// nommer un autre modèle WhisperKit (`modele`) et, sans réglage du PC, le mode batterie.
     private func modeleVoulu() -> String {
         if case .test = mode, let force = ProcessInfo.processInfo.environment["NOVA_MODELE"] { return force }
         if surBatterie() {
-            return reglagesLocaux.modele_batterie ?? "hybride"
+            let batterie = reglages.modeleBatterie ?? reglagesLocaux.modele_batterie ?? "hybride"
+            return batterie == "whisper" ? modeleWhisper : batterie
         }
-        return reglagesLocaux.modele ?? "large-v3-v20240930_turbo"
+        return modeleWhisper
+    }
+
+    /// Le modèle WhisperKit : celui d'`ecoute.json` s'il en nomme un, sinon large-v3-turbo.
+    private var modeleWhisper: String {
+        let local = reglagesLocaux.modele ?? ""
+        return ["", "hybride", "parakeet", "whisper"].contains(local) ? "large-v3-v20240930_turbo" : local
     }
 
     private func choisirTranscripteur() async throws {
@@ -208,7 +229,7 @@ actor Moteur {
         if voulu == "parakeet" {
             nouveau = try await TranscripteurParakeet()
         } else if voulu == "hybride" {
-            nouveau = try await TranscripteurHybride(modeleWhisper: reglagesLocaux.modele ?? "large-v3-v20240930_turbo", consigne: reglages.consigneWhisper)
+            nouveau = try await TranscripteurHybride(modeleWhisper: modeleWhisper, consigne: reglages.consigneWhisper)
         } else {
             nouveau = try await TranscripteurWhisper(modele: voulu, consigne: reglages.consigneWhisper)
         }
@@ -253,6 +274,13 @@ actor Moteur {
             voixNova.removeAll { Date().timeIntervalSince($0.0) > 120 }
         case .etat:
             break
+        case .relireReglages:
+            if let cerveau {
+                await lireReglages(cerveau)
+                if transcripteur != nil, modeleVoulu() != modeleCharge {
+                    do { try await choisirTranscripteur() } catch { journal("changement de modèle impossible : \(error.localizedDescription)") }
+                }
+            }
         case .quitter:
             await arreterEcoute()
             if let expediteur { await expediteur.vider(force: true) }
@@ -416,6 +444,28 @@ actor Moteur {
     private func noterDebutParole(_ source: String, _ date: Date = Date()) {
         debutsParole[source, default: []].append(date)
         debutsParole[source]!.removeAll { date.timeIntervalSince($0) > 120 }
+    }
+
+    /// Pause qui finit, plage horaire qui commence ou finit, appli exclue qui prend ou lâche l'audio.
+    private func bouclePolitique() async {
+        while true {
+            try? await Task.sleep(nanoseconds: 15 * 1_000_000_000)
+            let raisonAvant = politique.raison
+            politique.heure = Date()
+            politique.appliExclueActive = appliExclueActive()
+            guard politique.raison != raisonAvant || politique.active != enEcoute else { continue }
+            await appliquerPolitique()
+            publierEtat()
+        }
+    }
+
+    private func appliExclueActive() -> String? {
+        let exclues = politique.regles.applisExclues
+        guard !exclues.isEmpty else { return nil }
+        let moi = ProcessInfo.processInfo.processIdentifier
+        return listerProcessusAudio()
+            .first { $0.pid != moi && ($0.entree || $0.sortie) && exclues.contains($0.bundle) }
+            .map { nomAppli($0.pid) ?? $0.bundle }
     }
 
     private func boucleAppel() async {
@@ -846,6 +896,7 @@ actor Moteur {
             "ecoute": enEcoute,
             "mode": politique.mode.rawValue,
             "raison": politique.raison,
+            "pause_jusqu_a": politique.regles.pauseJusqua.map(dateISO) as Any,
             "ssid": politique.ssid as Any,
             "chargement": chargement as Any,
             "modele": transcripteur?.nom as Any,

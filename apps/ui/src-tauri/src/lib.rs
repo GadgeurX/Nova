@@ -169,7 +169,9 @@ pub fn run() {
                 nova_speech::nova_speech_cancel,
                 nova_speech::nova_speech_log,
                 nova_ecoute::nova_ecoute_etat,
-                nova_ecoute::nova_ecoute_signal
+                nova_ecoute::nova_ecoute_signal,
+                nova_ecoute::nova_ecoute_activer,
+                nova_ecoute::nova_ecoute_relire_reglages
             ]);
     }
 

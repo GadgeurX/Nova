@@ -29,6 +29,8 @@
     "allow-nova-speech-log",
     "allow-nova-ecoute-etat",
     "allow-nova-ecoute-signal",
+    "allow-nova-ecoute-activer",
+    "allow-nova-ecoute-relire-reglages",
     "allow-desktop-fetch-update",
     "allow-desktop-download-update",
     "allow-desktop-install-update",

@@ -37,6 +37,7 @@ impl MainWindowDestination {
         match self {
             Self::Updates => crate::menu::OPEN_UPDATES_REQUESTED_EVENT,
             Self::Settings => crate::menu::OPEN_SETTINGS_REQUESTED_EVENT,
+            Self::NovaEcoute => crate::menu::OPEN_NOVA_ECOUTE_REQUESTED_EVENT,
             Self::Relay(_) => OPEN_RELAY_REQUESTED_EVENT,
         }
     }

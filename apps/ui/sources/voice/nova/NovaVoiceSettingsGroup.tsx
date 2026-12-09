@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Platform } from 'react-native';
+import { useRouter } from 'expo-router';
 
 import { useUnistyles } from 'react-native-unistyles';
 
@@ -43,6 +44,7 @@ export function NovaVoiceSettingsGroup(props: {
   const prefs = useNovaVoicePrefs();
   const appPrefs = useNovaAppPrefs();
   const cerveauJeton = useNovaCerveauJeton();
+  const router = useRouter();
   const { theme } = useUnistyles();
   const sttProvider = resolveEffectiveLocalSttProvider(resolveConfiguredLocalSttProvider(props.cfgStt));
   const whisperOnWeb = sttProvider === 'openai_compat' && isNovaWebMicCaptureSupported();
@@ -200,6 +202,12 @@ export function NovaVoiceSettingsGroup(props: {
             await setNovaCerveauJeton(String(raw));
           })(), { tag: 'NovaVoiceSettingsGroup.cerveauJeton' });
         }}
+      />
+      <Item
+        title={t('nova.ecoute.title')}
+        subtitle={t('nova.ecoute.entrySubtitle')}
+        icon={<Icon name="microphone" size={24} color={theme.colors.accent.blue} />}
+        onPress={() => router.push('/settings/ecoute')}
       />
     </ItemGroup>
     <ItemGroup title={t('nova.voice.speechTitle')}>

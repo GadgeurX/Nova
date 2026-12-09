@@ -28,6 +28,9 @@ import { buildDesktopTrayState } from './buildDesktopTrayState';
 /** Emitted by the native tray router (`menu.rs`). */
 const DESKTOP_OPEN_UPDATES_REQUESTED_EVENT = 'desktop_open_updates_requested';
 const DESKTOP_OPEN_SETTINGS_REQUESTED_EVENT = 'desktop_open_settings_requested';
+/** Nova: the tray's « Réglages de l'écoute… ». */
+const DESKTOP_OPEN_NOVA_ECOUTE_REQUESTED_EVENT = 'desktop_open_nova_ecoute_requested';
+const NOVA_ECOUTE_ROUTE = '/settings/ecoute';
 /** Emitted by `menu_bar.rs` after a tray action changed this computer's services. */
 const DESKTOP_BACKGROUND_SERVICES_CHANGED_EVENT = 'desktop_background_services_changed';
 /** Emitted by the native tray when it is pointed at or opened while this window exists (A12-03). */
@@ -39,6 +42,7 @@ const SETTINGS_ROUTE = '/settings';
 const DESTINATION_ROUTES: Record<Extract<DesktopTrayDestination, string>, string> = {
     updates: UPDATES_ROUTE,
     settings: SETTINGS_ROUTE,
+    'nova-ecoute': NOVA_ECOUTE_ROUTE,
 };
 
 /**
@@ -170,6 +174,8 @@ function TauriDesktopTrayRuntime(): React.ReactElement | null {
     const openSettings = React.useCallback(() => router.push(SETTINGS_ROUTE), [router]);
     useTauriEvent(DESKTOP_OPEN_UPDATES_REQUESTED_EVENT, openUpdates);
     useTauriEvent(DESKTOP_OPEN_SETTINGS_REQUESTED_EVENT, openSettings);
+    const openNovaEcoute = React.useCallback(() => router.push(NOVA_ECOUTE_ROUTE), [router]);
+    useTauriEvent(DESKTOP_OPEN_NOVA_ECOUTE_REQUESTED_EVENT, openNovaEcoute);
     // A tray Start / Restart / Stop / "Start at login" changed the services: every reader re-reads.
     useTauriEvent(DESKTOP_BACKGROUND_SERVICES_CHANGED_EVENT, refresh);
     // The menu is about to show these rows: the one inspection owner re-reads (bounded there).

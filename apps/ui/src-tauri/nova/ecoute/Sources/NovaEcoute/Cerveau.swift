@@ -29,6 +29,10 @@ struct Reglages {
     var consigneWhisper = ""
     var lieux: [String: String] = [:]
     var adressage = ReglagesAdressage()
+    /// Écran « Écoute ambiante » : marche, pause, plages horaires, wifi et applis exclus.
+    var regles = ReglesEcoute()
+    /// `hybride`, `parakeet` ou `whisper` ; nil tant que l'écran ne l'a pas réglé.
+    var modeleBatterie: String?
 }
 
 struct ReponseEvenements {
@@ -76,7 +80,14 @@ final class Cerveau {
         r.consigneWhisper = objet["consigne_whisper"] as? String ?? ""
         r.lieux = objet["lieux_wifi"] as? [String: String] ?? [:]
         r.adressage = ReglagesAdressage(json: objet["adressage"] as? [String: Any])
+        r.regles = ReglesEcoute(json: objet)
+        r.modeleBatterie = (objet["modele_batterie"] as? String).flatMap { ["hybride", "parakeet", "whisper"].contains($0) ? $0 : nil }
         return r
+    }
+
+    /// Date de dernière écriture des réglages (`GET /v1/ecoute/reglages`, route légère).
+    func dateReglages() async throws -> String? {
+        try await appeler(requete("v1/ecoute/reglages"))["reglages_maj_le"] as? String
     }
 
     /// Envoie des événements déjà encodés en JSON (tels qu'ils sont rangés dans la file).
@@ -100,6 +111,12 @@ final class Cerveau {
     /// `{"ok":true,"resultat":{...}}` ou `{"ok":false,"erreur":"..."}`.
     func acquitterAction(_ id: String, corps: Data) async throws {
         _ = try await appeler(requete("v1/mac/actions/\(id)", corps: corps))
+    }
+
+    /// Calendriers et listes modifiables (`{"calendriers":[...]}`), pour que le PC choisisse le bon.
+    /// Réponse du PC : `{"ok": true, "calendriers": N}`.
+    func envoyerCalendriers(_ corps: Data) async throws -> [String: Any] {
+        try await appeler(requete("v1/mac/calendriers", corps: corps))
     }
 
     /// Index des notes de tous les comptes (`{"notes":[...]}`).

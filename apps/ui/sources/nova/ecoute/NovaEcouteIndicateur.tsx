@@ -2,7 +2,7 @@ import * as React from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { useNovaEcouteActive } from './useNovaEcouteActive';
+import { useNovaEcouteActive } from './novaEcouteEtat';
 
 /**
  * Nova (Mac) : point rouge en haut à droite du pet tant que l'écoute ambiante tourne. Posé sur la

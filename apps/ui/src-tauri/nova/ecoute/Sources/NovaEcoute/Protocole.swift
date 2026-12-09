@@ -30,6 +30,8 @@ enum Commande {
     case dictee(Bool)
     case novaParle(Bool, texte: String?)
     case etat
+    /// L'écran « Écoute ambiante » vient de changer un réglage sur le PC.
+    case relireReglages
     case quitter
 
     static func lire(_ ligne: String) -> Commande? {
@@ -43,6 +45,7 @@ enum Commande {
         case "dictee": return .dictee(objet["active"] as? Bool ?? false)
         case "nova_parle": return .novaParle(objet["active"] as? Bool ?? false, texte: objet["texte"] as? String)
         case "etat": return .etat
+        case "relire_reglages": return .relireReglages
         case "quitter": return .quitter
         default: return nil
         }

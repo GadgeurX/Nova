@@ -3,6 +3,45 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.10.0 - 2026-12-09
+
+### Écran « Écoute ambiante » (Mac et iPhone)
+
+- **Voir** : sur Mac, l'état en direct de l'écoute (active ou non et pourquoi, moteur, passages en
+  attente d'envoi, erreurs) avec un bouton écouter/couper ; partout, les derniers passages transcrits
+  avec la date, le locuteur et les faits tirés.
+- **Corriger** : modifier un texte, « c'était moi » / « ce n'était pas moi » (seules ces confirmations
+  nourrissent l'empreinte vocale, côté PC), « c'était pour Nova », supprimer un passage ou un fait.
+- **Décisions** : décisions et engagements tirés des conversations, avec la date, la citation source
+  et la certitude (« aurait été décidé » quand elle est incertaine) ; confirmer, corriger, supprimer.
+- **Réglages** partagés via le PC : marche, pause (15 min, 1 h, 2 h, jusqu'à demain 8 h), plages
+  horaires, mode batterie (hybride, Parakeet, Whisper), sensibilité du déclenchement, réseaux wifi
+  d'écoute et exclus, applis exclues, durée de conservation.
+- L'écoute du Mac applique pause, plages, applis et lieux exclus ; un réglage changé sur l'écran est
+  appliqué tout de suite, un réglage changé ailleurs en moins d'une minute.
+- Entrée « Réglages de l'écoute… » dans le menu de la barre des menus.
+
+## 0.9.1 - 2026-12-08
+
+- **Envoi des calendriers vérifié** : la réponse du PC (`{"ok": true, "calendriers": N}`) doit
+  confirmer le nombre envoyé ; sinon c'est noté au journal et la liste repart à l'heure suivante.
+
+## 0.9.0 - 2026-12-08
+
+### Exécuteur d'actions : tous les calendriers
+
+- **Nova écrit dans tous les calendriers modifiables de Romain**, pas seulement dans un calendrier
+  par défaut : le PC désigne le calendrier par son nom, par `Nom (Source)` ou par son identifiant.
+  Même chose pour les listes de rappels.
+- **Repli sans nom : « R & A »** (iCloud, jamais Google) pour les événements, « Rappels » pour les
+  rappels. Le résultat de `creer_evenement` et `creer_rappel` donne le calendrier (ou la liste) et
+  sa source, pour que la confirmation dise où l'élément a été ajouté.
+- **Nom ambigu** (deux calendriers du même nom) : échec explicite qui cite les candidats sous la
+  forme `Nom (Source)`, pour que le PC demande lequel à Romain.
+- **Liste des calendriers envoyée au PC** (`POST /v1/mac/calendriers`, au démarrage puis toutes
+  les heures, seulement quand elle change) : identifiant, titre, source, type (`evenement` ou
+  `rappel`) et repli. Un 404 est toléré tant que le PC ne sert pas la route.
+
 ## 0.8.0 - 2026-12-08
 
 ### Écoute

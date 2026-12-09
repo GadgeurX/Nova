@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { fetchNovaQuestionsEnAttente, novaCerveauUrl, repondreNovaQuestion } from './novaQuestionsApi';
+import { novaCerveauUrl } from '../cerveau/novaCerveauHttp';
+import { fetchNovaQuestionsEnAttente, repondreNovaQuestion } from './novaQuestionsApi';
 
 const ARTEFACTS = 'https://nova.example.ts.net/artefacts/';
 

@@ -3,6 +3,8 @@
  * The PC lists the ones still waiting (`GET /cerveau/v1/adressage/en-attente`, Bearer) and takes
  * Romain's answer (`POST /cerveau/adressage/<id>/oui|non`, answered with a 303 meant for a browser).
  */
+import { fetchCerveau, novaCerveauUrl } from '../cerveau/novaCerveauHttp';
+
 export type NovaQuestionEnAttente = Readonly<{
   id: string;
   /** ISO date of the sentence. */
@@ -10,20 +12,6 @@ export type NovaQuestionEnAttente = Readonly<{
   texte: string;
   score: number | null;
 }>;
-
-const TIMEOUT_MS = 15_000;
-
-/** `https://<pc>/artefacts/` gives `https://<pc>/cerveau/<path>`. Null for an unusable address. */
-export function novaCerveauUrl(artefactsUrl: string, path: string): string | null {
-  let url: URL;
-  try {
-    url = new URL(artefactsUrl);
-  } catch {
-    return null;
-  }
-  if (!/^https?:$/u.test(url.protocol)) return null;
-  return `${url.origin}/cerveau/${path.replace(/^\/+/u, '')}`;
-}
 
 export function parseNovaQuestionsEnAttente(raw: unknown): NovaQuestionEnAttente[] {
   const liste = raw && typeof raw === 'object' ? (raw as { questions?: unknown }).questions : null;
@@ -45,16 +33,6 @@ export function parseNovaQuestionsEnAttente(raw: unknown): NovaQuestionEnAttente
   return questions;
 }
 
-async function appeler(fetchImpl: typeof fetch, url: string, init: RequestInit): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    return await fetchImpl(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export type NovaQuestionsResultat =
   | Readonly<{ kind: 'ok'; questions: NovaQuestionEnAttente[] }>
   /** 401/403: the token is missing or wrong. */
@@ -69,7 +47,7 @@ export async function fetchNovaQuestionsEnAttente(params: Readonly<{
   const url = novaCerveauUrl(params.artefactsUrl, 'v1/adressage/en-attente');
   if (!url) return { kind: 'injoignable' };
   try {
-    const response = await appeler(params.fetchImpl ?? fetch, url, {
+    const response = await fetchCerveau(params.fetchImpl ?? fetch, url, {
       method: 'GET',
       headers: { authorization: `Bearer ${params.jeton}` },
     });
@@ -92,7 +70,7 @@ export async function repondreNovaQuestion(params: Readonly<{
   const url = novaCerveauUrl(params.artefactsUrl, `adressage/${encodeURIComponent(params.id)}/${params.oui ? 'oui' : 'non'}`);
   if (!url) return false;
   try {
-    const response = await appeler(params.fetchImpl ?? fetch, url, {
+    const response = await fetchCerveau(params.fetchImpl ?? fetch, url, {
       method: 'POST',
       headers: { authorization: `Bearer ${params.jeton}` },
       redirect: 'manual',
