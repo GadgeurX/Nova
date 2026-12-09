@@ -33,7 +33,7 @@ final class NovaSessionsModele: ObservableObject {
         } catch let probleme as NovaDistantErreur {
             erreur = probleme.phrase
         } catch {
-            erreur = NovaDistantErreur.reseau.phrase
+            erreur = "Nova n'a pas pu répondre : \(error.localizedDescription)"
         }
         charge = true
     }

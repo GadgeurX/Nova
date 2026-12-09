@@ -9,8 +9,9 @@ enum NovaDistantErreur: Error, Equatable {
     case tropDeDemandes(reessayerDans: Int?)
     case messageVide
     case serveur(statut: Int, message: String?)
-    /// No answer (network cut, PC off, remote access closed).
-    case reseau
+    /// No answer (network cut, PC off, remote access closed). Keeps the URLSession error code and the
+    /// host:port tried, shown on the watch so a failure can be diagnosed from the screen.
+    case reseau(code: Int, hote: String)
 }
 
 /// The only way the watch and the iPhone App Intents talk to Nova: the PC's remote routes
@@ -131,7 +132,8 @@ struct NovaDistantClient {
         do {
             (data, reponse) = try await session.data(for: requete)
         } catch {
-            throw NovaDistantErreur.reseau
+            let hote = [url.host, url.port.map(String.init)].compactMap { $0 }.joined(separator: ":")
+            throw NovaDistantErreur.reseau(code: (error as NSError).code, hote: hote)
         }
         let statut = (reponse as? HTTPURLResponse)?.statusCode ?? 0
         switch statut {
@@ -150,6 +152,23 @@ struct NovaDistantClient {
 }
 
 extension NovaDistantErreur {
+    private static func cause(_ code: Int) -> String {
+        switch URLError.Code(rawValue: code) {
+        case .timedOut: return "délai dépassé"
+        case .cannotFindHost, .dnsLookupFailed: return "adresse introuvable"
+        case .cannotConnectToHost: return "connexion refusée"
+        case .networkConnectionLost: return "connexion perdue"
+        case .notConnectedToInternet: return "pas de réseau"
+        case .dataNotAllowed, .internationalRoamingOff: return "données cellulaires refusées"
+        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot, .clientCertificateRejected:
+            return "connexion sécurisée refusée"
+        case .appTransportSecurityRequiresSecureConnection: return "bloqué par ATS"
+        case .cancelled: return "requête annulée"
+        default: return "erreur réseau"
+        }
+    }
+
     /// One short French sentence for the watch, Siri and the Shortcuts app.
     var phrase: String {
         switch self {
@@ -157,8 +176,8 @@ extension NovaDistantErreur {
         case .jetonRefuse: return "Accès refusé par le PC. Jumelez de nouveau depuis l'iPhone."
         case .tropDeDemandes: return "Trop de demandes. Réessayez dans un instant."
         case .messageVide: return "Rien entendu. Réessayez en parlant plus près de la montre."
-        case .serveur(_, let message): return message.map { "Nova : \($0)" } ?? "Nova n'a pas pu répondre."
-        case .reseau: return "Nova est injoignable. Le PC est-il allumé ?"
+        case .serveur(let statut, let message): return "Nova : \(message ?? "pas de réponse") (\(statut))."
+        case .reseau(let code, let hote): return "Nova injoignable : \(Self.cause(code)) (\(code), \(hote))."
         }
     }
 }

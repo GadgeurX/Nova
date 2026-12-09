@@ -3,7 +3,7 @@ import XCTest
 
 /// Stub at the network boundary: the real client, URLSession and JSON decoding run unchanged.
 final class StubProtocol: URLProtocol {
-    struct Reply { var status: Int; var body: String; var headers: [String: String] = [:] }
+    struct Reply { var status: Int; var body: String; var headers: [String: String] = [:]; var echec: URLError.Code? = nil }
     nonisolated(unsafe) static var reply = Reply(status: 200, body: "{}")
     nonisolated(unsafe) static var requests: [URLRequest] = []
 
@@ -24,6 +24,10 @@ final class StubProtocol: URLProtocol {
             recorded.httpBody = data
         }
         Self.requests.append(recorded)
+        if let echec = Self.reply.echec {
+            client?.urlProtocol(self, didFailWithError: URLError(echec))
+            return
+        }
         let response = HTTPURLResponse(url: request.url!, statusCode: Self.reply.status, httpVersion: nil, headerFields: Self.reply.headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(Self.reply.body.utf8))
@@ -125,6 +129,16 @@ final class NovaDistantClientTests: XCTestCase {
             XCTAssertEqual(error as? NovaDistantErreur, .nonJumele)
         }
         XCTAssertTrue(StubProtocol.requests.isEmpty)
+    }
+
+    func testNetworkFailureKeepsTheRealCauseForTheScreen() async {
+        StubProtocol.reply = .init(status: 0, body: "", echec: .cannotFindHost)
+        await XCTAssertThrowsErrorAsync(try await client(acces: acces).conversation()) { error in
+            XCTAssertEqual(error as? NovaDistantErreur, .reseau(code: URLError.Code.cannotFindHost.rawValue, hote: "nova.exemple.ts.net:8443"))
+            let phrase = (error as? NovaDistantErreur)?.phrase ?? ""
+            XCTAssertTrue(phrase.contains("-1003"), phrase)
+            XCTAssertTrue(phrase.contains("nova.exemple.ts.net:8443"), phrase)
+        }
     }
 
     func testMapsRefusedTokenRateLimitAndConflict() async {
