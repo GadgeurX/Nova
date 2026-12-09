@@ -22,7 +22,8 @@ struct NovaDistantClient {
 
     /// The active sessions of the account, most recent first (`GET /distant/v1/sessions`).
     func sessions() async throws -> [NovaSessionResume] {
-        let data = try await envoyerRequete(methode: "GET", chemin: Self.chemin("sessions"), corps: nil)
+        // The PC computes every session state on a cache miss: about 17 s measured on a loaded PC.
+        let data = try await envoyerRequete(methode: "GET", chemin: Self.chemin("sessions"), corps: nil, delai: 35)
         do {
             return try JSONDecoder().decode(NovaListeSessions.self, from: data).sessions
         } catch {
