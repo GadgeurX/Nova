@@ -685,9 +685,11 @@ pub fn build_menu_entries(model: &TrayMenuModel) -> Vec<MenuEntry> {
         });
         entries.push(disabled(&truncate_end(&ecoute.detail, MAX_NOTICE_CHARS)));
         entries.push(MenuEntry::Item {
-            id: NOVA_ECOUTE_OPEN_MENU_ID.to_string(),
+            id: Some(NOVA_ECOUTE_OPEN_MENU_ID.to_string()),
             text: "Réglages de l'écoute…".to_string(),
             enabled: true,
+            accelerator: None,
+            dot: None,
         });
         entries.push(MenuEntry::Separator);
     }
