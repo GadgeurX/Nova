@@ -170,24 +170,31 @@ final class Executeur {
         }
     }
 
+    private func candidats(_ type: EKEntityType) -> ([EKCalendar], [CalendrierCandidat]) {
+        let tous = store.calendars(for: type)
+        return (tous, tous.map {
+            CalendrierCandidat(titre: $0.title, source: $0.source.title, modifiable: $0.allowsContentModifications, identifiant: $0.calendarIdentifier)
+        })
+    }
+
+    /// Tous les calendriers (ou listes) modifiables de Romain sont atteignables ; sans nom, le repli
+    /// iCloud (« R & A » pour les événements). Un nom ambigu échoue en citant les candidats pour que
+    /// le PC demande lequel.
     private func calendrier(_ nom: Any?, type: EKEntityType) throws -> EKCalendar {
-        let modifiables = store.calendars(for: type).filter(\.allowsContentModifications)
-        guard let nom = (nom as? String)?.trimmingCharacters(in: .whitespaces), !nom.isEmpty else {
-            // Sans nom : iCloud, jamais Google (choix de Romain).
-            let tous = store.calendars(for: type)
-            let candidats = tous.map { CalendrierCandidat(titre: $0.title, source: $0.source.title, modifiable: $0.allowsContentModifications) }
-            let noms = type == .reminder ? ["Rappels", "Reminders"] : ["Calendrier", "Calendar"]
-            guard let i = choisirParDefautICloud(candidats, noms: noms) else {
-                throw EchecAction("aucun\(type == .reminder ? "e liste" : " calendrier") iCloud modifiable sur ce Mac")
-            }
+        let (tous, liste) = candidats(type)
+        let quoi = type == .reminder ? "liste" : "calendrier"
+        switch resoudreCalendrier(liste, demande: nom as? String, repli: type == .reminder ? repliRappels : repliEvenements) {
+        case .trouve(let i):
             return tous[i]
+        case .ambigu(let indices):
+            let noms = indices.map { "« \(liste[$0].libelle) »" }.joined(separator: " ou ")
+            throw EchecAction("\(quoi) ambigu : \(noms) ; préciser lequel")
+        case .introuvable:
+            let noms = liste.filter(\.modifiable).map(\.libelle).joined(separator: ", ")
+            throw EchecAction("\(quoi) « \(nom as? String ?? "") » introuvable (disponibles : \(noms))")
+        case .sansRepli:
+            throw EchecAction("aucun\(type == .reminder ? "e liste" : " calendrier") iCloud modifiable sur ce Mac")
         }
-        if let exact = modifiables.first(where: { $0.title == nom }) { return exact }
-        if let proche = modifiables.first(where: { $0.title.compare(nom, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
-            return proche
-        }
-        let noms = modifiables.map { "\($0.title) (\($0.source.title))" }.joined(separator: ", ")
-        throw EchecAction("« \(nom) » introuvable (disponibles : \(noms))")
     }
 
     private func texte(_ p: [String: Any], _ cle: String) throws -> String {
@@ -224,7 +231,7 @@ final class Executeur {
                 if echeance.avecHeure { rappel.addAlarm(EKAlarm(absoluteDate: echeance.date)) }
             }
             try store.save(rappel, commit: true)
-            return ["identifiant": rappel.calendarItemIdentifier, "liste": rappel.calendar.title]
+            return ["identifiant": rappel.calendarItemIdentifier, "liste": rappel.calendar.title, "source": rappel.calendar.source.title]
 
         case "clore_rappel":
             try autoriser(.reminder)
@@ -258,7 +265,7 @@ final class Executeur {
             }
             guard evenement.endDate >= evenement.startDate else { throw EchecAction("fin avant le début") }
             try store.save(evenement, span: .thisEvent, commit: true)
-            return ["identifiant": evenement.calendarItemIdentifier, "calendrier": evenement.calendar.title]
+            return ["identifiant": evenement.calendarItemIdentifier, "calendrier": evenement.calendar.title, "source": evenement.calendar.source.title]
 
         case "supprimer_evenement":
             try autoriser(.event)
@@ -351,7 +358,10 @@ final class Executeur {
             if cerveau == nil, let jeton = lireJetonTrousseau() { cerveau = Cerveau(jeton: jeton) }
             if let cerveau {
                 await tirerActions(cerveau)
-                if Date().timeIntervalSince(dernierIndex) >= 3600 { await envoyerIndex(cerveau) }
+                if Date().timeIntervalSince(dernierIndex) >= 3600 {
+                    await envoyerCalendriers(cerveau)
+                    await envoyerIndex(cerveau)
+                }
             }
             try? await Task.sleep(nanoseconds: 30 * 1_000_000_000)
         }
@@ -385,6 +395,43 @@ final class Executeur {
                 signaler("acquittement \(action.id)", error)
                 return
             }
+        }
+    }
+
+    private var calendriersEnvoyes: [[String: String]]?
+
+    /// Calendriers et listes où Nova peut écrire (sans rien demander : seulement si l'accès est déjà
+    /// accordé), pour que le PC choisisse selon la demande. Envoyés seulement quand ils changent.
+    func listeCalendriers() -> [[String: String]] {
+        var liste: [[String: String]] = []
+        for (type, nom, repli) in [(EKEntityType.event, "evenement", repliEvenements), (.reminder, "rappel", repliRappels)]
+        where EKEventStore.authorizationStatus(for: type) == .fullAccess {
+            let (tous, candidats) = candidats(type)
+            let defaut = choisirParDefautICloud(candidats, noms: repli)
+            for (i, c) in candidats.enumerated() where c.modifiable {
+                liste.append(["identifiant": tous[i].calendarIdentifier, "titre": c.titre, "source": c.source,
+                              "type": nom, "repli": i == defaut ? "oui" : "non"])
+            }
+        }
+        return liste
+    }
+
+    private func envoyerCalendriers(_ cerveau: Cerveau) async {
+        let liste = listeCalendriers()
+        guard !liste.isEmpty, liste != calendriersEnvoyes else { return }
+        do {
+            let reponse = try await cerveau.envoyerCalendriers(try JSONSerialization.data(withJSONObject: ["calendriers": liste]))
+            routesAbsentes.remove("calendriers")
+            let recus = reponse["calendriers"] as? Int
+            guard reponse["ok"] as? Bool == true, recus == liste.count else {
+                // Réponse inattendue : la liste repartira à la prochaine heure.
+                journal("calendriers : le PC n'a pas confirmé (\(liste.count) envoyés, réponse ok=\(reponse["ok"] ?? "absent"), calendriers=\(recus.map(String.init) ?? "absent"))")
+                return
+            }
+            calendriersEnvoyes = liste
+            journal("calendriers envoyés (\(liste.count)), confirmés par le PC")
+        } catch {
+            signaler("calendriers", error)
         }
     }
 
@@ -480,6 +527,7 @@ final class Executeur {
             resultats.append(["id": action.id, "type": action.type, "reponse": decode])
         }
         var sortie: [String: Any] = ["actions": resultats]
+        if objet["calendriers"] as? Bool == true { sortie["calendriers"] = listeCalendriers() }
         if objet["index_notes"] as? Bool == true {
             do {
                 let index = try indexNotes()

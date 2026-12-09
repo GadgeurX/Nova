@@ -113,6 +113,12 @@ final class Cerveau {
         _ = try await appeler(requete("v1/mac/actions/\(id)", corps: corps))
     }
 
+    /// Calendriers et listes modifiables (`{"calendriers":[...]}`), pour que le PC choisisse le bon.
+    /// Réponse du PC : `{"ok": true, "calendriers": N}`.
+    func envoyerCalendriers(_ corps: Data) async throws -> [String: Any] {
+        try await appeler(requete("v1/mac/calendriers", corps: corps))
+    }
+
     /// Index des notes de tous les comptes (`{"notes":[...]}`).
     func envoyerIndexNotes(_ corps: Data) async throws {
         _ = try await appeler(requete("v1/mac/notes", corps: corps))

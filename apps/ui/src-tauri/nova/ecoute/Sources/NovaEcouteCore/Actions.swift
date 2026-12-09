@@ -145,25 +145,66 @@ public func lireDateISO(_ texte: String, fuseau: TimeZone = .current) -> DateISO
     return nil
 }
 
-// MARK: - Calendrier par défaut
+// MARK: - Choix du calendrier
 
 public struct CalendrierCandidat {
     public let titre: String
     public let source: String
     public let modifiable: Bool
-    public init(titre: String, source: String, modifiable: Bool) {
+    public let identifiant: String
+    public init(titre: String, source: String, modifiable: Bool, identifiant: String = "") {
         self.titre = titre
         self.source = source
         self.modifiable = modifiable
+        self.identifiant = identifiant
     }
+
+    /// `Titre (Source)` : la forme que le PC renvoie pour lever une ambiguïté.
+    public var libelle: String { "\(titre) (\(source))" }
 }
 
-/// Choix de Romain : sans nom donné, toujours un calendrier (ou une liste) de la source iCloud,
-/// jamais Google. Celui qui porte l'un des `noms`, sinon le premier modifiable. Nil sans iCloud.
+/// Repli quand le PC ne nomme rien (choix de Romain) : « R & A » sur iCloud, jamais Google.
+public let repliEvenements = ["R & A 🐻👸🏼", "R & A", "Calendrier", "Calendar"]
+public let repliRappels = ["Rappels", "Reminders"]
+
+/// Sans nom : un calendrier (ou une liste) de la source iCloud, celui qui porte l'un des `noms`,
+/// sinon le premier modifiable. Nil sans iCloud.
 public func choisirParDefautICloud(_ candidats: [CalendrierCandidat], noms: [String]) -> Int? {
     let icloud = candidats.indices.filter {
         candidats[$0].modifiable && candidats[$0].source.compare("iCloud", options: .caseInsensitive) == .orderedSame
     }
-    return icloud.first { i in noms.contains { candidats[i].titre.compare($0, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame } }
-        ?? icloud.first
+    for nom in noms {
+        if let i = icloud.first(where: { memeNom(candidats[$0].titre, nom) }) { return i }
+    }
+    return icloud.first
+}
+
+public enum ResolutionCalendrier: Equatable {
+    case trouve(Int)
+    /// Plusieurs calendriers modifiables portent ce nom : le PC doit demander lequel à Romain.
+    case ambigu([Int])
+    case introuvable
+    /// Aucun nom donné et aucun calendrier iCloud modifiable.
+    case sansRepli
+}
+
+private func memeNom(_ a: String, _ b: String) -> Bool {
+    a.compare(b, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+}
+
+/// N'importe quel calendrier modifiable de Romain, désigné par son identifiant, par `Titre (Source)`
+/// ou par son titre seul ; sans rien, le repli iCloud.
+public func resoudreCalendrier(_ candidats: [CalendrierCandidat], demande: String?, repli: [String]) -> ResolutionCalendrier {
+    guard let demande = demande?.trimmingCharacters(in: .whitespaces), !demande.isEmpty else {
+        return choisirParDefautICloud(candidats, noms: repli).map(ResolutionCalendrier.trouve) ?? .sansRepli
+    }
+    let modifiables = candidats.indices.filter { candidats[$0].modifiable }
+    if let i = modifiables.first(where: { candidats[$0].identifiant == demande }) { return .trouve(i) }
+    if let i = modifiables.first(where: { memeNom(candidats[$0].libelle, demande) }) { return .trouve(i) }
+    let memes = modifiables.filter { memeNom(candidats[$0].titre, demande) }
+    switch memes.count {
+    case 0: return .introuvable
+    case 1: return .trouve(memes[0])
+    default: return .ambigu(memes)
+    }
 }
