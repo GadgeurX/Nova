@@ -3,6 +3,24 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.10.0 - 2026-12-09
+
+### Écran « Écoute ambiante » (Mac et iPhone)
+
+- **Voir** : sur Mac, l'état en direct de l'écoute (active ou non et pourquoi, moteur, passages en
+  attente d'envoi, erreurs) avec un bouton écouter/couper ; partout, les derniers passages transcrits
+  avec la date, le locuteur et les faits tirés.
+- **Corriger** : modifier un texte, « c'était moi » / « ce n'était pas moi » (seules ces confirmations
+  nourrissent l'empreinte vocale, côté PC), « c'était pour Nova », supprimer un passage ou un fait.
+- **Décisions** : décisions et engagements tirés des conversations, avec la date, la citation source
+  et la certitude (« aurait été décidé » quand elle est incertaine) ; confirmer, corriger, supprimer.
+- **Réglages** partagés via le PC : marche, pause (15 min, 1 h, 2 h, jusqu'à demain 8 h), plages
+  horaires, mode batterie (hybride, Parakeet, Whisper), sensibilité du déclenchement, réseaux wifi
+  d'écoute et exclus, applis exclues, durée de conservation.
+- L'écoute du Mac applique pause, plages, applis et lieux exclus ; un réglage changé sur l'écran est
+  appliqué tout de suite, un réglage changé ailleurs en moins d'une minute.
+- Entrée « Réglages de l'écoute… » dans le menu de la barre des menus.
+
 ## 0.9.1 - 2026-12-08
 
 - **Envoi des calendriers vérifié** : la réponse du PC (`{"ok": true, "calendriers": N}`) doit

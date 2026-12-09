@@ -190,13 +190,24 @@ SoundAnalysis ; scène ; événements `v = 1` vers `POST /cerveau/v1/evenements`
 | Wifi (CoreWLAN) et réunion de l'agenda (EventKit), autorisations | `src-tauri/nova/ecoute/pont/NovaEcoutePont.swift` (dans la bibliothèque de la dictée) |
 | Lancement, menu, raccourci | `src-tauri/src/nova_ecoute.rs`, `tray.rs`, `tray/model.rs` |
 | Signaux dictée / voix de Nova, point sur le pet | `sources/nova/ecoute/` |
+| Écran « Écoute ambiante » (passages, décisions, réglages ; Mac et iPhone) | `sources/nova/ecoute/ecran/`, route `/settings/ecoute` |
 
-Réglages : la liste `wifi_ecoute` et la consigne viennent du PC (`GET /cerveau/v1/mac/reglages`, relu
-toutes les 10 min). Facultatif, `~/Library/Application Support/Nova/ecoute.json` :
+Écran « Écoute ambiante » (Réglages > Voix Nova, ou menu de la barre « Réglages de l'écoute… ») :
+état en direct sur Mac (moteur, file, erreurs, bouton écouter/couper), passages du PC
+(`GET /cerveau/v1/ecoute/passages`) avec corrections (texte, « c'était moi », « pour Nova »,
+suppression d'un passage ou d'un fait), décisions et engagements (`/v1/ecoute/decisions` : confirmer,
+corriger, supprimer) et réglages (`POST /v1/reglages`). Les suppressions partent à la corbeille du PC
+(30 jours). Les écrans de l'iPhone lisent les mêmes routes ; seul le Mac écoute.
+
+Réglages : tous stockés sur le PC (`GET /cerveau/v1/mac/reglages`), partagés par le Mac et l'iPhone :
+`ecoute_autorisee` (coupe tout, même le geste manuel), `pause_jusqu_a` et `plages` (coupent le seul
+mode automatique), `wifi_ecoute`, `lieux_exclus` et `applis_exclues` (interdits), `modele_batterie`,
+`adressage.seuil_parler`/`seuil_carte` (sensibilité), `conservation_jours`. Le Mac vérifie la date des
+réglages toutes les 60 s et les relit aussitôt quand l'écran les change. Facultatif, `~/Library/Application Support/Nova/ecoute.json` :
 `{"raccourci": "Alt+Super+KeyE", "modele": "large-v3-v20240930_turbo", "modele_batterie": "hybride",
 "lieux": {"SSID": "maison"}}`. Modèles téléchargés une fois dans `~/Library/Application Support/Nova/modeles`
 (WhisperKit) et `~/Library/Application Support/FluidAudio` (VAD, locuteurs, Parakeet).
-`modele_batterie` accepte `hybride` (défaut), `parakeet` seul ou un nom WhisperKit.
+`modele_batterie` du PC (`hybride` par défaut, `parakeet` ou `whisper`) l'emporte sur celui du fichier local.
 
 Jeton du PC : trousseau, service `fr.gadgeurx.nova.ecoute`, compte `cerveau`. Après une installation :
 
