@@ -61,8 +61,7 @@ final class NovaMontreModele: ObservableObject {
                     attendre = 25
                 } catch let erreur as NovaDistantErreur {
                     guard !Task.isCancelled else { return }
-                    phase = erreur == .nonJumele ? .nonJumele : .erreur(erreur.phrase)
-                    envoiEnCours = nil
+                    signaler(erreur)
                     return
                 } catch {
                     return
@@ -85,8 +84,7 @@ final class NovaMontreModele: ObservableObject {
                 try await client.envoyer(texte: net, session: session)
                 suivre()
             } catch let erreur as NovaDistantErreur {
-                envoiEnCours = nil
-                phase = .erreur(erreur.phrase)
+                signaler(erreur)
             }
         }
     }
@@ -116,10 +114,10 @@ final class NovaMontreModele: ObservableObject {
                 try await enregistreur.demarrer()
             } catch NovaEnregistreur.Erreur.microRefuse {
                 dictee = .aucune
-                phase = .erreur("Micro refusé. Autorisez-le dans Réglages › Confidentialité › Micro › Nova.")
+                signaler("Micro refusé. Autorisez-le dans Réglages › Confidentialité › Micro › Nova.")
             } catch {
                 dictee = .aucune
-                phase = .erreur("Impossible d'enregistrer. Réessayez.")
+                signaler("Impossible d'enregistrer. Réessayez.")
             }
         }
     }
@@ -137,14 +135,30 @@ final class NovaMontreModele: ObservableObject {
                 if !texte.isEmpty { envoiEnCours = texte }
                 suivre()
             } catch let erreur as NovaDistantErreur {
-                phase = erreur == .messageVide ? phase : .erreur(erreur.phrase)
-                if erreur == .messageVide { messageFugace = erreur.phrase }
+                signaler(erreur)
             }
         }
     }
 
-    /// A short notice shown under the conversation (nothing heard), cleared by the next action.
+    /// A short notice shown under the conversation (nothing heard, PC too slow), cleared by the next
+    /// action or the next successful read.
     @Published var messageFugace: String?
+
+    /// Keeps the last messages on screen when something fails: only a missing pairing, or nothing to
+    /// show yet, replaces them with a full-screen explanation.
+    private func signaler(_ erreur: NovaDistantErreur) {
+        if erreur == .nonJumele {
+            envoiEnCours = nil
+            phase = .nonJumele
+        } else {
+            signaler(erreur.phrase)
+        }
+    }
+
+    private func signaler(_ phrase: String) {
+        envoiEnCours = nil
+        if conversation != nil { messageFugace = phrase } else { phase = .erreur(phrase) }
+    }
 
     func nouvelleSession(premierMessage: String?) {
         guard !demo else { return }
@@ -153,7 +167,7 @@ final class NovaMontreModele: ObservableObject {
                 try await client.nouvelleSession(premierMessage: premierMessage)
                 suivre()
             } catch let erreur as NovaDistantErreur {
-                phase = .erreur(erreur.phrase)
+                signaler(erreur)
             }
         }
     }
@@ -177,6 +191,7 @@ final class NovaMontreModele: ObservableObject {
         }
         if lue.etat != .repond { envoiEnCours = nil }
         if conversation != lue { conversation = lue }
+        if messageFugace != nil { messageFugace = nil }
         if phase != .pret { phase = .pret }
         if estNova { NovaInstantane.publier(lue.instantane) }
     }

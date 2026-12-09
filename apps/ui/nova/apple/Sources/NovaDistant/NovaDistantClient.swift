@@ -22,8 +22,8 @@ struct NovaDistantClient {
 
     /// The active sessions of the account, most recent first (`GET /distant/v1/sessions`).
     func sessions() async throws -> [NovaSessionResume] {
-        // The PC computes every session state on a cache miss: about 17 s measured on a loaded PC.
-        let data = try await envoyerRequete(methode: "GET", chemin: Self.chemin("sessions"), corps: nil, delai: 35)
+        // A loaded PC took 17 to 44 s on a cache miss (2026-12-09).
+        let data = try await envoyerRequete(methode: "GET", chemin: Self.chemin("sessions"), corps: nil, delai: 60)
         do {
             return try JSONDecoder().decode(NovaListeSessions.self, from: data).sessions
         } catch {
@@ -39,7 +39,7 @@ struct NovaDistantClient {
             URLQueryItem(name: "limite", value: String(limite)),
             URLQueryItem(name: "attendre", value: String(max(0, min(attendre, 25)))),
         ]
-        let data = try await envoyerRequete(methode: "GET", chemin: composants, corps: nil, delai: TimeInterval(attendre) + 15)
+        let data = try await envoyerRequete(methode: "GET", chemin: composants, corps: nil, delai: TimeInterval(attendre) + 60)
         do {
             return try JSONDecoder().decode(NovaConversation.self, from: data)
         } catch {
@@ -108,7 +108,7 @@ struct NovaDistantClient {
         return conversation
     }
 
-    private func envoyerRequete(methode: String, chemin: URLComponents, corps: [String: String]?, delai: TimeInterval = 20) async throws -> Data {
+    private func envoyerRequete(methode: String, chemin: URLComponents, corps: [String: String]?, delai: TimeInterval = 60) async throws -> Data {
         let json = try corps.map { try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
         return try await envoyerRequete(methode: methode, chemin: chemin, brut: json, type: "application/json", entetes: [:], delai: delai)
     }
