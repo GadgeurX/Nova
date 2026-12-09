@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  confirmerNovaDecision,
+  corrigerNovaDecision,
   corrigerNovaPassage,
   ecrireNovaEcouteReglages,
+  lireNovaDecisions,
   lireNovaEcouteReglages,
   lireNovaPassages,
   sensibiliteDepuisSeuils,
@@ -143,5 +146,43 @@ describe('novaEcouteApi', () => {
     expect(sensibiliteDepuisSeuils(0.7, 0.4)).toBe('normale');
     expect(sensibiliteDepuisSeuils(SENSIBILITES.reservee.seuil_parler, SENSIBILITES.reservee.seuil_carte)).toBe('reservee');
     expect(sensibiliteDepuisSeuils(0.65, 0.2)).toBeNull();
+  });
+
+  it('reads the decisions and commitments drawn from captured conversations', async () => {
+    const fetchImpl = vi.fn(async () => reponse(200, {
+      decisions: [
+        {
+          id: 't_9', type: 'engagement', le: '2026-12-08T18:00:00.000Z', enonce: 'Appeler le plombier', enonce_origine: null,
+          citation: '« je l’appelle demain »', passage_id: 'e_4', statut: 'incertaine', confirme: false,
+          echeance: '2026-12-09T09:00:00.000Z', qui: 'Romain',
+        },
+        { id: 't_10', type: 'autre', enonce: '' },
+      ],
+      suite: null,
+    }));
+    const resultat = await lireNovaDecisions({ artefactsUrl: ARTEFACTS, jeton: 'j', fetchImpl });
+    expect(fetchImpl).toHaveBeenCalledWith(`${BASE}/v1/ecoute/decisions?limite=50`, expect.anything());
+    expect(resultat).toEqual({
+      kind: 'ok',
+      suite: null,
+      decisions: [{
+        id: 't_9', type: 'engagement', le: '2026-12-08T18:00:00.000Z', enonce: 'Appeler le plombier', enonceOrigine: null,
+        citation: '« je l’appelle demain »', passageId: 'e_4', statut: 'incertaine', confirme: false,
+        echeance: '2026-12-09T09:00:00.000Z', qui: 'Romain',
+      }],
+    });
+  });
+
+  it('confirms or corrects a decision and hands back the updated one', async () => {
+    const maj = { id: 't_9', type: 'decision', le: '2026-12-08T18:00:00.000Z', enonce: 'Partir à 8 h', enonce_origine: 'Partir à 9 h', statut: 'active', confirme: true };
+    const fetchImpl = vi.fn(async () => reponse(200, maj));
+    const confirme = await confirmerNovaDecision({ artefactsUrl: ARTEFACTS, jeton: 'j', id: 't_9', fetchImpl });
+    const corrige = await corrigerNovaDecision({ artefactsUrl: ARTEFACTS, jeton: 'j', id: 't_9', enonce: 'Partir à 8 h', fetchImpl });
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, (init as RequestInit).body])).toEqual([
+      [`${BASE}/v1/ecoute/decisions/t_9/confirmer`, '{}'],
+      [`${BASE}/v1/ecoute/decisions/t_9/corriger`, '{"enonce":"Partir à 8 h"}'],
+    ]);
+    expect(confirme.kind === 'ok' && confirme.decision.confirme).toBe(true);
+    expect(corrige.kind === 'ok' && corrige.decision.enonceOrigine).toBe('Partir à 9 h');
   });
 });

@@ -126,6 +126,85 @@ export async function corrigerNovaPassage(params: Acces & Readonly<{ correction:
   }
 }
 
+// MARK: - Décisions
+
+/** A decision or commitment drawn from a captured conversation (`GET /v1/ecoute/decisions`). */
+export type NovaDecision = Readonly<{
+  id: string;
+  type: 'decision' | 'engagement';
+  /** When the conversation happened. */
+  le: string;
+  enonce: string;
+  /** The very first wording, once Romain corrected it. */
+  enonceOrigine: string | null;
+  /** The sentence it was drawn from. */
+  citation: string | null;
+  passageId: string | null;
+  /** `active`, `incertaine` (shown in the conditional), `faite`, `annulee`, `remplacee`. */
+  statut: string;
+  confirme: boolean;
+  echeance: string | null;
+  qui: string | null;
+}>;
+
+export function parseNovaDecision(brut: unknown): NovaDecision | null {
+  const d = objet(brut);
+  const id = texte(d.id);
+  const enonce = texte(d.enonce);
+  if (!id || !enonce) return null;
+  return {
+    id,
+    type: d.type === 'engagement' ? 'engagement' : 'decision',
+    le: texte(d.le),
+    enonce,
+    enonceOrigine: texteOuNull(d.enonce_origine),
+    citation: texteOuNull(d.citation),
+    passageId: texteOuNull(d.passage_id),
+    statut: texte(d.statut) || 'active',
+    confirme: d.confirme === true,
+    echeance: texteOuNull(d.echeance),
+    qui: texteOuNull(d.qui),
+  };
+}
+
+export type NovaDecisionsResultat = Readonly<{ kind: 'ok'; decisions: NovaDecision[]; suite: string | null }> | Echec;
+
+export async function lireNovaDecisions(params: Acces & Readonly<{ avant?: string | null; limite?: number }>): Promise<NovaDecisionsResultat> {
+  const query = new URLSearchParams({ limite: String(params.limite ?? 50) });
+  if (params.avant) query.set('avant', params.avant);
+  const reponse = await appelerCerveau({ ...params, path: `v1/ecoute/decisions?${query.toString()}` });
+  if (reponse.kind !== 'ok') return reponse;
+  const corps = objet(reponse.body);
+  const decisions = (Array.isArray(corps.decisions) ? corps.decisions : [])
+    .map(parseNovaDecision)
+    .filter((d): d is NovaDecision => d !== null);
+  return { kind: 'ok', decisions, suite: texteOuNull(corps.suite) };
+}
+
+export type NovaDecisionResultat = Readonly<{ kind: 'ok'; decision: NovaDecision }> | Echec;
+
+async function ecrireDecision(params: Acces & Readonly<{ id: string; action: 'confirmer' | 'corriger'; body: unknown }>): Promise<NovaDecisionResultat> {
+  const reponse = await appelerCerveau({
+    ...params,
+    method: 'POST',
+    path: `v1/ecoute/decisions/${encodeURIComponent(params.id)}/${params.action}`,
+    body: params.body,
+  });
+  if (reponse.kind !== 'ok') return reponse;
+  const decision = parseNovaDecision(reponse.body);
+  return decision ? { kind: 'ok', decision } : { kind: 'erreur', status: 200, message: null };
+}
+
+/** Romain confirms it: an uncertain one becomes active. */
+export async function confirmerNovaDecision(params: Acces & Readonly<{ id: string }>): Promise<NovaDecisionResultat> {
+  return await ecrireDecision({ ...params, action: 'confirmer', body: {} });
+}
+
+/** A correction is also a confirmation; the PC keeps the first wording. Removal: `supprimer_fait`. */
+export async function corrigerNovaDecision(params: Acces & Readonly<{ id: string; enonce: string }>): Promise<NovaDecisionResultat> {
+  return await ecrireDecision({ ...params, action: 'corriger', body: { enonce: params.enonce } });
+}
+
 // MARK: - Réglages
 
 export type NovaPlageHoraire = Readonly<{ jours: ReadonlyArray<number>; debut: string; fin: string }>;
