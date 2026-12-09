@@ -1,5 +1,5 @@
+import { parseSettingsEverySessionNotifies } from '../../../settings/notifications/everySessionNotifies.testkit';
 import { describe, expect, it, vi } from 'vitest';
-import { accountSettingsParse } from '@happier-dev/protocol';
 
 import { ConnectedServiceAuthGroupRuntimeQuotaSnapshotStore } from '../accountGroups/quotas/ConnectedServiceAuthGroupRuntimeQuotaSnapshotStore';
 import { dispatchConnectedServiceAccountSwitchNotificationAsync } from './dispatchConnectedServiceAccountSwitchNotification';
@@ -86,7 +86,7 @@ describe('dispatchConnectedServiceAccountSwitchNotificationAsync', () => {
     });
 
     await dispatchConnectedServiceAccountSwitchNotificationAsync({
-      settings: accountSettingsParse({
+      settings: parseSettingsEverySessionNotifies({
         notificationChannelsV1: [{
           v: 1,
           id: 'expo',
@@ -163,7 +163,7 @@ describe('dispatchConnectedServiceAccountSwitchNotificationAsync', () => {
     const runtimeQuotaSnapshots = new ConnectedServiceAuthGroupRuntimeQuotaSnapshotStore();
 
     await dispatchConnectedServiceAccountSwitchNotificationAsync({
-      settings: accountSettingsParse({
+      settings: parseSettingsEverySessionNotifies({
         notificationChannelsV1: [{
           v: 1,
           id: 'expo',
@@ -211,7 +211,7 @@ describe('dispatchConnectedServiceAccountSwitchNotificationAsync', () => {
     const runtimeQuotaSnapshots = new ConnectedServiceAuthGroupRuntimeQuotaSnapshotStore();
 
     await dispatchConnectedServiceAccountSwitchNotificationAsync({
-      settings: accountSettingsParse({
+      settings: parseSettingsEverySessionNotifies({
         notificationChannelsV1: [{
           v: 1,
           id: 'expo',
@@ -259,7 +259,7 @@ describe('dispatchConnectedServiceAccountSwitchNotificationAsync', () => {
     const runtimeQuotaSnapshots = new ConnectedServiceAuthGroupRuntimeQuotaSnapshotStore();
 
     await dispatchConnectedServiceAccountSwitchNotificationAsync({
-      settings: accountSettingsParse({
+      settings: parseSettingsEverySessionNotifies({
         notificationChannelsV1: [{
           v: 1,
           id: 'expo',
@@ -319,7 +319,7 @@ describe('dispatchConnectedServiceAccountSwitchNotificationAsync', () => {
 
     try {
       await dispatchConnectedServiceAccountSwitchNotificationAsync({
-        settings: accountSettingsParse({
+        settings: parseSettingsEverySessionNotifies({
           notificationChannelsV1: [
             {
               v: 1,
@@ -425,7 +425,7 @@ describe('dispatchConnectedServiceAccountSwitchNotificationAsync', () => {
     const runtimeQuotaSnapshots = new ConnectedServiceAuthGroupRuntimeQuotaSnapshotStore();
 
     await dispatchConnectedServiceAccountSwitchNotificationAsync({
-      settings: accountSettingsParse({
+      settings: parseSettingsEverySessionNotifies({
         notificationChannelsV1: [{
           v: 1,
           id: 'expo',
@@ -483,7 +483,7 @@ describe('dispatchConnectedServiceAccountSwitchNotificationAsync', () => {
     const runtimeQuotaSnapshots = new ConnectedServiceAuthGroupRuntimeQuotaSnapshotStore();
 
     await dispatchConnectedServiceAccountSwitchNotificationAsync({
-      settings: accountSettingsParse({
+      settings: parseSettingsEverySessionNotifies({
         notificationChannelsV1: [{
           v: 1,
           id: 'expo',

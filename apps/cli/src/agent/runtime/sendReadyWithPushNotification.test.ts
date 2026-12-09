@@ -1,14 +1,18 @@
+import { parseSettingsEverySessionNotifies } from '../../settings/notifications/everySessionNotifies.testkit';
 import { afterEach, describe, expect, it, vi } from 'vitest'
-
 import { accountSettingsParse } from '@happier-dev/protocol'
+
 
 import { sendReadyWithPushNotification } from '@/agent/runtime/sendReadyWithPushNotification'
 import { setActiveAccountSettingsSnapshot } from '@/settings/accountSettings/activeAccountSettingsSnapshot'
 
-function createSessionStub(sessionId = 'session-1') {
+// Nova fork: "Notifications : seulement Nova" is on by default, so the upstream cases run as the
+// Nova coordinator, which always notifies.
+function createSessionStub(sessionId = 'session-1', metadata: unknown = { tag: 'nova-coordinateur' }) {
   return {
     sessionId,
     sendSessionEvent: vi.fn(),
+    getMetadataSnapshot: () => metadata,
   }
 }
 
@@ -16,12 +20,38 @@ describe('sendReadyWithPushNotification', () => {
   afterEach(() => {
     setActiveAccountSettingsSnapshot({
       source: 'none',
-      settings: accountSettingsParse({}),
+      settings: parseSettingsEverySessionNotifies({}),
       settingsVersion: 0,
       loadedAtMs: 0,
       settingsSecretsReadKeys: [],
     })
     vi.unstubAllGlobals()
+  })
+
+  it('with the default settings, only the Nova coordinator pushes its end of turn', async () => {
+    setActiveAccountSettingsSnapshot({
+      source: 'network',
+      settings: accountSettingsParse({}),
+      settingsVersion: 1,
+      loadedAtMs: 1,
+      settingsSecretsReadKeys: [],
+    })
+    const sendToAllDevicesAsync = vi.fn(async () => {})
+    const enfant = createSessionStub('enfant', { tag: 'nova', path: 'C:\\Users\\romai\\assistant\\delegations' })
+    const nova = createSessionStub('nova')
+
+    for (const session of [enfant, nova]) {
+      sendReadyWithPushNotification({
+        session: session as any,
+        pushSender: { sendToAllDevicesAsync },
+        waitingForCommandLabel: 'Claude',
+        logPrefix: '[test]',
+      })
+    }
+    await vi.waitFor(() => expect(sendToAllDevicesAsync).toHaveBeenCalledTimes(1))
+
+    expect(enfant.sendSessionEvent).toHaveBeenCalledWith({ type: 'ready' })
+    expect((sendToAllDevicesAsync.mock.calls[0] as unknown as [string, string, { sessionId?: string }])[2].sessionId).toBe('nova')
   })
 
   it('emits ready event and sends push notification', () => {
@@ -179,7 +209,7 @@ describe('sendReadyWithPushNotification', () => {
 
     setActiveAccountSettingsSnapshot({
       source: 'network',
-      settings: accountSettingsParse({
+      settings: parseSettingsEverySessionNotifies({
         notificationChannelsV1: [
           {
             v: 1,
@@ -206,7 +236,7 @@ describe('sendReadyWithPushNotification', () => {
       pushSender: { sendToAllDevicesAsync: vi.fn(async () => {}) },
       waitingForCommandLabel: 'Codex',
       logPrefix: '[Codex]',
-      accountSettings: accountSettingsParse({
+      accountSettings: parseSettingsEverySessionNotifies({
         notificationsSettingsV1: {
           v: 1,
           pushEnabled: false,

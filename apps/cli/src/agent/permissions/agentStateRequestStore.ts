@@ -618,6 +618,7 @@ export class AgentStateRequestStore {
             getSettings: () => this.getAccountSettings(),
             getSettingsSecretsReadKeys: () => this.getAccountSettingsSecretsReadKeys(),
             getSessionTitle: () => getSessionNotificationTitle(this.session.getMetadataSnapshot?.bind(this.session)) ?? this.session.sessionId,
+            getSessionMetadata: () => this.session.getMetadataSnapshot?.() ?? null,
             getAgentDisplayName: () => getSessionNotificationAgentDisplayName(this.session.getMetadataSnapshot?.bind(this.session)),
             sessionId: this.session.sessionId,
             logPrefix: this.logPrefix,

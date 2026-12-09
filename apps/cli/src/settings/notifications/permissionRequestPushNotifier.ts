@@ -27,6 +27,7 @@ export class PermissionRequestPushNotifier {
   private readonly getSettings: () => AccountSettings | null;
   private readonly getSettingsSecretsReadKeys: () => ReadonlyArray<Uint8Array | null | undefined>;
   private readonly getSessionTitle: () => string | null;
+  private readonly getSessionMetadata: () => unknown;
   private readonly getAgentDisplayName: () => string | null;
   private readonly sessionId: string;
   private readonly logPrefix: string;
@@ -43,6 +44,8 @@ export class PermissionRequestPushNotifier {
     getSettings: () => AccountSettings | null;
     getSettingsSecretsReadKeys?: () => ReadonlyArray<Uint8Array | null | undefined>;
     getSessionTitle?: () => string | null;
+    /** The session's metadata, read by "Notifications : seulement Nova" (coordinator tag). */
+    getSessionMetadata?: () => unknown;
     getAgentDisplayName?: () => string | null;
     sessionId: string;
     logPrefix: string;
@@ -56,6 +59,7 @@ export class PermissionRequestPushNotifier {
     this.getSettings = params.getSettings;
     this.getSettingsSecretsReadKeys = params.getSettingsSecretsReadKeys ?? (() => []);
     this.getSessionTitle = params.getSessionTitle ?? (() => null);
+    this.getSessionMetadata = params.getSessionMetadata ?? (() => null);
     this.getAgentDisplayName = params.getAgentDisplayName ?? (() => null);
     this.sessionId = params.sessionId;
     this.logPrefix = params.logPrefix;
@@ -176,6 +180,7 @@ export class PermissionRequestPushNotifier {
       pushSender: this.pushSender,
       sessionId: this.sessionId,
       sessionTitle: this.readSessionTitle(),
+      sessionMetadata: this.readSessionMetadata(),
       agentDisplayName: this.readAgentDisplayName(),
       requestId: permissionId,
       occurrenceId: entry.occurrenceId,
@@ -226,6 +231,15 @@ export class PermissionRequestPushNotifier {
       return this.getSessionTitle();
     } catch (error) {
       logger.debug(`${this.logPrefix} Failed to read session title for request push`, error);
+      return null;
+    }
+  }
+
+  private readSessionMetadata(): unknown {
+    try {
+      return this.getSessionMetadata();
+    } catch (error) {
+      logger.debug(`${this.logPrefix} Failed to read session metadata for request push`, error);
       return null;
     }
   }

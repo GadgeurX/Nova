@@ -3654,6 +3654,8 @@ export const en = {
     settingsNotifications: {
         mutePhoneWhenComputerFocusedTitle: "Mute phone while a computer is focused",
         mutePhoneWhenComputerFocusedSubtitle: "Mute Ready and request push alerts while any Happier computer window is focused. Alerts resume when no computer window is focused.",
+        novaOnlyTitle: "Notifications: Nova only",
+        novaOnlySubtitle: "Only the Nova conversation notifies you. Other sessions only notify their permission requests: the rest reaches you through Nova.",
         badges: {
             title: 'Badges',
             footer: 'Controls badge counts and desktop indicators.',

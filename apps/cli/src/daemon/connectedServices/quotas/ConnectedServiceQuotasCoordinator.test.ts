@@ -1,3 +1,4 @@
+import { parseSettingsEverySessionNotifies } from '../../../settings/notifications/everySessionNotifies.testkit';
 import axios, { AxiosError } from 'axios';
 import { createLocalServerStormTracker } from '../../serverWork/localServerStorm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +7,6 @@ import {
   buildProviderAccountUsageRecordId,
   projectProviderAccountUsageToConnectedServiceQuotaSnapshot,
   buildRecoveryCreditConsumeIdempotencyKey,
-  accountSettingsParse,
   buildConnectedServiceCredentialRecord,
   ConnectedServiceQuotaSnapshotV1Schema,
   ConnectedServiceIdSchema,
@@ -1482,7 +1482,7 @@ describe('ConnectedServiceQuotasCoordinator', () => {
       quotaFetchers: [fetcher],
       onAutomaticQuotaResetConsumed: async (event) => {
         await dispatchConnectedServiceAutomaticQuotaResetNotificationAsync({
-          settings: accountSettingsParse({ notificationChannelsV1: [{ v: 1, id: 'expo', kind: 'expo_push', enabled: true,
+          settings: parseSettingsEverySessionNotifies({ notificationChannelsV1: [{ v: 1, id: 'expo', kind: 'expo_push', enabled: true,
             topics: { ready: false, permissionRequest: false, userActionRequest: false, connectedServiceQuotaRecovered: true },
             readyIncludeMessageText: false }] }),
           expoPushSender: { sendToAllDevicesAsync }, event, dedupeWindowMs: 0,
@@ -1548,7 +1548,7 @@ describe('ConnectedServiceQuotasCoordinator', () => {
       credentials: { token: 'happy-token', encryption: { type: 'legacy', secret: new Uint8Array(32).fill(9) } },
       quotaFetchers: [{ serviceId: 'openai-codex', consumeRecoveryCredit, fetch: vi.fn(async () => null) }],
       onAutomaticQuotaResetConsumed: async (event) => dispatchConnectedServiceAutomaticQuotaResetNotificationAsync({
-        settings: accountSettingsParse({ notificationChannelsV1: [{ v: 1, id: 'expo', kind: 'expo_push', enabled: true,
+        settings: parseSettingsEverySessionNotifies({ notificationChannelsV1: [{ v: 1, id: 'expo', kind: 'expo_push', enabled: true,
           topics: { ready: false, permissionRequest: false, userActionRequest: false, connectedServiceQuotaRecovered: true },
           readyIncludeMessageText: false }] }),
         expoPushSender: { sendToAllDevicesAsync }, event, dedupeWindowMs: 0,

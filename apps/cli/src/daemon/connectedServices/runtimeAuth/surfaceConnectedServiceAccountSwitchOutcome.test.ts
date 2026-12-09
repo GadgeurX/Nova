@@ -1,6 +1,6 @@
+import { parseSettingsEverySessionNotifies } from '../../../settings/notifications/everySessionNotifies.testkit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import axios from 'axios';
-import { accountSettingsParse } from '@happier-dev/protocol';
 
 import { createEnvKeyScope } from '@/testkit/env/envScope';
 import { ConnectedServiceAuthGroupRuntimeQuotaSnapshotStore } from '../accountGroups/quotas/ConnectedServiceAuthGroupRuntimeQuotaSnapshotStore';
@@ -8,7 +8,7 @@ import { ConnectedServiceAuthGroupRuntimeQuotaSnapshotStore } from '../accountGr
 type SendToAllDevicesAsync = (title: string, body: string, data: Record<string, unknown>) => Promise<void>;
 
 function buildActiveSettings() {
-  return accountSettingsParse({
+  return parseSettingsEverySessionNotifies({
     notificationChannelsV1: [{
       v: 1,
       id: 'expo',

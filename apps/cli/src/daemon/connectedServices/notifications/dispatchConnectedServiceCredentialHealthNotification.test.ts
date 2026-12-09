@@ -1,5 +1,5 @@
+import { parseSettingsEverySessionNotifies } from '../../../settings/notifications/everySessionNotifies.testkit';
 import { describe, expect, it, vi } from 'vitest';
-import { accountSettingsParse } from '@happier-dev/protocol';
 
 import { dispatchConnectedServiceCredentialHealthNotificationAsync } from './dispatchConnectedServiceCredentialHealthNotification';
 
@@ -34,7 +34,7 @@ describe('dispatchConnectedServiceCredentialHealthNotificationAsync', () => {
 
     try {
       await dispatchConnectedServiceCredentialHealthNotificationAsync({
-        settings: accountSettingsParse({
+        settings: parseSettingsEverySessionNotifies({
           notificationChannelsV1: [
             {
               v: 1,

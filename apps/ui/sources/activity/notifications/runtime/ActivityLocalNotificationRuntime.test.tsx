@@ -73,6 +73,8 @@ describe('ActivityLocalNotificationRuntime', () => {
     beforeEach(() => {
         invokeTauri.mockReset().mockResolvedValue(false);
         storage.setState(initialState, true);
+        // Nova fork: these upstream cases use ordinary sessions, so every session notifies here.
+        storage.setState({ settings: { ...initialState.settings, notificationsSettingsV1: { ...initialState.settings.notificationsSettingsV1, novaOnly: false } } });
         const profile = profiles.upsertServerProfile({ serverUrl: 'https://stack.example.test', name: 'Test' });
         profiles.setActiveServerId(profile.id, { scope: 'device' });
         storage.setState({ profileScope: { serverId: profile.id, accountId: 'account-1' } });
@@ -455,5 +457,30 @@ describe('ActivityLocalNotificationRuntime', () => {
         await act(async () => {
             tree.unmount();
         });
+    });
+    it('with "seulement Nova" (default), only the Nova conversation and permission requests notify', async () => {
+        storage.setState({ settings: initialState.settings });
+        const base = createSessionFixture();
+        storage.getState().applySessions([
+            { ...base, id: 'enfant', metadata: { ...base.metadata!, tag: 'nova', summary: { text: 'Délégation', updatedAt: 1 } } },
+            { ...base, id: 'nova', metadata: { ...base.metadata!, tag: 'nova-coordinateur', summary: { text: 'Nova du 9 décembre', updatedAt: 1 } } },
+        ]);
+        const { ActivityLocalNotificationRuntime } = await import('./ActivityLocalNotificationRuntime');
+        const { notifyActivityReady, notifyActivityAgentRequest } = await import('./activityLocalNotificationBus');
+        const { tree } = await renderScreen(<ActivityLocalNotificationRuntime />);
+
+        const message = { kind: 'agent-text', id: 'm1', createdAt: 1, text: 'Fini.' } as any;
+        // One event at a time: the Expo module mock loads on the first send.
+        await act(async () => { notifyActivityReady('nova', [message]); });
+        await vi.waitFor(() => expect(sendExpoLocalNotification).toHaveBeenCalledTimes(1));
+        await act(async () => { notifyActivityReady('enfant', [message]); });
+        await act(async () => {
+            notifyActivityAgentRequest({ sessionId: 'enfant', requestId: 'p1', requestKind: 'permission', toolName: 'Bash' } as any);
+        });
+        await vi.waitFor(() => expect(sendExpoLocalNotification).toHaveBeenCalledTimes(2));
+        const sessions = sendExpoLocalNotification.mock.calls.map((call) => (call as unknown as [{ content: { data: { sessionId: string } } }])[0].content.data.sessionId);
+        expect(sessions.sort()).toEqual(['enfant', 'nova']);
+        expect(sendExpoLocalNotification).toHaveBeenCalledTimes(2);
+        await act(async () => { tree.unmount(); });
     });
 });

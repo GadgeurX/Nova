@@ -1,6 +1,8 @@
 import {
   resolveNotificationChannelsV1FromAccountSettings,
+  shouldNotifySessionUnderNovaOnly,
   type AccountSettings,
+  type NovaFilteredNotificationKind,
 } from '@happier-dev/protocol';
 
 import { logger } from '@/ui/logger';
@@ -139,16 +141,31 @@ function recordDeliveredNotificationForDedupe(input: Readonly<{
   pruneNotificationDedupeEntries(input);
 }
 
+function novaFilterKind(topic: ActivityNotificationEvent['topic']): NovaFilteredNotificationKind {
+  if (topic === 'ready' || topic === 'permission_request' || topic === 'user_action_request') return topic;
+  return 'other';
+}
+
 export async function dispatchActivityNotificationAsync(params: Readonly<{
   settings: AccountSettings | null | undefined;
   settingsSecretsReadKeys?: ReadonlyArray<Uint8Array | null | undefined>;
   event: ActivityNotificationEvent;
+  /** Metadata of the session the event is about: "Notifications : seulement Nova" reads its tag. */
+  sessionMetadata?: unknown;
   expoPushSender?: ExpoPushActivityNotificationSender | null;
   nowMs?: () => number;
   dedupeWindowMs?: number;
   dedupeMaxEntries?: number;
 }>): Promise<Readonly<{ attemptedChannels: number; deliveredChannels: number; suppressedChannels: number }>> {
   const channels = resolveNotificationChannelsV1FromAccountSettings(params.settings ?? null);
+  if (!shouldNotifySessionUnderNovaOnly({
+    settings: params.settings,
+    kind: novaFilterKind(params.event.topic),
+    sessionMetadata: params.sessionMetadata,
+  })) {
+    logger.debug(`[activityNotifications] ${params.event.topic} of session ${params.event.sessionId} not sent: Notifications seulement Nova`);
+    return { attemptedChannels: 0, deliveredChannels: 0, suppressedChannels: 0 };
+  }
   const nowMs = (params.nowMs ?? (() => Date.now()))();
   const dedupeWindowMs = params.dedupeWindowMs ?? DEFAULT_NOTIFICATION_DEDUPE_WINDOW_MS;
   const dedupeMaxEntries = normalizeDedupeMaxEntries(params.dedupeMaxEntries);

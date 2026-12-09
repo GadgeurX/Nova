@@ -867,6 +867,11 @@ export {
 } from './nova/novaConversation.js';
 
 export {
+  shouldNotifySessionUnderNovaOnly,
+  type NovaFilteredNotificationKind,
+} from './nova/novaNotificationFilter.js';
+
+export {
   CODEX_BACKEND_MODES,
   normalizeCodexBackendMode,
   type CodexBackendMode,

@@ -162,6 +162,14 @@ haute (`nova/unread/markNovaConversationHeard.ts`).
   sinon la première phrase utile sans Markdown, coupée vers 100 caractères
   (`packages/protocol/src/text/spokenSummary.ts`, partagé avec la voix). Le changement côté CLI ne
   prend effet qu'une fois le CLI du PC recompilé (voir plus bas).
+- « Notifications : seulement Nova » (`notificationsSettingsV1.novaOnly`, réglage du compte, absent =
+  activé) : seule la conversation Nova notifie ; une autre session ne notifie que ses demandes de
+  permission. Une seule règle, `packages/protocol/src/nova/novaNotificationFilter.ts`, appliquée par
+  le dispatcher des push du CLI (`dispatchActivityNotification.ts`, avec les métadonnées de la
+  session) et par les notifications locales de l'app (`ActivityLocalNotificationRuntime.tsx`).
+  Laissés passer : `happier notify` (envoi explicite) et une fin de tour envoyée avant le chargement
+  des réglages du compte au démarrage du CLI. Les notifications des services connectés (quota,
+  changement de compte) d'une autre session sont filtrées.
 - Pas de regroupement par conversation (`thread-id`) : le service de push d'Expo ne transmet pas ce
   champ. Il faudrait une extension de notification iOS (Notification Service Extension) qui le pose
   à partir de `data.sessionId`.

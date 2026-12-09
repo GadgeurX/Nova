@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { Platform } from 'react-native';
+import { shouldNotifySessionUnderNovaOnly } from '@happier-dev/protocol';
 
 import { storage, useLocalSetting } from '@/sync/domains/state/storage';
 import { getActiveViewingSessionId } from '@/sync/domains/session/activeViewingSession';
@@ -131,6 +132,16 @@ export function ActivityLocalNotificationRuntime(): React.ReactElement | null {
                 return;
             }
 
+            const state = storage.getState();
+            const session = state.sessions[event.sessionId];
+            if (!shouldNotifySessionUnderNovaOnly({
+                settings: state.settings,
+                kind: event.kind === 'ready' ? 'ready' : event.requestKind === 'permission' ? 'permission_request' : 'user_action_request',
+                sessionMetadata: session?.metadata ?? null,
+            })) {
+                return;
+            }
+
             if (shouldSuppressSameSessionNotification(event)) {
                 return;
             }
@@ -140,7 +151,6 @@ export function ActivityLocalNotificationRuntime(): React.ReactElement | null {
                 return;
             }
 
-            const session = storage.getState().sessions[event.sessionId];
             const notification = buildActivityLocalNotificationContent({
                 event,
                 session,

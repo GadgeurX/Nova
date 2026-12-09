@@ -3739,6 +3739,8 @@ export const ca: TranslationStructure = {
     settingsNotifications: {
         mutePhoneWhenComputerFocusedTitle: "Silencia el telèfon mentre fas servir l’ordinador",
         mutePhoneWhenComputerFocusedSubtitle: "Silencia els avisos A punt i les sol·licituds mentre alguna finestra de Happier a l’ordinador té el focus. Es reprenen quan cap finestra de l’ordinador té el focus.",
+        novaOnlyTitle: "Notificacions: només Nova",
+        novaOnlySubtitle: "Només la conversa de Nova t'avisa. Les altres sessions només avisen de les sol·licituds de permís: la resta t'arriba a través de Nova.",
         badges: {
             title: 'Insígnies en aquest dispositiu',
             footer: 'Tria quina activitat contribueix a la insígnia de la icona de l’app en aquest dispositiu.',

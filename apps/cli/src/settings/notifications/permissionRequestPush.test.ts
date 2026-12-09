@@ -1,6 +1,6 @@
+import { parseSettingsEverySessionNotifies } from './everySessionNotifies.testkit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { accountSettingsParse } from '@happier-dev/protocol';
 import { logger } from '@/ui/logger';
 import {
   resetActiveAccountSettingsSnapshotForTests,
@@ -19,7 +19,7 @@ beforeEach(() => {
 describe('sendPermissionRequestPushNotificationAsync', () => {
   it('does not send when permissionRequest pushes are disabled', async () => {
     const sendToAllDevicesAsync = vi.fn(async () => {});
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationsSettingsV1: { v: 1, pushEnabled: true, ready: true, permissionRequest: false },
     });
 
@@ -38,7 +38,7 @@ describe('sendPermissionRequestPushNotificationAsync', () => {
 
   it('sends when enabled', async () => {
     const sendToAllDevicesAsync = vi.fn(async () => {});
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationsSettingsV1: { v: 1, pushEnabled: true, ready: true, permissionRequest: true },
     });
 
@@ -62,7 +62,7 @@ describe('sendPermissionRequestPushNotificationAsync', () => {
 
   it('notifies for an actual safe-yolo permission request instead of predicting Auto approval', async () => {
     const sendToAllDevicesAsync = vi.fn(async () => {});
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationsSettingsV1: { v: 1, pushEnabled: true, ready: true, permissionRequest: true },
     });
     setActiveAccountSettingsSnapshot({
@@ -85,7 +85,7 @@ describe('sendPermissionRequestPushNotificationAsync', () => {
   });
 
   it('does not throw when push sender throws', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationsSettingsV1: { v: 1, pushEnabled: true, ready: true, permissionRequest: true },
     });
 
@@ -105,7 +105,7 @@ describe('sendPermissionRequestPushNotificationAsync', () => {
   });
 
   it('redacts non-Axios push errors before logging', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationsSettingsV1: { v: 1, pushEnabled: true, ready: true, permissionRequest: true },
     });
     const debugSpy = vi.spyOn(logger, 'debug').mockImplementation(() => {});

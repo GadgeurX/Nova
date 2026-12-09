@@ -529,6 +529,16 @@ export const NotificationsSettingsView = React.memo(function NotificationsSettin
                     showChevron={false}
                 />
                 <Item
+                    testID="settings-notifications-nova-only"
+                    title={t('settingsNotifications.novaOnlyTitle')}
+                    subtitle={t('settingsNotifications.novaOnlySubtitle')}
+                    rightElement={<Switch
+                        value={notifications.novaOnly !== false}
+                        onValueChange={(value) => setNotifications({ novaOnly: Boolean(value) })}
+                    />}
+                    showChevron={false}
+                />
+                <Item
                     testID="settings-notifications-push-troubleshoot"
                     title={t('settingsNotifications.push.troubleshootTitle')}
                     subtitle={t('settingsNotifications.push.troubleshootSubtitle')}

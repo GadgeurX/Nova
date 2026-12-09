@@ -3653,6 +3653,8 @@ export const de: TranslationStructure = {
     settingsNotifications: {
         mutePhoneWhenComputerFocusedTitle: "Handy stummschalten, wenn ein Computer fokussiert ist",
         mutePhoneWhenComputerFocusedSubtitle: "Ready- und Anfrage-Pushs stummschalten, solange ein Happier-Fenster auf einem Computer fokussiert ist. Sie werden wieder zugestellt, wenn kein Computer-Fenster fokussiert ist.",
+        novaOnlyTitle: "Benachrichtigungen: nur Nova",
+        novaOnlySubtitle: "Nur das Nova-Gespräch benachrichtigt dich. Andere Sitzungen melden nur Berechtigungsanfragen: Der Rest erreicht dich über Nova.",
         badges: {
             title: 'Badges',
             footer: 'Steuert Badge-Zahlen und Desktop-Anzeigen.',

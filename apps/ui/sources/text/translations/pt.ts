@@ -4051,6 +4051,8 @@ export const pt: TranslationStructure = {
   settingsNotifications: {
         mutePhoneWhenComputerFocusedTitle: "Silenciar o telefone ao usar o computador",
         mutePhoneWhenComputerFocusedSubtitle: "Silencia as notificações de pronto e as solicitações enquanto alguma janela do Happier num computador estiver em foco. As notificações são retomadas quando nenhuma janela num computador estiver em foco.",
+        novaOnlyTitle: "Notificações: só Nova",
+        novaOnlySubtitle: "Só a conversa da Nova te notifica. As outras sessões só notificam pedidos de permissão: o resto chega-te pela Nova.",
     badges: {
       title: 'Badges neste dispositivo',
       footer: 'Escolha quais atividades contribuem para o badge do ícone do app neste dispositivo.',

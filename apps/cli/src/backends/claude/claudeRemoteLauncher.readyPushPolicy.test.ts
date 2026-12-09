@@ -1,6 +1,6 @@
+import { parseSettingsEverySessionNotifies } from '../../settings/notifications/everySessionNotifies.testkit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { accountSettingsParse } from '@happier-dev/protocol';
 import { createTurnAssistantPreviewTracker } from '@/agent/runtime/turnAssistantPreviewTracker';
 import { shouldSendReadyPushNotification } from '@/settings/notifications/notificationsPolicy';
 import { setActiveAccountSettingsSnapshot } from '@/settings/accountSettings/activeAccountSettingsSnapshot';
@@ -11,7 +11,7 @@ describe('createClaudeRemoteReadyHandler', () => {
   afterEach(() => {
     setActiveAccountSettingsSnapshot({
       source: 'none',
-      settings: accountSettingsParse({}),
+      settings: parseSettingsEverySessionNotifies({}),
       settingsVersion: 0,
       loadedAtMs: 0,
       settingsSecretsReadKeys: [],
@@ -20,7 +20,7 @@ describe('createClaudeRemoteReadyHandler', () => {
   });
 
   it('sends ready event but suppresses push when account settings disables ready pushes', () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationsSettingsV1: { v: 1, pushEnabled: true, ready: false, permissionRequest: true },
     });
 
@@ -44,7 +44,7 @@ describe('createClaudeRemoteReadyHandler', () => {
   });
 
   it('sends push when idle and ready pushes are enabled', () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationsSettingsV1: { v: 1, pushEnabled: true, ready: true, permissionRequest: true },
     });
 
@@ -182,7 +182,7 @@ describe('createClaudeRemoteReadyHandler', () => {
   });
 
   it('uses explicit Claude session notification settings as the ready fallback when no active snapshot exists', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -207,7 +207,7 @@ describe('createClaudeRemoteReadyHandler', () => {
 
     setActiveAccountSettingsSnapshot({
       source: 'none',
-      settings: accountSettingsParse({}),
+      settings: parseSettingsEverySessionNotifies({}),
       settingsVersion: 0,
       loadedAtMs: 0,
       settingsSecretsReadKeys: [],

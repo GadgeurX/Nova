@@ -3653,6 +3653,8 @@ export const fr: TranslationStructure = {
     settingsNotifications: {
         mutePhoneWhenComputerFocusedTitle: "Couper les alertes du téléphone sur ordinateur",
         mutePhoneWhenComputerFocusedSubtitle: "Couper les notifications Prêt et demandes quand au moins une fenêtre Happier sur ordinateur a le focus. Elles reprennent uniquement quand aucune fenêtre Happier sur ordinateur n’a le focus.",
+        novaOnlyTitle: "Notifications : seulement Nova",
+        novaOnlySubtitle: "Seule la conversation Nova vous notifie. Les autres sessions ne notifient que leurs demandes de permission : le reste vous parvient par Nova.",
         badges: {
             title: 'Badges',
             footer: 'Contrôle les compteurs de badges et les indicateurs desktop.',
