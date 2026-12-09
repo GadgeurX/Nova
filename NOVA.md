@@ -331,6 +331,8 @@ Installé sur DESKTOP-RNU4KGO le 29/11/2026 (0.2.22-nova.2 depuis 19 h 44, qui c
 - `bin\happier.exe` est un lien physique vers le nouvel exécutable ; l'officiel est gardé en `bin\happier.exe.0.2.22.bak` (et reste dans `versions\0.2.22`)
 - variable utilisateur `HAPPIER_CLI_UPDATE_CHECK=0` (coupe la vérification et l'avis de mise à jour). Le CLI n'installe jamais de mise à jour seul : seul `happier self update` ou le bouton de mise à jour de l'app le font. Ne pas les utiliser sur le PC tant que le fork n'est pas fusionné avec l'officiel. Le script du service est régénéré par `service start`, on n'y ajoute donc rien.
 
+Le 09/12/2026 à 20 h 36, `versions\0.2.22-nova.3` reçoit la compilation du Mac qui porte le réglage « Notifications : seulement Nova » (sha256 de `happier.exe` : `e31c396adb6804e6ff91a7cf12f306425e7c43c202484286545a9ca9af6967ab`). Cette installation se fait sur place, et `cli\current` pointe toujours vers `0.2.22-nova.3`. L'ancienne compilation du PC (`26f75c7e…`) est gardée en `*.avant-mac-20261209203508`, à côté de `happier.exe` et de `package-dist`. `service stop/start` ne redémarre que le démon : les sessions déjà ouvertes gardent l'ancien code jusqu'à leur relance.
+
 Les versions `-nova.N` comptent dans l'app comme la version stable de base, donc pas de pastille « Mise à jour du CLI requise ».
 
 Retour arrière vers l'officiel 0.2.22 (PowerShell sur le PC) :
