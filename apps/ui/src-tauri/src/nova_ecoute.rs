@@ -13,6 +13,20 @@ use serde_json::Value;
 /// Événement global : l'état de l'écoute a changé (`nova-ecoute-etat`, charge = l'état JSON).
 pub const ETAT_EVENT: &str = "nova-ecoute-etat";
 
+/// Événement vers la vue web : le jeton du cerveau est lisible (sans charge : la vue le demande
+/// par `nova_cerveau_jeton`).
+#[cfg_attr(not(nova_app), allow(dead_code))]
+pub const JETON_EVENT: &str = "nova-cerveau-jeton-disponible";
+
+/// Jeton du cerveau dans une ligne `{"type":"jeton","jeton"}` du binaire ; None sinon.
+#[cfg_attr(not(nova_app), allow(dead_code))]
+pub fn lire_jeton(ligne: &Value) -> Option<String> {
+    if ligne.get("type").and_then(Value::as_str) != Some("jeton") {
+        return None;
+    }
+    ligne.get("jeton").and_then(Value::as_str).map(str::trim).filter(|j| !j.is_empty()).map(str::to_string)
+}
+
 /// Événement vers la vue web : une phrase de l'écoute part à Nova (`{id, texte}`).
 #[cfg_attr(not(nova_app), allow(dead_code))]
 pub const PARLER_EVENT: &str = "nova-ecoute-parler";
@@ -75,7 +89,7 @@ pub fn ecoute_active(etat: &Value) -> bool {
 
 #[cfg(nova_app)]
 mod native {
-    use super::{Parler, SignalVueWeb, ETAT_EVENT, PARLER_EVENT};
+    use super::{Parler, SignalVueWeb, ETAT_EVENT, JETON_EVENT, PARLER_EVENT};
     use serde_json::{json, Value};
     use std::ffi::{c_char, CStr};
     use std::io::{BufRead, BufReader, Write};
@@ -97,6 +111,9 @@ mod native {
         etat: Value,
         dictee: bool,
         nova_parle: bool,
+        /// Jeton du cerveau lu par le binaire dans le trousseau (seul autorisé à le lire). Gardé
+        /// en mémoire pour l'écran « Écoute ambiante », jamais écrit ni journalisé.
+        jeton: Option<String>,
     }
 
     #[derive(Default, Clone)]
@@ -153,6 +170,10 @@ mod native {
 
         pub fn activer(&self, active: bool) {
             self.envoyer(json!({ "cmd": "activer", "valeur": active }));
+        }
+
+        pub fn jeton(&self) -> Option<String> {
+            self.0.lock().ok().and_then(|i| i.jeton.clone())
         }
 
         pub fn relire_reglages(&self) {
@@ -280,6 +301,13 @@ mod native {
                     ecoute.recevoir_etat(app, valeur);
                     continue;
                 }
+                if let Some(jeton) = super::lire_jeton(&valeur) {
+                    let nouveau = ecoute.0.lock().map(|mut i| i.jeton.replace(jeton.clone()) != Some(jeton)).unwrap_or(false);
+                    if nouveau {
+                        let _ = app.emit(JETON_EVENT, ());
+                    }
+                    continue;
+                }
                 if let Some(Parler { id, texte }) = super::lire_adressage(&valeur) {
                     let _ = app.emit(PARLER_EVENT, json!({ "id": id, "texte": texte }));
                 }
@@ -377,6 +405,20 @@ pub fn nova_ecoute_activer(app: tauri::AppHandle, active: bool) {
     let _ = (app, active);
 }
 
+/// Le jeton du cerveau pour l'écran « Écoute ambiante » ; None tant que l'écoute ne l'a pas lu.
+#[tauri::command]
+pub fn nova_cerveau_jeton(app: tauri::AppHandle) -> Option<String> {
+    #[cfg(nova_app)]
+    {
+        use tauri::Manager;
+        if let Some(ecoute) = app.try_state::<Ecoute>() {
+            return ecoute.jeton();
+        }
+    }
+    let _ = app;
+    None
+}
+
 /// L'écran vient de changer un réglage sur le PC : l'écoute le relit sans attendre.
 #[tauri::command]
 pub fn nova_ecoute_relire_reglages(app: tauri::AppHandle) {
@@ -444,6 +486,13 @@ mod tests {
         assert_eq!(lire_adressage(&json!({"type": "etat", "ecoute": true})), None);
         assert_eq!(lire_adressage(&json!({"type": "adressage", "action": "rien", "id": "x", "texte": "y"})), None);
         assert_eq!(lire_adressage(&json!({"type": "adressage", "action": "parler", "id": "x"})), None);
+    }
+
+    #[test]
+    fn le_jeton_du_binaire_se_lit_et_rien_d_autre() {
+        assert_eq!(lire_jeton(&json!({"type": "jeton", "jeton": " abc "})), Some("abc".to_string()));
+        assert_eq!(lire_jeton(&json!({"type": "jeton", "jeton": ""})), None);
+        assert_eq!(lire_jeton(&json!({"type": "etat", "jeton": "abc"})), None);
     }
 
     #[test]

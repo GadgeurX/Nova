@@ -112,6 +112,9 @@ actor Moteur {
         }
         erreur = nil
         if let jeton = jetonLu {
+            // Seul ce binaire peut lire l'élément du trousseau : l'app le reçoit par stdout (jamais
+            // par le journal) pour que l'écran « Écoute ambiante » parle au PC sans saisie.
+            if case .service = mode { emettre(["type": "jeton", "jeton": jeton]) }
             let cerveau = Cerveau(jeton: jeton)
             self.cerveau = cerveau
             do {

@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { EmptyState } from '@/components/ui/empty/EmptyState';
 import { Icon } from '@/components/ui/icons/Icon';
 import { SegmentedTabBar, type SegmentedTab } from '@/components/ui/navigation/SegmentedTabBar';
-import { useNovaCerveauJeton } from '@/nova/adressage/novaCerveauJeton';
+import { useNovaCerveauJeton, useNovaCerveauJetonCharge } from '@/nova/adressage/novaCerveauJeton';
 import { useNovaAppPrefs } from '@/nova/novaAppPrefs';
 import { t } from '@/text';
 import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
@@ -20,10 +20,11 @@ type Onglet = 'passages' | 'decisions' | 'reglages';
 /** « Écoute ambiante »: what the Mac heard, the decisions drawn from it, and how it listens. */
 export default function NovaEcouteScreen() {
   const jeton = useNovaCerveauJeton();
+  const jetonCharge = useNovaCerveauJetonCharge();
   const { artefactsUrl } = useNovaAppPrefs();
   const [onglet, setOnglet] = React.useState<Onglet>('passages');
 
-  if (!isNovaVoiceBuild()) return null;
+  if (!isNovaVoiceBuild() || !jetonCharge) return null;
   if (!jeton) {
     return <EmptyState icon={<Icon name="microphone" size={28} />} title={t('nova.ecoute.tokenNeeded')} />;
   }

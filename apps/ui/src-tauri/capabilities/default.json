@@ -31,6 +31,7 @@
     "allow-nova-ecoute-signal",
     "allow-nova-ecoute-activer",
     "allow-nova-ecoute-relire-reglages",
+    "allow-nova-cerveau-jeton",
     "allow-desktop-fetch-update",
     "allow-desktop-download-update",
     "allow-desktop-install-update",
