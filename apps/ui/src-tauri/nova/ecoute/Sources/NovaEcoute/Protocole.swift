@@ -1,4 +1,5 @@
 import Foundation
+import NovaEcouteCore
 
 /// Dialogue avec la partie Rust de l'app : JSON lignes, commandes sur stdin, états sur stdout.
 /// Le journal part sur stderr et ne contient jamais le texte transcrit.
@@ -24,7 +25,7 @@ func journal(_ message: String) {
 }
 
 enum Commande {
-    case contexte(ssid: String?, reunion: String?)
+    case contexte(ssid: String?, reunion: String?, agenda: Evenement.Agenda?)
     case basculer
     case activer(Bool)
     case dictee(Bool)
@@ -39,7 +40,12 @@ enum Commande {
               let objet = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let cmd = objet["cmd"] as? String else { return nil }
         switch cmd {
-        case "contexte": return .contexte(ssid: objet["ssid"] as? String, reunion: objet["reunion"] as? String)
+        case "contexte":
+            let agenda = (objet["agenda_en_cours"] as? [String: Any]).flatMap { a -> Evenement.Agenda? in
+                guard let titre = a["titre"] as? String, let debut = a["debut"] as? String, let fin = a["fin"] as? String else { return nil }
+                return Evenement.Agenda(titre: titre, debut: debut, fin: fin)
+            }
+            return .contexte(ssid: objet["ssid"] as? String, reunion: objet["reunion"] as? String, agenda: agenda)
         case "basculer": return .basculer
         case "activer": return .activer(objet["valeur"] as? Bool ?? false)
         case "dictee": return .dictee(objet["active"] as? Bool ?? false)

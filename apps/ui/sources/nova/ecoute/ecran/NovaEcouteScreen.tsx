@@ -13,6 +13,7 @@ import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 import { NovaDecisionsVue } from './NovaDecisionsVue';
 import { NovaEcouteEtatDirect } from './NovaEcouteEtatDirect';
 import { NovaEcouteReglagesVue } from './NovaEcouteReglagesVue';
+import { NovaFinReunion } from './NovaFinReunion';
 import { NovaPassagesVue } from './NovaPassagesVue';
 
 type Onglet = 'passages' | 'decisions' | 'reglages';
@@ -37,6 +38,7 @@ export default function NovaEcouteScreen() {
   const entete = (
     <View>
       <NovaEcouteEtatDirect />
+      <NovaFinReunion artefactsUrl={artefactsUrl} jeton={jeton} />
       <View style={styles.onglets}>
         <SegmentedTabBar tabs={onglets} activeTabId={onglet} onSelectTab={setOnglet} />
       </View>

@@ -16,6 +16,7 @@ vi.mock('@/sync/domains/state/storage', async () => {
   });
 });
 
+import { readMountedSessionRealtimeTranscriptConsumerSessionIds } from '@/sync/runtime/sessionRealtimeTranscriptConsumers';
 import {
   markNovaReplyReadByTurn,
   releaseNovaReplyReadByTurn,
@@ -151,6 +152,14 @@ describe('novaSessionAnnouncer', () => {
     await flush();
     await flush();
     expect(spoken).toEqual([]);
+  });
+
+  it('keeps the conversation live while it watches, even when it is not on screen', () => {
+    setMessages([]);
+    listen();
+    expect(readMountedSessionRealtimeTranscriptConsumerSessionIds()).toContain('nova');
+    stopNovaSessionAnnouncer();
+    expect(readMountedSessionRealtimeTranscriptConsumerSessionIds()).not.toContain('nova');
   });
 
   it('stops reading once stopped', async () => {

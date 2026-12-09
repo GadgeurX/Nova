@@ -164,6 +164,7 @@ mod native {
                 "cmd": "contexte",
                 "ssid": ctx.get("ssid"),
                 "reunion": ctx.get("reunion"),
+                "agenda_en_cours": ctx.get("agenda_en_cours"),
             }));
         }
 

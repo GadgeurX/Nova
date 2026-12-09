@@ -424,4 +424,31 @@ final class ResolutionCalendrierTests: XCTestCase {
         XCTAssertEqual(resoudreCalendrier(calendriers, demande: "Anniversaires", repli: repliEvenements), .introuvable)
         XCTAssertEqual(resoudreCalendrier(calendriers, demande: "Vacances", repli: repliEvenements), .introuvable)
     }
+
+    func testMarqueurDeFinDAppel() throws {
+        let instant = Date(timeIntervalSince1970: 1_796_830_000.25)
+        let marqueur = MarqueurFinAppel(appli: "Teams", instant: instant, appareil: "macbook-air")
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(marqueur)) as? [String: Any]
+        XCTAssertEqual(json?["source"] as? String, "systeme")
+        XCTAssertEqual(json?["source_id"] as? String, "fin-appel-1796830000250")
+        XCTAssertEqual(json?["debut"] as? String, dateISO(instant))
+        XCTAssertEqual(json?["texte"] as? String, "")
+        XCTAssertEqual((json?["meta"] as? [String: Any])?["fin_appel"] as? Bool, true)
+        XCTAssertEqual((json?["meta"] as? [String: Any])?["appli_appel"] as? String, "Teams")
+        XCTAssertEqual((json?["indices"] as? [String: Any])?["appareil"] as? String, "macbook-air")
+    }
+
+    func testAgendaSurLesIndicesSeulementSIlYEnAUn() throws {
+        let scene = Evenement.SceneJSON(valeur: "reunion", confiance: 0.9)
+        var indices = Evenement.Indices(scene: scene, appli_appel: nil, reunion_calendrier: nil, sons: [:], wifi: nil, appareil: "mac")
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(indices)) as? [String: Any]
+        XCTAssertNil(json?["agenda"])
+        indices.agenda = .init(titre: "Daily Agence", debut: "2026-12-10T08:30:00.000Z", fin: "2026-12-10T08:45:00.000Z")
+        json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(indices)) as? [String: Any]
+        XCTAssertEqual(json?["agenda"] as? [String: String], ["titre": "Daily Agence", "debut": "2026-12-10T08:30:00.000Z", "fin": "2026-12-10T08:45:00.000Z"])
+        XCTAssertNil(json?["lieu"])
+        indices.lieu = "bureau Wassa"
+        json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(indices)) as? [String: Any]
+        XCTAssertEqual(json?["lieu"] as? String, "bureau Wassa")
+    }
 }

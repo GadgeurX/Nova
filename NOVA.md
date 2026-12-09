@@ -80,8 +80,9 @@ Si la voix Apple échoue, l'erreur est écrite dans `~/Library/Logs/Nova/nova-sp
 (« Apple voice … failed »), sans repli sur une autre voix.
 
 Lecture de la conversation Nova (`voice/nova/novaSessionAnnouncer.ts`, monté par
-`NovaSessionAnnouncerMount` sur Mac) : tant que l'app tourne, la ligne 🔊 de chaque réponse de la
-conversation Nova est lue, que le message ait été tapé, relayé par le Surveillant ou envoyé d'un autre
+`NovaSessionAnnouncerMount` sur Mac) : tant que l'app tourne, le lecteur se déclare consommateur de
+la conversation (`registerSessionRealtimeTranscriptConsumer`, sans quoi une conversation fermée ne
+reçoit pas ses nouveaux messages) et la ligne 🔊 de chaque réponse de la conversation Nova est lue, que le message ait été tapé, relayé par le Surveillant ou envoyé d'un autre
 appareil, pastille et écoute ambiante allumées ou non. Quand la pastille tourne dans cette session,
 la lecture passe par elle (micro en pause). Un tour vocal (pastille, dictée de session, phrase de
 l'écoute ambiante) marque son message et lit lui-même sa réponse ; s'il cesse d'attendre avant la
@@ -222,6 +223,15 @@ suppression d'un passage ou d'un fait), décisions et engagements (`/v1/ecoute/d
 corriger, supprimer) et réglages (`POST /v1/reglages`). Les suppressions partent à la corbeille du PC
 (30 jours). Sur Mac, l'écran reçoit le jeton du trousseau par l'écoute (`nova_cerveau_jeton`) ;
 sur iPhone, il se saisit dans les réglages vocaux de Nova. Les écrans de l'iPhone lisent les mêmes routes ; seul le Mac écoute.
+
+Fin de réunion (le PC clôt la réunion au premier signal fiable, puis la relit et agit seul) : le Mac
+envoie à la fin d'un appel un événement `systeme` sans texte, `meta.fin_appel: true` et
+`meta.appli_appel`, sur le même `indices.appareil` que les segments du micro ; chaque segment pris
+pendant un événement d'agenda en cours (pas « journée entière ») porte `indices.agenda`
+(`titre`, `debut`, `fin`), et `indices.lieu` quand le wifi a un lieu nommé. L'écran a un bouton
+« Fin de réunion » (`POST /cerveau/v1/ecoute/fin-reunion`). Les décisions affichent `dit_par`,
+`certitude` et, pour le statut `en_attente_condition`, « En attente : <condition> » (« Confirmer »
+ne s'y applique pas).
 
 Réglages : tous stockés sur le PC (`GET /cerveau/v1/mac/reglages`), partagés par le Mac et l'iPhone :
 `ecoute_autorisee` (coupe tout, même le geste manuel), `pause_jusqu_a` et `plages` (coupent le seul

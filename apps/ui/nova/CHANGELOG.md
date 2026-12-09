@@ -3,6 +3,25 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.12.0 - 2026-12-09
+
+### Nova reparle, même conversation fermée
+
+- **Correctif de la 0.11.1** : les réponses n'étaient lues que si la conversation Nova était ouverte à
+  l'écran, car l'app ne recevait pas les nouveaux messages d'une conversation cachée. Le lecteur se
+  déclare maintenant consommateur de la conversation Nova tant qu'il tourne.
+
+### Fin de réunion (contrat du cerveau)
+
+- **Fin d'appel** : quand Teams, FaceTime ou le téléphone raccroche, l'écoute envoie un marqueur sans
+  texte (`meta.fin_appel`, même appareil que le micro) ; le PC clôt la réunion à cet instant.
+- **Agenda** : chaque segment pris pendant un événement d'agenda en cours (pas « journée entière »)
+  porte `indices.agenda` (titre, début, fin) ; le PC clôt la réunion à la fin prévue.
+- **Bouton « Fin de réunion »** dans l'écran « Écoute ambiante » : Nova relit la réunion, agit et
+  envoie le récapitulatif.
+- **Décisions** : qui l'a dit, la certitude, et « En attente : … » pour une décision soumise à une
+  condition (remplie par une parole ou un message, pas par « Confirmer »).
+
 ## 0.11.1 - 2026-12-09
 
 ### Nova reparle

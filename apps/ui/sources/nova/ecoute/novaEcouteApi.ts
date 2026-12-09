@@ -140,12 +140,41 @@ export type NovaDecision = Readonly<{
   /** The sentence it was drawn from. */
   citation: string | null;
   passageId: string | null;
-  /** `active`, `incertaine` (shown in the conditional), `faite`, `annulee`, `remplacee`. */
+  /**
+   * `active`, `incertaine` (shown in the conditional), `en_attente_condition` (waits for its
+   * condition, met by a later word or message, not by Confirm), `faite`, `annulee`, `remplacee`.
+   */
   statut: string;
   confirme: boolean;
   echeance: string | null;
   qui: string | null;
+  /** Who said it: « Romain », a name or « Voix N ». */
+  ditPar: string | null;
+  condition: NovaDecisionCondition | null;
+  /** From 0 to 1. */
+  certitude: number | null;
 }>;
+
+export type NovaDecisionCondition = Readonly<{
+  type: 'apres' | 'quand' | 'si' | 'date';
+  texte: string;
+  declencheur: string | null;
+  date: string | null;
+}>;
+
+const TYPES_CONDITION: ReadonlyArray<NovaDecisionCondition['type']> = ['apres', 'quand', 'si', 'date'];
+
+function parseCondition(brut: unknown): NovaDecisionCondition | null {
+  const c = objet(brut);
+  const type = TYPES_CONDITION.find((candidat) => candidat === c.type);
+  const libelle = texte(c.texte);
+  if (!type || !libelle) return null;
+  return { type, texte: libelle, declencheur: texteOuNull(c.declencheur), date: texteOuNull(c.date) };
+}
+
+function certitudeOuNull(valeur: unknown): number | null {
+  return typeof valeur === 'number' && valeur >= 0 && valeur <= 1 ? valeur : null;
+}
 
 export function parseNovaDecision(brut: unknown): NovaDecision | null {
   const d = objet(brut);
@@ -164,6 +193,9 @@ export function parseNovaDecision(brut: unknown): NovaDecision | null {
     confirme: d.confirme === true,
     echeance: texteOuNull(d.echeance),
     qui: texteOuNull(d.qui),
+    ditPar: texteOuNull(d.dit_par),
+    condition: parseCondition(d.condition),
+    certitude: certitudeOuNull(d.certitude),
   };
 }
 
@@ -203,6 +235,16 @@ export async function confirmerNovaDecision(params: Acces & Readonly<{ id: strin
 /** A correction is also a confirmation; the PC keeps the first wording. Removal: `supprimer_fait`. */
 export async function corrigerNovaDecision(params: Acces & Readonly<{ id: string; enonce: string }>): Promise<NovaDecisionResultat> {
   return await ecrireDecision({ ...params, action: 'corriger', body: { enonce: params.enonce } });
+}
+
+export type NovaFinReunionResultat = Readonly<{ kind: 'ok'; closes: number }> | Echec;
+
+/** Romain says the meeting is over: the PC closes it now and reads it back. `closes`: 0 when none was under way. */
+export async function finirNovaReunion(params: Acces): Promise<NovaFinReunionResultat> {
+  const reponse = await appelerCerveau({ ...params, method: 'POST', path: 'v1/ecoute/fin-reunion', body: {} });
+  if (reponse.kind !== 'ok') return reponse;
+  const closes = objet(reponse.body).closes;
+  return { kind: 'ok', closes: Array.isArray(closes) ? closes.length : 0 };
 }
 
 // MARK: - Réglages

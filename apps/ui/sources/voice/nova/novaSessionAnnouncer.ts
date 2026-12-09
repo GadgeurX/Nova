@@ -1,5 +1,6 @@
 import { storage } from '@/sync/domains/state/storage';
 import { readStoredSessionMessages } from '@/sync/domains/messages/readStoredSessionMessages';
+import { registerSessionRealtimeTranscriptConsumer } from '@/sync/runtime/sessionRealtimeTranscriptConsumers';
 import type { Message } from '@/sync/domains/messages/messageTypes';
 import {
   captureSessionTurnBaseline,
@@ -89,6 +90,9 @@ export function startNovaSessionAnnouncer(sessionId: string, speak: Speak, optio
     });
   };
 
+  // The reader consumes the conversation's messages as they come, open on screen or not: without
+  // this, sync delivers only a hidden session's bodyless facts and nothing new is ever seen.
+  const releaseConsumer = registerSessionRealtimeTranscriptConsumer(sessionId);
   const unsubscribe = storage.subscribe(check);
   active = {
     sessionId,
@@ -96,6 +100,7 @@ export function startNovaSessionAnnouncer(sessionId: string, speak: Speak, optio
       abort.abort();
       following?.abort();
       unsubscribe();
+      releaseConsumer();
     },
   };
   novaSpeechDiag(`session reply: watching ${sessionId}`);

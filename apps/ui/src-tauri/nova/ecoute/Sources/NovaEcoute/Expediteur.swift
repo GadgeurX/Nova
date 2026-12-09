@@ -30,6 +30,16 @@ actor Expediteur {
         }
     }
 
+    /// Fin d'un appel : rangée dans la même file, partie dans l'ordre avec les segments.
+    func ajouter(_ marqueur: MarqueurFinAppel) {
+        guard let data = try? encodeur.encode(marqueur), let json = String(data: data, encoding: .utf8) else { return }
+        do {
+            try file.ajouter([(marqueur.source_id, json)])
+        } catch {
+            journal("file d'attente : écriture impossible : \(error.localizedDescription)")
+        }
+    }
+
     var enAttente: Int { file.compte() }
 
     /// Vide la file dans l'ordre. Rend vrai si tout est parti.
