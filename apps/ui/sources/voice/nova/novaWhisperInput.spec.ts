@@ -16,6 +16,7 @@ const prefs: NovaVoicePrefs = {
   silenceMs: 800,
   voiceInterrupt: false,
   speechMode: 'summary',
+  voixNova: 'auto',
 };
 
 /** A fake microphone (the genuine platform boundary): the test drives its levels. */

@@ -43,6 +43,11 @@ export type NovaVoicePrefs = Readonly<{
   agentWakeWord: boolean;
   /** Silence (ms) after the last words before a dictation is sent (Fred's dictation, Mac). */
   speechPauseMs: number;
+  /**
+   * Voice of Nova's spoken replies (voix/novaVoixNova.ts): `auto` (an installed Premium system
+   * voice, else Kokoro), `kokoro` (the TTS of the voice settings) or a system voice identifier.
+   */
+  voixNova: string;
 }>;
 
 export const NOVA_SPEECH_PAUSE_MIN_MS = 1000;
@@ -92,6 +97,7 @@ export function defaultNovaVoicePrefs(
     speechCorrections: '',
     agentWakeWord: novaBuild,
     speechPauseMs: NOVA_SPEECH_PAUSE_DEFAULT_MS,
+    voixNova: 'auto',
   };
 }
 
@@ -115,6 +121,7 @@ export function parseNovaVoicePrefs(raw: unknown, defaults: NovaVoicePrefs = def
     speechCorrections: typeof obj.speechCorrections === 'string' ? obj.speechCorrections : defaults.speechCorrections,
     agentWakeWord: bool('agentWakeWord'),
     speechPauseMs: typeof obj.speechPauseMs === 'number' ? clampNovaSpeechPauseMs(obj.speechPauseMs) : defaults.speechPauseMs,
+    voixNova: typeof obj.voixNova === 'string' && obj.voixNova.trim() ? obj.voixNova.trim() : defaults.voixNova,
   };
 }
 

@@ -16,6 +16,7 @@ import { fireAndForget } from '@/utils/system/fireAndForget';
 import { resolveConfiguredLocalSttProvider, resolveEffectiveLocalSttProvider } from '@/voice/local/localVoiceSettings';
 
 import { clampNovaSilenceMs } from './energyEndpointDetector';
+import { NovaVoixReglage } from './voix/NovaVoixReglage';
 import { isNovaWebMicCaptureSupported } from './novaWebMicCapture';
 import { setNovaAppPrefs, useNovaAppPrefs } from '@/nova/novaAppPrefs';
 import { setNovaCerveauJeton, useNovaCerveauJeton } from '@/nova/adressage/novaCerveauJeton';
@@ -222,6 +223,7 @@ export function NovaVoiceSettingsGroup(props: {
         />
       ))}
     </ItemGroup>
+    <NovaVoixReglage tts={props.tts} />
     </>
   );
 }

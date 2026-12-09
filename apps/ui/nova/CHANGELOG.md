@@ -3,6 +3,17 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.11.0 - 2026-12-09
+
+### Voix de Nova
+
+- **Réglage « Voix de Nova »** (Réglages > Voix > Voix Nova) : Automatique, Kokoro (PC) ou une voix
+  système française installée, Premium en tête, avec un bouton « Écouter un essai ».
+- **Voix Premium par défaut** quand elle est installée (Daniel Premium sur ce Mac), en synthèse
+  Apple sur l'appareil (AVSpeechSynthesizer) ; sinon, ou si la voix choisie disparaît, Kokoro.
+- Mac par le pont natif de l'app ; iPhone par expo-speech (à installer avec la prochaine build iPhone).
+- Inchangé : couper la réponse en parlant, et l'écoute ambiante prévenue que Nova parle (pas d'écho).
+
 ## 0.10.1 - 2026-12-09
 
 - **Écran « Écoute ambiante » sans saisie de jeton sur Mac** : l'écoute, seule autorisée à lire le

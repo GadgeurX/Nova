@@ -66,6 +66,17 @@ Tout est piloté par `EXPO_PUBLIC_NOVA_VOICE_DEFAULTS=1` dans `nova/nova.env`. S
 Pour désactiver une fonction : couper son interrupteur dans Réglages > Voix > Voix Nova. Couper à la
 fois « Texte en direct » et « Mains libres » rend aussi l'enregistreur Whisper d'origine (expo-audio).
 
+Voix de Nova (`voice/nova/voix/`, réglage « Voix de Nova », par appareil) : `Automatique` (défaut)
+prend une voix système française Premium installée, sinon le TTS des réglages (Kokoro sur le PC) ;
+on peut aussi forcer Kokoro ou choisir une voix système (liste des voix françaises installées,
+Premium en tête, bouton d'essai). Une voix choisie puis désinstallée repasse sur Kokoro. Synthèse
+Apple sur l'appareil (AVSpeechSynthesizer) : sur Mac par le pont natif (`nova_voix_liste`,
+`nova_voix_dire`, `nova_voix_arreter`, `src-tauri/nova/speech/NovaVoixBridge.swift`), sur iPhone par
+expo-speech. Une voix Premium se reconnaît à son identifiant (`…premium…`) : macOS déclare par exemple
+Daniel Premium (`com.apple.ttsbundle.siri_Daniel_fr-FR_premium`) en qualité « enhanced ». Le point
+d'entrée est `speakWithLocalTtsProvider` ; l'interruption (arrêt de la lecture) et le signal « Nova
+parle » envoyé à l'écoute ambiante (pas d'écho capté) restent les mêmes.
+
 Protections de la lecture Nova (`voice/nova/novaSpeechQueue.ts`, tous les modes sauf « Comme
 Happier ») : jamais plus de 200 caractères par requête TTS, phrases sans lettre jamais envoyées
 (`|---|` renvoyait un audio vide qui bloquait la lecture), une phrase en échec ou vide est sautée,

@@ -201,6 +201,8 @@ fn build_nova_speech() {
     let sources = [
         manifest_dir.join("../modules/nova-speech/ios/NovaSpeechCore.swift"),
         manifest_dir.join("nova/speech/NovaSpeechBridge.swift"),
+        // Voix de Nova : synthèse Apple (AVSpeechSynthesizer) avec les voix système installées.
+        manifest_dir.join("nova/speech/NovaVoixBridge.swift"),
         // Écoute ambiante : wifi et agenda lus par l'app (les autorisations macOS vont à l'app).
         manifest_dir.join("nova/ecoute/pont/NovaEcoutePont.swift"),
     ];

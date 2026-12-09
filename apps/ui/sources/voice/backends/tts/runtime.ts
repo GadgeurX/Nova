@@ -6,6 +6,7 @@ import { speakOpenAiCompatText } from '@/voice/output/TtsController';
 import { isVoiceLocalTtsConfigured, type VoiceLocalTtsSettings } from '@/sync/domains/settings/voiceLocalTtsSettings';
 import type { VoicePlaybackStopperRegistrar } from '@/voice/runtime/VoicePlaybackController';
 import { resolveKokoroOperationTimeoutMs } from '@/voice/kokoro/config/kokoroConfig';
+import { direAvecVoixSysteme, resoudreVoixNova, voixSystemeDisponible } from '@/voice/nova/voix/novaVoixPlateforme';
 
 /**
  * Speaks text with the configured local-voice TTS provider. Resolves when speech finishes or is
@@ -21,6 +22,18 @@ export async function speakWithLocalTtsProvider(ctx: {
   registerPlaybackStopper: VoicePlaybackStopperRegistrar;
   onSpeaking: () => void;
 }): Promise<void> {
+  // Nova: an Apple system voice (Premium when installed) speaks instead of the configured TTS,
+  // which stays the fallback (Kokoro on the PC). Elsewhere this resolves to null and nothing changes.
+  const voixNova = voixSystemeDisponible() ? await resoudreVoixNova() : null;
+  if (voixNova) {
+    await direAvecVoixSysteme({
+      voix: voixNova,
+      texte: ctx.text,
+      registerPlaybackStopper: ctx.registerPlaybackStopper,
+      onSpeaking: ctx.onSpeaking,
+    });
+    return;
+  }
   if (!isVoiceLocalTtsConfigured(ctx.tts)) return;
   const provider = ctx.tts.provider;
 
