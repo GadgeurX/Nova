@@ -71,7 +71,7 @@ describe('novaEcouteApi', () => {
   });
 
   it('sends each correction to its route, with a strict body', async () => {
-    const fetchImpl = vi.fn(async () => reponse(200, {}));
+    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => reponse(200, {}));
     const appel = (correction: Parameters<typeof corrigerNovaPassage>[0]['correction']) =>
       corrigerNovaPassage({ artefactsUrl: ARTEFACTS, jeton: 'j', correction, fetchImpl });
 
@@ -81,7 +81,7 @@ describe('novaEcouteApi', () => {
     await appel({ type: 'supprimer_passage', passageId: 'e_1' });
     await appel({ type: 'supprimer_fait', faitId: 't_1' });
 
-    expect(fetchImpl.mock.calls.map(([url, init]) => [url, (init as RequestInit).method, (init as RequestInit).body ?? null])).toEqual([
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.method, init?.body ?? null])).toEqual([
       [`${BASE}/v1/ecoute/passages/e_1/texte`, 'POST', '{"texte":"Corrigé"}'],
       [`${BASE}/v1/ecoute/passages/e_1/locuteur`, 'POST', '{"c_etait_moi":false}'],
       [`${BASE}/v1/ecoute/passages/e%2F1/pour-nova`, 'POST', '{}'],
@@ -175,10 +175,10 @@ describe('novaEcouteApi', () => {
 
   it('confirms or corrects a decision and hands back the updated one', async () => {
     const maj = { id: 't_9', type: 'decision', le: '2026-12-08T18:00:00.000Z', enonce: 'Partir à 8 h', enonce_origine: 'Partir à 9 h', statut: 'active', confirme: true };
-    const fetchImpl = vi.fn(async () => reponse(200, maj));
+    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => reponse(200, maj));
     const confirme = await confirmerNovaDecision({ artefactsUrl: ARTEFACTS, jeton: 'j', id: 't_9', fetchImpl });
     const corrige = await corrigerNovaDecision({ artefactsUrl: ARTEFACTS, jeton: 'j', id: 't_9', enonce: 'Partir à 8 h', fetchImpl });
-    expect(fetchImpl.mock.calls.map(([url, init]) => [url, (init as RequestInit).body])).toEqual([
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.body])).toEqual([
       [`${BASE}/v1/ecoute/decisions/t_9/confirmer`, '{}'],
       [`${BASE}/v1/ecoute/decisions/t_9/corriger`, '{"enonce":"Partir à 8 h"}'],
     ]);
