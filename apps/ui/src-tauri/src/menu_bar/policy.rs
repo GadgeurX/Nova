@@ -15,6 +15,8 @@ pub const MENU_BAR_ARG: &str = "--menu-bar";
 pub enum MainWindowDestination {
     Updates,
     Settings,
+    /// Nova: the « Écoute ambiante » screen.
+    NovaEcoute,
     Relay(String),
 }
 
@@ -23,6 +25,7 @@ impl MainWindowDestination {
         match self {
             Self::Updates => "updates".to_string(),
             Self::Settings => "settings".to_string(),
+            Self::NovaEcoute => "nova-ecoute".to_string(),
             Self::Relay(url) => format!("relay:{url}"),
         }
     }
@@ -30,7 +33,7 @@ impl MainWindowDestination {
     pub fn event_payload(&self) -> Value {
         match self {
             Self::Relay(url) => serde_json::json!({ "relayUrl": url }),
-            Self::Updates | Self::Settings => Value::Null,
+            Self::Updates | Self::Settings | Self::NovaEcoute => Value::Null,
         }
     }
 }
@@ -345,6 +348,10 @@ mod tests {
             format!("relay:{url}")
         );
         assert_eq!(MainWindowDestination::Updates.pending_payload(), "updates");
+        assert_eq!(
+            MainWindowDestination::NovaEcoute.pending_payload(),
+            "nova-ecoute"
+        );
         assert_eq!(
             MainWindowDestination::Settings.pending_payload(),
             "settings"

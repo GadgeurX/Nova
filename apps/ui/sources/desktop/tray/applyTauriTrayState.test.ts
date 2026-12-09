@@ -34,6 +34,8 @@ describe('applyTauriTrayState', () => {
 
         invokeTauri.mockResolvedValueOnce('settings');
         await expect(applyTauriTrayState(state)).resolves.toBe('settings');
+        invokeTauri.mockResolvedValueOnce('nova-ecoute');
+        await expect(applyTauriTrayState(state)).resolves.toBe('nova-ecoute');
         invokeTauri.mockResolvedValueOnce('elsewhere');
         await expect(applyTauriTrayState(state)).resolves.toBeNull();
     });

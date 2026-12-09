@@ -151,6 +151,14 @@ mod native {
             self.envoyer(json!({ "cmd": "basculer" }));
         }
 
+        pub fn activer(&self, active: bool) {
+            self.envoyer(json!({ "cmd": "activer", "valeur": active }));
+        }
+
+        pub fn relire_reglages(&self) {
+            self.envoyer(json!({ "cmd": "relire_reglages" }));
+        }
+
         pub fn signal(&self, signal: SignalVueWeb) {
             let (dictee, parle) = {
                 let Ok(mut interne) = self.0.lock() else { return };
@@ -353,6 +361,33 @@ pub fn nova_ecoute_etat(app: tauri::AppHandle) -> Value {
     }
     let _ = app;
     Value::Null
+}
+
+/// L'écran « Écoute ambiante » : écouter maintenant (`true`) ou couper (`false`), comme le menu.
+#[tauri::command]
+pub fn nova_ecoute_activer(app: tauri::AppHandle, active: bool) {
+    #[cfg(nova_app)]
+    {
+        use tauri::Manager;
+        if let Some(ecoute) = app.try_state::<Ecoute>() {
+            ecoute.activer(active);
+        }
+    }
+    #[cfg(not(nova_app))]
+    let _ = (app, active);
+}
+
+/// L'écran vient de changer un réglage sur le PC : l'écoute le relit sans attendre.
+#[tauri::command]
+pub fn nova_ecoute_relire_reglages(app: tauri::AppHandle) {
+    #[cfg(nova_app)]
+    {
+        use tauri::Manager;
+        if let Some(ecoute) = app.try_state::<Ecoute>() {
+            ecoute.relire_reglages();
+        }
+    }
+    let _ = app;
 }
 
 #[tauri::command]

@@ -1,0 +1,147 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  corrigerNovaPassage,
+  ecrireNovaEcouteReglages,
+  lireNovaEcouteReglages,
+  lireNovaPassages,
+  sensibiliteDepuisSeuils,
+  SENSIBILITES,
+} from './novaEcouteApi';
+
+const ARTEFACTS = 'https://nova.example.ts.net/artefacts/';
+const BASE = 'https://nova.example.ts.net/cerveau';
+
+function reponse(status: number, body: unknown = null): Response {
+  return { status, ok: status >= 200 && status < 300, json: async () => body } as Response;
+}
+
+const passageBrut = {
+  id: 'e_1',
+  source_id: 'mac-1',
+  source: 'micro',
+  debut: '2026-12-09T09:00:00.000Z',
+  fin: '2026-12-09T09:00:04.000Z',
+  texte: ' On passe chez Flo ce soir. ',
+  texte_brut: null,
+  corrige: false,
+  locuteur: { grappe: 'g_1', ref: 'S1', nom: 'Romain', est_romain: true, corrige: null },
+  scene: 'vie_courante',
+  modele_stt: 'parakeet-tdt-0.6b-v3',
+  conversation_id: 'c_1',
+  pour_nova: false,
+  adressage: { id: 'a_1', decision: 'rien', retour: null },
+  faits: [
+    { id: 't_1', type: 'evenement_prevu', enonce: 'Passer chez Flo ce soir', statut: 'active' },
+    { id: '', enonce: 'sans id' },
+  ],
+};
+
+describe('novaEcouteApi', () => {
+  it('reads the latest passages with their speaker and facts, and the next page cursor', async () => {
+    const fetchImpl = vi.fn(async () => reponse(200, {
+      passages: [passageBrut, { id: 'e_2', texte: '' }, 'déchet'],
+      suite: '2026-12-09T08:00:00.000Z',
+    }));
+    const resultat = await lireNovaPassages({ artefactsUrl: ARTEFACTS, jeton: 'secret', avant: '2026-12-10T00:00:00.000Z', fetchImpl });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      `${BASE}/v1/ecoute/passages?limite=50&avant=2026-12-10T00%3A00%3A00.000Z`,
+      expect.objectContaining({ method: 'GET', headers: { authorization: 'Bearer secret' } }),
+    );
+    expect(resultat).toEqual({
+      kind: 'ok',
+      suite: '2026-12-09T08:00:00.000Z',
+      passages: [{
+        id: 'e_1',
+        source: 'micro',
+        debut: '2026-12-09T09:00:00.000Z',
+        texte: 'On passe chez Flo ce soir.',
+        texteAvantCorrection: null,
+        corrige: false,
+        locuteur: { nom: 'Romain', ref: 'S1', estRomain: true, corrige: null },
+        scene: 'vie_courante',
+        modeleStt: 'parakeet-tdt-0.6b-v3',
+        pourNova: false,
+        faits: [{ id: 't_1', type: 'evenement_prevu', enonce: 'Passer chez Flo ce soir', statut: 'active' }],
+      }],
+    });
+  });
+
+  it('sends each correction to its route, with a strict body', async () => {
+    const fetchImpl = vi.fn(async () => reponse(200, {}));
+    const appel = (correction: Parameters<typeof corrigerNovaPassage>[0]['correction']) =>
+      corrigerNovaPassage({ artefactsUrl: ARTEFACTS, jeton: 'j', correction, fetchImpl });
+
+    await appel({ type: 'texte', passageId: 'e_1', texte: 'Corrigé' });
+    await appel({ type: 'locuteur', passageId: 'e_1', cEtaitMoi: false });
+    await appel({ type: 'pour_nova', passageId: 'e/1' });
+    await appel({ type: 'supprimer_passage', passageId: 'e_1' });
+    await appel({ type: 'supprimer_fait', faitId: 't_1' });
+
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, (init as RequestInit).method, (init as RequestInit).body ?? null])).toEqual([
+      [`${BASE}/v1/ecoute/passages/e_1/texte`, 'POST', '{"texte":"Corrigé"}'],
+      [`${BASE}/v1/ecoute/passages/e_1/locuteur`, 'POST', '{"c_etait_moi":false}'],
+      [`${BASE}/v1/ecoute/passages/e%2F1/pour-nova`, 'POST', '{}'],
+      [`${BASE}/v1/ecoute/passages/e_1`, 'DELETE', null],
+      [`${BASE}/v1/ecoute/faits/t_1`, 'DELETE', null],
+    ]);
+  });
+
+  it("surfaces the PC's refusal message instead of pretending it worked", async () => {
+    const resultat = await corrigerNovaPassage({
+      artefactsUrl: ARTEFACTS,
+      jeton: 'j',
+      correction: { type: 'locuteur', passageId: 'e_1', cEtaitMoi: true },
+      fetchImpl: async () => reponse(400, { error: 'phrase de test : pas d’empreinte' }),
+    });
+    expect(resultat).toEqual({ kind: 'erreur', status: 400, message: 'phrase de test : pas d’empreinte' });
+    expect(await lireNovaPassages({ artefactsUrl: ARTEFACTS, jeton: 'faux', fetchImpl: async () => reponse(401) }))
+      .toEqual({ kind: 'jeton_refuse' });
+  });
+
+  it('reads the listening settings with safe defaults, and writes only the changed keys', async () => {
+    const lu = await lireNovaEcouteReglages({
+      artefactsUrl: ARTEFACTS,
+      jeton: 'j',
+      fetchImpl: async () => reponse(200, {
+        wifi_ecoute: ['Maison'],
+        pause_jusqu_a: '2026-12-09T12:00:00.000Z',
+        plages: [{ jours: [1, 2], debut: '08:00', fin: '19:30' }, { debut: 'midi' }],
+        modele_batterie: 'parakeet',
+        lieux_exclus: ['Bureau'],
+        conservation_jours: 90,
+        adressage: { seuil_parler: 0.7, seuil_carte: 0.4 },
+        reglages_maj_le: '2026-12-09T09:00:00.000Z',
+      }),
+    });
+    expect(lu).toEqual({
+      kind: 'ok',
+      reglages: {
+        ecoute_autorisee: true,
+        pause_jusqu_a: '2026-12-09T12:00:00.000Z',
+        plages: [{ jours: [1, 2], debut: '08:00', fin: '19:30' }],
+        modele_batterie: 'parakeet',
+        applis_exclues: [],
+        lieux_exclus: ['Bureau'],
+        conservation_jours: 90,
+        wifi_ecoute: ['Maison'],
+        seuil_parler: 0.7,
+        seuil_carte: 0.4,
+      },
+    });
+
+    const fetchImpl = vi.fn(async () => reponse(200, { ecoute_autorisee: false }));
+    const ecrit = await ecrireNovaEcouteReglages({ artefactsUrl: ARTEFACTS, jeton: 'j', changements: { ecoute_autorisee: false, seuil_parler: 0.6 }, fetchImpl });
+    expect(fetchImpl).toHaveBeenCalledWith(`${BASE}/v1/reglages`, expect.objectContaining({
+      method: 'POST',
+      body: '{"ecoute_autorisee":false,"adressage":{"seuil_parler":0.6}}',
+    }));
+    expect(ecrit.kind === 'ok' && ecrit.reglages.ecoute_autorisee).toBe(false);
+  });
+
+  it('maps the trigger thresholds to the three sensitivity levels', () => {
+    expect(sensibiliteDepuisSeuils(0.7, 0.4)).toBe('normale');
+    expect(sensibiliteDepuisSeuils(SENSIBILITES.reservee.seuil_parler, SENSIBILITES.reservee.seuil_carte)).toBe('reservee');
+    expect(sensibiliteDepuisSeuils(0.65, 0.2)).toBeNull();
+  });
+});

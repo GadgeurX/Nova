@@ -42,6 +42,9 @@ pub const OPEN_UPDATES_REQUESTED_EVENT: &str = "desktop_open_updates_requested";
 /// Tells the main webview to navigate to Settings.
 #[cfg(desktop)]
 pub const OPEN_SETTINGS_REQUESTED_EVENT: &str = "desktop_open_settings_requested";
+/// Nova: tells the main webview to open the « Écoute ambiante » screen.
+#[cfg(desktop)]
+pub const OPEN_NOVA_ECOUTE_REQUESTED_EVENT: &str = "desktop_open_nova_ecoute_requested";
 
 #[cfg(desktop)]
 pub fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
@@ -66,6 +69,10 @@ pub fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
         DesktopMenuAction::StopServicesAndQuit => crate::menu_bar::stop_services_and_quit(app),
         DesktopMenuAction::ToggleStartAtLogin => crate::menu_bar::toggle_start_at_login(app),
         DesktopMenuAction::ToggleNovaEcoute => crate::nova_ecoute::basculer(app),
+        DesktopMenuAction::OpenNovaEcoute => crate::menu_bar::open_main_window_at(
+            app,
+            crate::menu_bar::MainWindowDestination::NovaEcoute,
+        ),
         DesktopMenuAction::Service { action, relay_url } => {
             crate::menu_bar::run_service_action(app, action, relay_url)
         }
