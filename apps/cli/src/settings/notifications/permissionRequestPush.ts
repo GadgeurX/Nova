@@ -50,6 +50,7 @@ export async function sendAgentRequestPushNotificationAsync(params: Readonly<{
   pushSender: PermissionRequestPushSender;
   sessionId: string;
   sessionTitle?: string | null;
+  sessionMetadata?: unknown;
   agentDisplayName?: string | null;
   requestId: string;
   occurrenceId?: string;
@@ -70,6 +71,7 @@ export async function sendAgentRequestPushNotificationAsync(params: Readonly<{
     : summarizeToolInputForNotification(params.toolName, params.toolInput);
   try {
     const result = await dispatchActivityNotificationAsync({
+      sessionMetadata: params.sessionMetadata,
       settings: params.settings,
       settingsSecretsReadKeys: params.settingsSecretsReadKeys,
       expoPushSender: params.pushSender,

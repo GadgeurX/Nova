@@ -3959,6 +3959,8 @@ export const pl: TranslationStructure = {
   settingsNotifications: {
         mutePhoneWhenComputerFocusedTitle: "Wycisz telefon, gdy używasz komputera",
         mutePhoneWhenComputerFocusedSubtitle: "Wycisz powiadomienia Gotowe i prośby, gdy dowolne okno Happier na komputerze ma fokus. Powiadomienia wracają, gdy żadne okno na komputerze nie ma fokusu.",
+        novaOnlyTitle: "Powiadomienia: tylko Nova",
+        novaOnlySubtitle: "Powiadamia Cię tylko rozmowa z Novą. Inne sesje powiadamiają tylko o prośbach o uprawnienia: reszta dociera do Ciebie przez Novę.",
     badges: {
       title: 'Odznaki na tym urządzeniu',
       footer: 'Wybierz, które działania mają wpływać na odznakę ikony aplikacji na tym urządzeniu.',

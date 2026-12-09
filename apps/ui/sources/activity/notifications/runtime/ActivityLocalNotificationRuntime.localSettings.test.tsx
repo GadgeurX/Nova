@@ -35,6 +35,8 @@ vi.mock('expo-notifications', () => ({
 describe('ActivityLocalNotificationRuntime local settings subscriptions', () => {
     beforeEach(() => {
         getStorage().setState(initialStorageState, true);
+        // Nova fork: these upstream cases use ordinary sessions, so every session notifies here.
+        getStorage().setState({ settings: { ...initialStorageState.settings, notificationsSettingsV1: { ...initialStorageState.settings.notificationsSettingsV1, novaOnly: false } } });
         Platform.OS = 'ios';
         const profile = profiles.upsertServerProfile({ serverUrl: 'https://stack.example.test', name: 'Test' });
         profiles.setActiveServerId(profile.id, { scope: 'device' });

@@ -1,12 +1,12 @@
+import { parseSettingsEverySessionNotifies } from '../../../settings/notifications/everySessionNotifies.testkit';
 import { describe, expect, it, vi } from 'vitest';
-import { accountSettingsParse } from '@happier-dev/protocol';
 
 import { dispatchConnectedServiceQuotaLifecycleNotificationAsync } from './dispatchConnectedServiceQuotaLifecycleNotification';
 
 type SendToAllDevicesAsync = (title: string, body: string, data: Record<string, unknown>) => Promise<void>;
 
 function buildSettings(topics: Readonly<{ blocked: boolean; recovered: boolean }>) {
-  return accountSettingsParse({
+  return parseSettingsEverySessionNotifies({
     notificationChannelsV1: [{
       v: 1,
       id: 'expo',

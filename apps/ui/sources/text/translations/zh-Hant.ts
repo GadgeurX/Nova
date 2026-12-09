@@ -3446,6 +3446,8 @@ const zhHantOverrides: DeepPartial<TranslationStructure> = {
 		    settingsNotifications: {
         mutePhoneWhenComputerFocusedTitle: "電腦視窗取得焦點時靜音手機通知",
         mutePhoneWhenComputerFocusedSubtitle: "任一電腦上的 Happier 視窗取得焦點時，不傳送就緒和請求推播通知。所有電腦視窗都失去焦點後恢復通知。",
+        novaOnlyTitle: "通知：僅 Nova",
+        novaOnlySubtitle: "只有 Nova 對話會通知你。其他工作階段只通知權限請求，其餘內容透過 Nova 傳達給你。",
 		        badges: {
 		            title: '此裝置的徽章',
 		            footer: '選擇哪些活動會影響此裝置的 App 圖示徽章。',

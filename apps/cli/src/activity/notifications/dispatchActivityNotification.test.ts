@@ -1,3 +1,4 @@
+import { parseSettingsEverySessionNotifies } from '../../settings/notifications/everySessionNotifies.testkit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -27,7 +28,7 @@ describe('dispatchActivityNotificationAsync', () => {
 
   it('keeps full permission details only in channels that include request text', async () => {
     const sendToAllDevicesAsync = vi.fn(async () => {});
-    const settings = accountSettingsParse({ notificationChannelsV1: [true, false, undefined].map((include, index) => ({
+    const settings = parseSettingsEverySessionNotifies({ notificationChannelsV1: [true, false, undefined].map((include, index) => ({
       v: 1, id: `hook-${index}`, kind: 'webhook', enabled: true,
       url: 'https://hooks.example.test/happier', requestIncludeMessageText: include,
       topics: { permissionRequest: true },
@@ -46,9 +47,27 @@ describe('dispatchActivityNotificationAsync', () => {
     expect(payloads[2].content.body).toContain('git diff -- apps/cli/src/main.ts');
   });
 
+  it('only Nova notifies by default: another session pushes nothing but its permission requests', async () => {
+    const sendToAllDevicesAsync = vi.fn(async () => {});
+    const settings = accountSettingsParse({});
+    const nova = { tag: 'nova-coordinateur' };
+    const delegation = { tag: 'nova', path: 'C:\\Users\\romai\\assistant\\delegations' };
+    const ready = (sessionId: string): ActivityNotificationEvent => ({ topic: 'ready', sessionId, waitingForCommandLabel: 'Claude', assistantPreviewText: 'Fini.' });
+
+    const filtered = await dispatchActivityNotificationAsync({ settings, sessionMetadata: delegation, expoPushSender: { sendToAllDevicesAsync }, event: ready('enfant') });
+    await dispatchActivityNotificationAsync({ settings, sessionMetadata: delegation, expoPushSender: { sendToAllDevicesAsync }, event: {
+      topic: 'permission_request', sessionId: 'enfant', requestId: 'p1', toolName: 'Bash',
+    } });
+    await dispatchActivityNotificationAsync({ settings, sessionMetadata: nova, expoPushSender: { sendToAllDevicesAsync }, event: ready('nova') });
+
+    expect(filtered.deliveredChannels).toBe(0);
+    expect(sendToAllDevicesAsync.mock.calls.map((call) => (call as unknown as [string, string, { sessionId?: string }])[2].sessionId)).toEqual(['enfant', 'nova']);
+    expect(sendToAllDevicesAsync).toHaveBeenCalledTimes(2);
+  });
+
   it('falls back to the builtin expo push channel when explicit channels are missing', async () => {
     const sendToAllDevicesAsync = vi.fn(async () => {});
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationsSettingsV1: {
         v: 1,
         pushEnabled: true,
@@ -82,7 +101,7 @@ describe('dispatchActivityNotificationAsync', () => {
 
   it('dispatches only to enabled explicit channels', async () => {
     const sendToAllDevicesAsync = vi.fn(async () => {});
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -148,7 +167,7 @@ describe('dispatchActivityNotificationAsync', () => {
 
   it('keeps request contents private on webhook channels when previews are disabled', async () => {
     const sendToAllDevicesAsync = vi.fn(async () => {});
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -210,7 +229,7 @@ describe('dispatchActivityNotificationAsync', () => {
   it('decrypts encrypted webhook signing secrets when settings secret read keys are provided', async () => {
     const sendToAllDevicesAsync = vi.fn(async () => {});
     const settingsSecretsKey = deriveSettingsSecretsKeyV1(new Uint8Array(32).fill(7));
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -261,7 +280,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it('dispatches connected-service account switch notifications with provider display names and reason metadata when the topic is enabled', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -338,7 +357,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it('dispatches connected-service credential health notifications without raw provider details', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -404,7 +423,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it('redacts raw connected-service diagnostic strings from notification bodies and metadata', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -464,7 +483,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it('does not say for this session when an account switch notification has no session title', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -511,7 +530,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it('suppresses connected-service notifications when the topic is disabled', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -555,7 +574,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it('does not dedupe account switch notifications with different reasons or target profiles', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -608,7 +627,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it('does not dedupe account switch notifications until a channel is deliverable', async () => {
-    const disabledSettings = accountSettingsParse({
+    const disabledSettings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -629,7 +648,7 @@ describe('dispatchActivityNotificationAsync', () => {
         },
       ],
     });
-    const enabledSettings = accountSettingsParse({
+    const enabledSettings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -677,7 +696,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it.each([true, false])('delivers sessionless automatic reset webhooks only on enabled recovered channels (%s)', async (enabled) => {
-    const settings = accountSettingsParse({ notificationChannelsV1: [{
+    const settings = parseSettingsEverySessionNotifies({ notificationChannelsV1: [{
       v: 1, id: 'reset-webhook', kind: 'webhook', enabled: true,
       url: 'https://hooks.example.test/reset', signingSecret: null,
       topics: { ready: false, permissionRequest: false, userActionRequest: false, connectedServiceQuotaRecovered: enabled },
@@ -696,7 +715,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it('reports duplicate suppression separately from undeliverable channels', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -754,7 +773,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it('allows a duplicate notification after the dedupe ttl expires', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -814,7 +833,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it('prunes old dedupe entries when the configured max entry count is exceeded', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -876,7 +895,7 @@ describe('dispatchActivityNotificationAsync', () => {
   });
 
   it('uses provider display names for connected-service quota notifications', async () => {
-    const settings = accountSettingsParse({
+    const settings = parseSettingsEverySessionNotifies({
       notificationChannelsV1: [
         {
           v: 1,
@@ -930,11 +949,11 @@ describe('opt-in focused computer suppression', () => {
     const event = topic === 'ready'
       ? { topic, sessionId: 's', waitingForCommandLabel: 'Agent' } as const
       : { topic, sessionId: 's', requestId: 'r', toolName: 'Bash', toolInput: {} } as const;
-    await dispatchActivityNotificationAsync({ settings: accountSettingsParse({ notificationsSettingsV1: { mutePhoneWhenComputerFocused: true } }), expoPushSender: sender, event });
+    await dispatchActivityNotificationAsync({ settings: parseSettingsEverySessionNotifies({ notificationsSettingsV1: { mutePhoneWhenComputerFocused: true } }), expoPushSender: sender, event });
     expect(sender.sendToAllDevicesAsync.mock.calls[0]).toHaveLength(4);
     expect(sender.sendToAllDevicesAsync.mock.calls[0][3]).toEqual({ suppressIfComputerFocused: true });
     sender.sendToAllDevicesAsync.mockClear();
-    await dispatchActivityNotificationAsync({ settings: accountSettingsParse({}), expoPushSender: sender, event });
+    await dispatchActivityNotificationAsync({ settings: parseSettingsEverySessionNotifies({}), expoPushSender: sender, event });
     expect(sender.sendToAllDevicesAsync.mock.calls[0]).toHaveLength(3);
   });
 });

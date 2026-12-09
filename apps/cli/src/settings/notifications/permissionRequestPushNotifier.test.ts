@@ -1,6 +1,7 @@
+import { parseSettingsEverySessionNotifies } from './everySessionNotifies.testkit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
 import { accountSettingsParse } from '@happier-dev/protocol';
+
 
 import { PermissionRequestPushNotifier } from './permissionRequestPushNotifier';
 import type { PermissionRequestPushSender } from './permissionRequestPush';
@@ -14,7 +15,7 @@ describe('PermissionRequestPushNotifier', () => {
     const sendToAllDevicesAsync = vi.fn<PermissionRequestPushSender['sendToAllDevicesAsync']>(async () => {});
     const notifier = new PermissionRequestPushNotifier({
       pushSender: { sendToAllDevicesAsync },
-      getSettings: () => accountSettingsParse({ notificationsSettingsV1: { requestIncludeMessageText: true } }),
+      getSettings: () => parseSettingsEverySessionNotifies({ notificationsSettingsV1: { requestIncludeMessageText: true } }),
       sessionId: 's1', logPrefix: '[test]',
     });
     notifier.notify({ permissionId: 'q1', toolName: 'AskUserQuestion', toolInput: {
@@ -28,12 +29,32 @@ describe('PermissionRequestPushNotifier', () => {
     notifier.dispose();
   });
 
+  it('with "seulement Nova", asks the user only for Nova, but still relays every permission request', async () => {
+    const sendToAllDevicesAsync = vi.fn<PermissionRequestPushSender['sendToAllDevicesAsync']>(async () => {});
+    const notifier = (sessionId: string, tag: string) => new PermissionRequestPushNotifier({
+      pushSender: { sendToAllDevicesAsync },
+      getSettings: () => accountSettingsParse({}),
+      getSessionMetadata: () => ({ tag }),
+      sessionId, logPrefix: '[test]',
+    });
+    const enfant = notifier('enfant', 'nova');
+    const nova = notifier('nova', 'nova-coordinateur');
+    enfant.notify({ permissionId: 'q1', toolName: 'AskUserQuestion', requestKind: 'user_action' });
+    enfant.notify({ permissionId: 'p1', toolName: 'Bash' });
+    nova.notify({ permissionId: 'q2', toolName: 'AskUserQuestion', requestKind: 'user_action' });
+    await vi.waitFor(() => expect(sendToAllDevicesAsync).toHaveBeenCalledTimes(2));
+    const envoyes = sendToAllDevicesAsync.mock.calls.map((call) => `${call[2].sessionId}/${call[2].permissionId ?? call[2].requestId}`);
+    expect(envoyes.sort()).toEqual(['enfant/p1', 'nova/q2']);
+    enfant.dispose();
+    nova.dispose();
+  });
+
   it('does not send when disabled by settings', async () => {
     const sendToAllDevicesAsync = vi.fn(async () => {});
     const notifier = new PermissionRequestPushNotifier({
       pushSender: { sendToAllDevicesAsync },
       getSettings: () =>
-        accountSettingsParse({
+        parseSettingsEverySessionNotifies({
           notificationsSettingsV1: { v: 1, pushEnabled: true, ready: true, permissionRequest: false },
         }),
       sessionId: 's1',
@@ -55,7 +76,7 @@ describe('PermissionRequestPushNotifier', () => {
     const notifier = new PermissionRequestPushNotifier({
       pushSender: { sendToAllDevicesAsync },
       getSettings: () =>
-        accountSettingsParse({
+        parseSettingsEverySessionNotifies({
           notificationsSettingsV1: {
             v: 1,
             pushEnabled: true,
@@ -83,7 +104,7 @@ describe('PermissionRequestPushNotifier', () => {
     const notifier = new PermissionRequestPushNotifier({
       pushSender: { sendToAllDevicesAsync },
       getSettings: () =>
-        accountSettingsParse({
+        parseSettingsEverySessionNotifies({
           notificationsSettingsV1: {
             v: 1,
             pushEnabled: true,
@@ -126,7 +147,7 @@ describe('PermissionRequestPushNotifier', () => {
     const notifier = new PermissionRequestPushNotifier({
       pushSender: { sendToAllDevicesAsync },
       getSettings: () =>
-        accountSettingsParse({
+        parseSettingsEverySessionNotifies({
           notificationsSettingsV1: { v: 1, pushEnabled: true, ready: true, permissionRequest: true },
         }),
       sessionId: 's1',
@@ -166,7 +187,7 @@ describe('PermissionRequestPushNotifier', () => {
     const notifier = new PermissionRequestPushNotifier({
       pushSender: { sendToAllDevicesAsync },
       getSettings: () =>
-        accountSettingsParse({
+        parseSettingsEverySessionNotifies({
           notificationsSettingsV1: { v: 1, pushEnabled: true, ready: true, permissionRequest: true },
         }),
       sessionId: 's1',

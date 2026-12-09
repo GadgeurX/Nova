@@ -32,8 +32,16 @@ function resolveReadyNotificationSettingsContext(opts: Readonly<{
   }
 }
 
+function readSessionMetadata(session: { getMetadataSnapshot?: () => unknown }): unknown {
+  try {
+    return session.getMetadataSnapshot?.() ?? null
+  } catch {
+    return null
+  }
+}
+
 export function sendReadyWithPushNotification(opts: {
-  session: Pick<SessionClientPort, 'sessionId' | 'sendSessionEvent'>
+  session: Pick<SessionClientPort, 'sessionId' | 'sendSessionEvent'> & { getMetadataSnapshot?: () => unknown }
   pushSender: PushSender
   waitingForCommandLabel: string
   logPrefix: string
@@ -48,6 +56,7 @@ export function sendReadyWithPushNotification(opts: {
   opts.session.sendSessionEvent({ type: 'ready' })
 
   try {
+    const sessionMetadata = readSessionMetadata(opts.session)
     const currentSettingsContext = resolveReadyNotificationSettingsContext({
       accountSettings: opts.accountSettings,
       settingsSecretsReadKeys: opts.settingsSecretsReadKeys,
@@ -67,6 +76,7 @@ export function sendReadyWithPushNotification(opts: {
           }
           : null
       void dispatchActivityNotificationAsync({
+        sessionMetadata,
         settings: currentSettingsContext.settings,
         settingsSecretsReadKeys: currentSettingsContext.settingsSecretsReadKeys,
         expoPushSender,

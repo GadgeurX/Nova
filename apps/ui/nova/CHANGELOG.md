@@ -3,6 +3,21 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.13.0 - 2026-12-09
+
+### Notifications : seulement Nova
+
+- **Nouveau réglage « Notifications : seulement Nova »** (Réglages › Notifications), activé par
+  défaut : sur l'iPhone, la montre et le Mac, seule la conversation Nova notifie. Les fins de tour et
+  questions des autres sessions ne notifient plus : elles vous parviennent par Nova et son Surveillant.
+- **Les demandes de permission des autres sessions restent notifiées** (choix de Romain).
+- La conversation Nova est reconnue par son étiquette `nova-coordinateur` (ou la conversation vocale),
+  pas par son identifiant : le filtre suit la nouvelle coordinatrice après chaque « Résumer et
+  repartir ». Les sessions déléguées (`assistant\delegations`) ne sont pas Nova.
+- Les push partent du CLI du PC : elles ne sont filtrées qu'avec un CLI du PC recompilé
+  (`0.2.22-nova.3`, voir `NOVA.md`). Les notifications locales de l'app sont filtrées dès cette
+  version.
+
 ## 0.12.0 - 2026-12-09
 
 ### Nova reparle, même conversation fermée

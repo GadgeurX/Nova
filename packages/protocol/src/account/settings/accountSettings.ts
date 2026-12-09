@@ -69,6 +69,10 @@ export const NotificationsSettingsV1Schema = lazySchema(() => z.preprocess(
     foregroundBehavior: ForegroundBehaviorSchema.default('full'),
     // Missing on released clients: keep phone push delivery enabled.
     mutePhoneWhenComputerFocused: z.boolean().optional(),
+    // Nova fork: only the Nova conversation notifies, plus the permission requests of other
+    // sessions (their turns already reach Romain through Nova and its watcher). Missing means on,
+    // so a client that drops the field on write keeps the filter.
+    novaOnly: z.boolean().optional(),
   })
   .catch({
     v: 1,

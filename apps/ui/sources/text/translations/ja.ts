@@ -4230,6 +4230,8 @@ localTailscale: {
   settingsNotifications: {
         mutePhoneWhenComputerFocusedTitle: "コンピューター操作中はスマートフォンの通知をミュート",
         mutePhoneWhenComputerFocusedSubtitle: "コンピューター上の Happier ウィンドウにフォーカスがある間、完了とリクエストのプッシュ通知をミュートします。Happier のコンピューターウィンドウがどれもフォーカスされていないと、通知を再開します。",
+        novaOnlyTitle: "通知: Nova のみ",
+        novaOnlySubtitle: "Nova の会話だけが通知します。ほかのセッションは権限リクエストだけを通知し、それ以外は Nova から届きます。",
     badges: {
       title: "このデバイスのバッジ",
       footer: "このデバイスのアプリアイコンバッジにどのアクティビティを反映するかを選択します。",
