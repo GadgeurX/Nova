@@ -3,6 +3,20 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.11.1 - 2026-12-09
+
+### Nova reparle
+
+- **La ligne 🔊 de chaque réponse de la conversation Nova est lue sur le Mac**, que le message ait été
+  tapé, relayé par le Surveillant ou envoyé d'un autre appareil, pastille et écoute ambiante allumées
+  ou non. Avant, seules les réponses aux tours vocaux étaient lues, et les comptes rendus du
+  Surveillant seulement avec la pastille allumée : depuis l'écoute ambiante, Nova restait muette.
+- **Silence pendant une réunion** (réunion de l'agenda en cours, ou appel capté) : la réponse reste
+  affichée.
+- Une dictée qui n'a pas reçu sa réponse à temps la laisse lire à l'arrivée ; une rafale de messages
+  n'est lue qu'une fois.
+- Une voix Apple qui échoue est écrite dans le journal vocal, sans repli sur Kokoro.
+
 ## 0.11.0 - 2026-12-09
 
 ### Voix de Nova

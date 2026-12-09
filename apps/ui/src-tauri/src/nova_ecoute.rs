@@ -87,6 +87,13 @@ pub fn ecoute_active(etat: &Value) -> bool {
     etat.get("ecoute").and_then(Value::as_bool).unwrap_or(false)
 }
 
+/// Romain est en réunion : une réunion de l'agenda en cours (contexte du Mac), ou une appli
+/// d'appel dont l'écoute capte l'autre côté (état de l'écoute).
+pub fn en_reunion(contexte: &Value, etat: &Value) -> bool {
+    let rempli = |v: Option<&Value>| v.and_then(Value::as_str).is_some_and(|t| !t.trim().is_empty());
+    rempli(contexte.get("reunion")) || rempli(etat.get("appel"))
+}
+
 #[cfg(nova_app)]
 mod native {
     use super::{Parler, SignalVueWeb, ETAT_EVENT, JETON_EVENT, PARLER_EVENT};
@@ -132,7 +139,7 @@ mod native {
         chemin.is_file().then_some(chemin)
     }
 
-    fn contexte() -> Value {
+    pub fn contexte() -> Value {
         let pointeur = unsafe { nova_ecoute_contexte() };
         if pointeur.is_null() {
             return Value::Null;
@@ -391,6 +398,22 @@ pub fn nova_ecoute_etat(app: tauri::AppHandle) -> Value {
     Value::Null
 }
 
+/// Nova se tait pendant une réunion : lu au moment de lire une réponse, jamais suivi.
+#[tauri::command]
+pub async fn nova_en_reunion(app: tauri::AppHandle) -> bool {
+    #[cfg(nova_app)]
+    {
+        use tauri::Manager;
+        let etat = app.try_state::<Ecoute>().map(|ecoute| ecoute.etat()).unwrap_or(Value::Null);
+        return en_reunion(&native::contexte(), &etat);
+    }
+    #[cfg(not(nova_app))]
+    {
+        let _ = app;
+        false
+    }
+}
+
 /// L'écran « Écoute ambiante » : écouter maintenant (`true`) ou couper (`false`), comme le menu.
 #[tauri::command]
 pub fn nova_ecoute_activer(app: tauri::AppHandle, active: bool) {
@@ -449,6 +472,14 @@ pub fn nova_ecoute_signal(app: tauri::AppHandle, signal: SignalVueWeb) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn en_reunion_par_l_agenda_ou_par_un_appel_capte() {
+        assert!(en_reunion(&json!({ "reunion": "Daily Agence" }), &Value::Null));
+        assert!(en_reunion(&Value::Null, &json!({ "ecoute": true, "appel": "Teams" })));
+        assert!(!en_reunion(&json!({ "reunion": null, "ssid": "Maison" }), &json!({ "appel": null })));
+        assert!(!en_reunion(&json!({ "reunion": " " }), &Value::Null));
+    }
 
     #[test]
     fn la_ligne_du_menu_dit_pourquoi_et_ce_qui_attend() {

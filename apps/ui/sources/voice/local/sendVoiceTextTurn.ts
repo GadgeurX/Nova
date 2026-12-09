@@ -32,6 +32,7 @@ import { getNovaVoicePrefs, isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs
 import { isNovaPillSession, resolveLocalConversationModeForSession } from '@/voice/nova/novaSessionVoiceRoute';
 import { novaVoiceTransition } from '@/voice/nova/novaVoiceStateMachine';
 import { selectNovaSpokenText, withNovaSpokenLineInstruction } from '@/voice/nova/novaSpokenSummary';
+import { markNovaReplyReadByTurn, releaseNovaReplyReadByTurn } from '@/voice/nova/novaSessionAnnouncer';
 
 type VoicePlaybackControllerLike = Readonly<{
   registerStopper: (stopper: () => void) => () => void;
@@ -308,6 +309,8 @@ async function dispatchVoiceTextTurn(
       forceImmediate: true,
     });
     submittedUserLocalId = submission?.localId;
+    // This turn reads its own reply; the Nova conversation reader leaves it alone.
+    markNovaReplyReadByTurn(submittedUserLocalId);
     novaSpeechDiag(`voice turn: sent once to session ${sessionId} (${userText.length} chars)`);
     if (isNovaPillSession(sessionId)) novaVoiceTransition('sent', sessionId);
     voiceActivityController.appendActionExecuted(sessionId, adapterId, 'unknown', `Sent to session: ${userText.slice(0, 200)}`);
@@ -332,6 +335,8 @@ async function dispatchVoiceTextTurn(
   if (isNovaPillSession(sessionId) && !params.signal?.aborted) novaVoiceTransition(assistantText ? 'reply' : 'no_reply');
   if (params.signal?.aborted) return;
   if (!assistantText) {
+    // No reply in this turn's lifetime: the Nova conversation reader reads it when it comes.
+    releaseNovaReplyReadByTurn(submittedUserLocalId);
     patchLocalVoiceState({ status: 'idle', sessionId, error: null });
     return;
   }

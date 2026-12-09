@@ -5,6 +5,7 @@ import { signalerLectureNova } from '@/nova/ecoute/novaEcouteSignaux';
 import { invokeTauri, isTauriDesktop } from '@/utils/platform/tauri';
 import type { VoicePlaybackStopperRegistrar } from '@/voice/runtime/VoicePlaybackController';
 
+import { novaSpeechDiag } from '../fred/novaAppleSpeech';
 import { getNovaVoicePrefs, isNovaVoiceBuild } from '../novaVoicePrefs';
 import { choisirVoixNova, lireVoixExpo, lireVoixMac, trierVoix, type NovaVoixSysteme } from './novaVoixNova';
 
@@ -85,6 +86,10 @@ export async function direAvecVoixSysteme(params: Readonly<{
   try {
     if (isTauriDesktop()) await direSurLeMac(params.voix, texte, params.registerPlaybackStopper);
     else await direSurLIPhone(params.voix, texte, params.registerPlaybackStopper);
+  } catch (error) {
+    // No other voice takes over: the failure is written to the speech log, then reported as usual.
+    novaSpeechDiag(`Apple voice ${params.voix} failed: ${error instanceof Error ? error.message : String(error)}`);
+    throw error;
   } finally {
     signalerLectureNova(false);
   }

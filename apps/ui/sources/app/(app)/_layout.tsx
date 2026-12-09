@@ -27,6 +27,7 @@ import { DesktopPetOverlayRuntimeMount } from '@/components/pets/runtime/Desktop
 import { PetAppShellCompanionMount } from '@/components/pets/runtime/PetAppShellCompanionMount';
 import { NovaCompanionOutsideAppMount } from '@/nova/companion/NovaCompanionOutsideApp';
 import { NovaEcouteSignauxMount } from '@/nova/ecoute/NovaEcouteSignauxMount';
+import { NovaSessionAnnouncerMount } from '@/voice/nova/NovaSessionAnnouncerMount';
 import { isDesktopPetOverlayWindowContext } from '@/components/pets/desktop/runtime/isDesktopPetOverlayWindowContext';
 import { SessionCockpitChromeRegistryProvider } from '@/components/workspaceCockpit/session/SessionCockpitChromeRegistry';
 import { safeRouterBack } from '@/utils/navigation/safeRouterBack';
@@ -115,6 +116,7 @@ const AuthenticatedAppShellRuntimes = React.memo(function AuthenticatedAppShellR
             <PetAppShellCompanionMount />
             <NovaCompanionOutsideAppMount />
             <NovaEcouteSignauxMount />
+            <NovaSessionAnnouncerMount />
             <ReleaseNotesAutoShowMount />
             <PushNotificationPermissionPrimingRuntime />
         </>

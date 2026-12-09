@@ -658,7 +658,7 @@ const NOVA_SESSION_REPLY_WAIT_MS = 180_000;
  * like the reply to a voice turn. A turn in progress goes first. The microphone pauses while Nova
  * speaks so it cannot hear itself, then listening resumes as it was.
  */
-export async function speakNovaSessionReply(sessionId: string, reply: string): Promise<void> {
+async function speakNovaSessionReply(sessionId: string, reply: string): Promise<void> {
   if (!isNovaVoiceBuild() || !isNovaPillSession(sessionId)) return;
   const heardSeq = captureNovaConversationSeq(sessionId);
   const deadline = Date.now() + NOVA_SESSION_REPLY_WAIT_MS;
@@ -708,6 +708,36 @@ export async function speakNovaSessionReply(sessionId: string, reply: string): P
   });
   inFlight = running;
   await running;
+}
+
+/**
+ * Nova: reads a reply of the Nova conversation that no voice turn reads. While the Assistant vocal
+ * runs in that session, it goes through the Assistant vocal (microphone paused, turn order kept);
+ * otherwise it is simply said, its spoken line only in summary mode.
+ */
+export async function speakNovaConversationReply(sessionId: string, reply: string): Promise<void> {
+  if (!isNovaVoiceBuild()) return;
+  if (isNovaPillSession(sessionId) && getNovaVoiceState() !== 'off') {
+    await speakNovaSessionReply(sessionId, reply);
+    return;
+  }
+  const speechMode = getNovaVoicePrefs().speechMode;
+  if (speechMode === 'off') return;
+  const settings = storage.getState().settings as any;
+  const { config } = resolveLocalVoiceAdapterSettings(settings);
+  if (config?.tts?.autoSpeakReplies === false) return;
+  const heardSeq = captureNovaConversationSeq(sessionId);
+  const text = speechMode === 'summary' ? selectNovaSpokenText(reply) : reply;
+  novaSpeechDiag(`session reply: speaking the spoken line (${text.length} of ${reply.length} chars)`);
+  const spoken = await speakAssistantText({
+    text,
+    settings,
+    networkTimeoutMs: resolveVoiceNetworkTimeoutMs(config?.networkTimeoutMs, 15_000),
+    registerPlaybackStopper: playbackController.registerStopper,
+    onSpeaking: () => {},
+  });
+  novaSpeechDiag(`session reply: ${spoken ? 'read' : 'not read (speech failed)'}`);
+  if (spoken) markNovaConversationHeard(sessionId, heardSeq);
 }
 
 /** Nova: one line said with the voice settings, outside any turn (the relève's sentence). */

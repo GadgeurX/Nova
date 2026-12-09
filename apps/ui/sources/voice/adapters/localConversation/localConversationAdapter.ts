@@ -4,10 +4,8 @@ import {
   getLocalVoiceState,
   subscribeLocalVoiceState,
   stopLocalVoiceSession,
-  speakNovaSessionReply,
   toggleLocalVoiceTurn,
 } from '@/voice/local/localVoiceEngine';
-import { startNovaSessionAnnouncer, stopNovaSessionAnnouncer } from '@/voice/nova/novaSessionAnnouncer';
 import { prepareVoiceTextTurn } from '@/voice/local/sendVoiceTextTurn';
 import { storage } from '@/sync/domains/state/storage';
 import { VOICE_AGENT_GLOBAL_SESSION_ID } from '@/voice/agent/voiceAgentGlobalSessionId';
@@ -96,7 +94,6 @@ export function createLocalConversationVoiceAdapter(): VoiceAdapterController {
       const novaSessionId = await ensureNovaVoiceSession();
       setNovaPillSession(novaSessionId);
       novaVoiceTransition('start', novaSessionId);
-      startNovaSessionAnnouncer(novaSessionId, speakNovaSessionReply);
       if (current.sessionId && current.sessionId !== novaSessionId && current.status !== 'disconnected') {
         await stopLocalVoiceSession();
       }
@@ -134,7 +131,6 @@ export function createLocalConversationVoiceAdapter(): VoiceAdapterController {
     await stopLocalVoiceSession();
     clearNovaSessionVoiceStart();
     setNovaPillSession(null);
-    stopNovaSessionAnnouncer();
   };
 
   const interrupt = async (opts: Readonly<{ sessionId: string }>) => {

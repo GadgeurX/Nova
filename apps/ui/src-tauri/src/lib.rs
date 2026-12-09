@@ -176,6 +176,7 @@ pub fn run() {
                 nova_ecoute::nova_ecoute_activer,
                 nova_ecoute::nova_ecoute_relire_reglages,
                 nova_ecoute::nova_cerveau_jeton,
+                nova_ecoute::nova_en_reunion,
                 nova_voix::nova_voix_liste,
                 nova_voix::nova_voix_dire,
                 nova_voix::nova_voix_arreter

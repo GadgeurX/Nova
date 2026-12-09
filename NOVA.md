@@ -76,6 +76,18 @@ expo-speech. Une voix Premium se reconnaît à son identifiant (`…premium…`)
 Daniel Premium (`com.apple.ttsbundle.siri_Daniel_fr-FR_premium`) en qualité « enhanced ». Le point
 d'entrée est `speakWithLocalTtsProvider` ; l'interruption (arrêt de la lecture) et le signal « Nova
 parle » envoyé à l'écoute ambiante (pas d'écho capté) restent les mêmes.
+Si la voix Apple échoue, l'erreur est écrite dans `~/Library/Logs/Nova/nova-speech.log`
+(« Apple voice … failed »), sans repli sur une autre voix.
+
+Lecture de la conversation Nova (`voice/nova/novaSessionAnnouncer.ts`, monté par
+`NovaSessionAnnouncerMount` sur Mac) : tant que l'app tourne, la ligne 🔊 de chaque réponse de la
+conversation Nova est lue, que le message ait été tapé, relayé par le Surveillant ou envoyé d'un autre
+appareil, pastille et écoute ambiante allumées ou non. Quand la pastille tourne dans cette session,
+la lecture passe par elle (micro en pause). Un tour vocal (pastille, dictée de session, phrase de
+l'écoute ambiante) marque son message et lit lui-même sa réponse ; s'il cesse d'attendre avant la
+réponse, la conversation la lira. Plusieurs messages d'affilée : une seule lecture, celle de la
+dernière réponse. Silence pendant une réunion (`nova_en_reunion` : réunion de l'agenda en cours, ou
+appel capté par l'écoute) et pendant une dictée qui écoute ; la réponse reste affichée.
 
 Protections de la lecture Nova (`voice/nova/novaSpeechQueue.ts`, tous les modes sauf « Comme
 Happier ») : jamais plus de 200 caractères par requête TTS, phrases sans lettre jamais envoyées

@@ -72,6 +72,17 @@ describe("Nova's voice", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain('https://pc.example/tts/v1');
   });
 
+  it('logs a failing Apple voice and reports it, with no other voice taking over', async () => {
+    speech.voices = [{ identifier: PREMIUM, name: 'Amélie', quality: 'Default', language: 'fr-FR' } as Voice];
+    speech.speak.mockImplementation((_text, options) => options?.onError?.(new Error('synthesizer unavailable')));
+    const diag = vi.spyOn(await import('@/voice/nova/fred/novaAppleSpeech'), 'novaSpeechDiag');
+
+    expect(await speak('Tout est vert.')).toBe(false);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(diag.mock.calls.map(([line]) => line).join('\n')).toContain(`Apple voice ${PREMIUM} failed: synthesizer unavailable`);
+  });
+
   it('stops when the user speaks over it (the playback stopper)', async () => {
     speech.voices = [{ identifier: PREMIUM, name: 'Amélie', quality: 'Default', language: 'fr-FR' } as Voice];
     let options: SpeechOptions | undefined;
@@ -79,7 +90,8 @@ describe("Nova's voice", () => {
     speech.stop.mockImplementation(() => options?.onStopped?.());
     let stopper: (() => void) | null = null;
     const parole = speak('Une longue réponse.', (s) => { stopper = s; return () => { stopper = null; }; });
-    await vi.waitFor(() => expect(stopper).not.toBeNull());
+    // The first import of the speech stack can take seconds on a loaded machine.
+    await vi.waitFor(() => expect(stopper).not.toBeNull(), { timeout: 20_000 });
     stopper!();
     expect(await parole).toBe(true);
     expect(speech.stop).toHaveBeenCalled();

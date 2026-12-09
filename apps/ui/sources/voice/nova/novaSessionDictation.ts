@@ -23,6 +23,7 @@ import {
 } from './fred/novaAppleSpeech';
 import { clearNovaLiveTranscript, setNovaLiveTranscript } from './novaLiveTranscript';
 import { releaseNovaLiveComposerMirrors } from './novaLiveComposerMirror';
+import { markNovaReplyReadByTurn, releaseNovaReplyReadByTurn } from './novaSessionAnnouncer';
 import { selectNovaSpokenText, withNovaSpokenLineInstruction } from './novaSpokenSummary';
 import { getNovaVoicePrefs, isNovaVoiceBuild } from './novaVoicePrefs';
 
@@ -207,6 +208,8 @@ async function sendOnce(sessionId: string, text: string, myRun: number): Promise
       forceImmediate: true,
     });
     submittedUserLocalId = submission?.localId;
+    // This dictation reads its own reply; the Nova conversation reader leaves it alone.
+    markNovaReplyReadByTurn(submittedUserLocalId);
     novaSpeechDiag(`session dictation: sent once (${text.length} chars), microphone off`);
   } catch (error) {
     novaSpeechDiag(`session dictation: send failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -229,7 +232,11 @@ async function sendOnce(sessionId: string, text: string, myRun: number): Promise
     novaSpeechDiag('session dictation: waiting for the reply');
     const reply = await waitForTurnFinalAssistantText({ sessionId, baseline, signal: abort.signal, submittedUserLocalId });
     novaSpeechDiag(`session dictation: reply ${reply ? `received (${reply.length} chars)` : 'not received'}`);
-    if (!reply || run !== myRun) return;
+    // Not read here (no reply yet, or a newer dictation): the Nova conversation reader reads it when it comes.
+    if (!reply || run !== myRun) {
+      releaseNovaReplyReadByTurn(submittedUserLocalId);
+      return;
+    }
     setState({ sessionId, phase: 'speaking' });
     const spokenText = speechMode === 'summary' ? selectNovaSpokenText(reply) : reply;
     novaSpeechDiag(`session dictation: speaking the reply (${spokenText.length} of ${reply.length} chars)`);

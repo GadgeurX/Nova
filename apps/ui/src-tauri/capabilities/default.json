@@ -32,6 +32,7 @@
     "allow-nova-ecoute-activer",
     "allow-nova-ecoute-relire-reglages",
     "allow-nova-cerveau-jeton",
+    "allow-nova-en-reunion",
     "allow-nova-voix-liste",
     "allow-nova-voix-dire",
     "allow-nova-voix-arreter",
