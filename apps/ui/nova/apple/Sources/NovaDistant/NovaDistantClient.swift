@@ -11,7 +11,8 @@ enum NovaDistantErreur: Error, Equatable {
     case serveur(statut: Int, message: String?)
     /// No answer (network cut, PC off, remote access closed). Keeps the URLSession error code and the
     /// host:port tried, shown on the watch so a failure can be diagnosed from the screen.
-    case reseau(code: Int, hote: String)
+    /// `ip`: what this device's DNS gave for the host (a 100.x address is the tailnet, not Funnel).
+    case reseau(code: Int, hote: String, ip: String?)
 }
 
 /// The only way the watch and the iPhone App Intents talk to Nova: the PC's remote routes
@@ -20,6 +21,23 @@ struct NovaDistantClient {
     /// Read at each call so a pairing done meanwhile is used at once.
     let acces: () -> NovaAcces?
     var session: URLSession = .shared
+    /// DNS lookup, only after a network failure: the address shown on the watch to tell the tailnet
+    /// (100.x, via the iPhone's Tailscale) from the public Funnel address.
+    var resoudre: @Sendable (String) async -> String? = NovaDistantClient.resoudreDNS
+
+    static func resoudreDNS(_ hote: String) async -> String? {
+        await Task.detached {
+            var indices = addrinfo(ai_flags: 0, ai_family: AF_UNSPEC, ai_socktype: SOCK_STREAM, ai_protocol: 0,
+                                   ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
+            var resultat: UnsafeMutablePointer<addrinfo>?
+            guard getaddrinfo(hote, nil, &indices, &resultat) == 0, let premier = resultat else { return nil }
+            defer { freeaddrinfo(resultat) }
+            var tampon = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(premier.pointee.ai_addr, premier.pointee.ai_addrlen, &tampon, socklen_t(tampon.count),
+                              nil, 0, NI_NUMERICHOST) == 0 else { return nil }
+            return String(cString: tampon)
+        }.value
+    }
 
     /// The active sessions of the account, most recent first (`GET /distant/v1/sessions`).
     func sessions() async throws -> [NovaSessionResume] {
@@ -133,7 +151,8 @@ struct NovaDistantClient {
             (data, reponse) = try await session.data(for: requete)
         } catch {
             let hote = [url.host, url.port.map(String.init)].compactMap { $0 }.joined(separator: ":")
-            throw NovaDistantErreur.reseau(code: (error as NSError).code, hote: hote)
+            let ip = await url.host.asyncMap(resoudre)
+            throw NovaDistantErreur.reseau(code: (error as NSError).code, hote: hote, ip: ip ?? nil)
         }
         let statut = (reponse as? HTTPURLResponse)?.statusCode ?? 0
         switch statut {
@@ -177,7 +196,14 @@ extension NovaDistantErreur {
         case .tropDeDemandes: return "Trop de demandes. Réessayez dans un instant."
         case .messageVide: return "Rien entendu. Réessayez en parlant plus près de la montre."
         case .serveur(let statut, let message): return "Nova : \(message ?? "pas de réponse") (\(statut))."
-        case .reseau(let code, let hote): return "Nova injoignable : \(Self.cause(code)) (\(code), \(hote))."
+        case .reseau(let code, let hote, let ip): return "Nova injoignable : \(Self.cause(code)) (\(code), \(hote) → \(ip ?? "DNS sans réponse"))."
         }
+    }
+}
+
+private extension Optional {
+    func asyncMap<U>(_ transformer: (Wrapped) async -> U) async -> U? {
+        guard let valeur = self else { return nil }
+        return await transformer(valeur)
     }
 }

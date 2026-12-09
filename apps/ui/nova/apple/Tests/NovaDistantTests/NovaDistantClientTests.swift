@@ -131,14 +131,21 @@ final class NovaDistantClientTests: XCTestCase {
         XCTAssertTrue(StubProtocol.requests.isEmpty)
     }
 
-    func testNetworkFailureKeepsTheRealCauseForTheScreen() async {
-        StubProtocol.reply = .init(status: 0, body: "", echec: .cannotFindHost)
-        await XCTAssertThrowsErrorAsync(try await client(acces: acces).conversation()) { error in
-            XCTAssertEqual(error as? NovaDistantErreur, .reseau(code: URLError.Code.cannotFindHost.rawValue, hote: "nova.exemple.ts.net:8443"))
+    func testNetworkFailureKeepsTheRealCauseAndTheResolvedAddressForTheScreen() async {
+        StubProtocol.reply = .init(status: 0, body: "", echec: .timedOut)
+        var client = client(acces: acces)
+        client.resoudre = { hote in hote == "nova.exemple.ts.net" ? "100.127.72.73" : nil }
+        await XCTAssertThrowsErrorAsync(try await client.conversation()) { error in
+            XCTAssertEqual(error as? NovaDistantErreur, .reseau(code: URLError.Code.timedOut.rawValue, hote: "nova.exemple.ts.net:8443", ip: "100.127.72.73"))
             let phrase = (error as? NovaDistantErreur)?.phrase ?? ""
-            XCTAssertTrue(phrase.contains("-1003"), phrase)
-            XCTAssertTrue(phrase.contains("nova.exemple.ts.net:8443"), phrase)
+            XCTAssertTrue(phrase.contains("-1001"), phrase)
+            XCTAssertTrue(phrase.contains("100.127.72.73"), phrase)
         }
+    }
+
+    func testResolvesTheHostWithTheSystemResolver() async {
+        let ip = await NovaDistantClient.resoudreDNS("localhost")
+        XCTAssertTrue(ip == "127.0.0.1" || ip == "::1", ip ?? "nil")
     }
 
     func testMapsRefusedTokenRateLimitAndConflict() async {
