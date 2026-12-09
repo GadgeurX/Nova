@@ -5,6 +5,7 @@ import {
   corrigerNovaDecision,
   corrigerNovaPassage,
   ecrireNovaEcouteReglages,
+  finirNovaReunion,
   lireNovaDecisions,
   lireNovaEcouteReglages,
   lireNovaPassages,
@@ -156,6 +157,12 @@ describe('novaEcouteApi', () => {
           citation: '« je l’appelle demain »', passage_id: 'e_4', statut: 'incertaine', confirme: false,
           echeance: '2026-12-09T09:00:00.000Z', qui: 'Romain',
         },
+        {
+          id: 't_11', type: 'engagement', le: '2026-12-09T10:00:00.000Z', enonce: 'Envoyer le devis', statut: 'en_attente_condition',
+          confirme: false, dit_par: 'Voix 2', certitude: 0.8,
+          condition: { type: 'quand', texte: 'quand Paul aura validé', declencheur: 'validation de Paul', date: null },
+        },
+        { id: 't_12', type: 'decision', le: '2026-12-09T10:00:00.000Z', enonce: 'Garder la v2', condition: { type: 'bizarre' }, certitude: 3 },
         { id: 't_10', type: 'autre', enonce: '' },
       ],
       suite: null,
@@ -168,9 +175,27 @@ describe('novaEcouteApi', () => {
       decisions: [{
         id: 't_9', type: 'engagement', le: '2026-12-08T18:00:00.000Z', enonce: 'Appeler le plombier', enonceOrigine: null,
         citation: '« je l’appelle demain »', passageId: 'e_4', statut: 'incertaine', confirme: false,
-        echeance: '2026-12-09T09:00:00.000Z', qui: 'Romain',
+        echeance: '2026-12-09T09:00:00.000Z', qui: 'Romain', ditPar: null, condition: null, certitude: null,
+      }, {
+        id: 't_11', type: 'engagement', le: '2026-12-09T10:00:00.000Z', enonce: 'Envoyer le devis', enonceOrigine: null,
+        citation: null, passageId: null, statut: 'en_attente_condition', confirme: false, echeance: null, qui: null,
+        ditPar: 'Voix 2', certitude: 0.8,
+        condition: { type: 'quand', texte: 'quand Paul aura validé', declencheur: 'validation de Paul', date: null },
+      }, {
+        id: 't_12', type: 'decision', le: '2026-12-09T10:00:00.000Z', enonce: 'Garder la v2', enonceOrigine: null,
+        citation: null, passageId: null, statut: 'active', confirme: false, echeance: null, qui: null,
+        ditPar: null, condition: null, certitude: null,
       }],
     });
+  });
+
+  it('ends the meeting under way on the PC', async () => {
+    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => reponse(200, { closes: ['c_1'] }));
+    const resultat = await finirNovaReunion({ artefactsUrl: ARTEFACTS, jeton: 'j', fetchImpl });
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.method, init?.body])).toEqual([
+      [`${BASE}/v1/ecoute/fin-reunion`, 'POST', '{}'],
+    ]);
+    expect(resultat).toEqual({ kind: 'ok', closes: 1 });
   });
 
   it('confirms or corrects a decision and hands back the updated one', async () => {

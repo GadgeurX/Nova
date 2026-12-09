@@ -79,7 +79,26 @@ private func reunionEnCours() -> String? {
     return nil
 }
 
-/// JSON `{ssid, localisation, agenda, reunion}` ; à libérer avec `nova_ecoute_liberer`.
+private let formatISO: ISO8601DateFormatter = {
+    let f = ISO8601DateFormatter()
+    f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return f
+}()
+
+/// L'événement d'agenda en cours, quel qu'il soit sauf « journée entière » : titre, début, fin (ISO).
+private func agendaEnCours() -> [String: String]? {
+    guard etatAgenda() == "autorise" else { return nil }
+    let maintenant = Date()
+    let predicat = agenda.predicateForEvents(withStart: maintenant.addingTimeInterval(-60), end: maintenant.addingTimeInterval(60), calendars: nil)
+    let enCours = agenda.events(matching: predicat)
+        .filter { !$0.isAllDay && $0.startDate <= maintenant && $0.endDate >= maintenant }
+        .min { $0.startDate > $1.startDate }
+    guard let evenement = enCours else { return nil }
+    let titre = String((evenement.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+    return ["titre": titre, "debut": formatISO.string(from: evenement.startDate), "fin": formatISO.string(from: evenement.endDate)]
+}
+
+/// JSON `{ssid, localisation, agenda, reunion, agenda_en_cours}` ; à libérer avec `nova_ecoute_liberer`.
 @_cdecl("nova_ecoute_contexte")
 public func nova_ecoute_contexte() -> UnsafeMutablePointer<CChar>? {
     let ssid = CWWiFiClient.shared().interface()?.ssid()
@@ -88,6 +107,7 @@ public func nova_ecoute_contexte() -> UnsafeMutablePointer<CChar>? {
         "localisation": etatLocalisation(),
         "agenda": etatAgenda(),
         "reunion": reunionEnCours() as Any,
+        "agenda_en_cours": agendaEnCours() as Any,
     ]
     guard let data = try? JSONSerialization.data(withJSONObject: objet), let texte = String(data: data, encoding: .utf8) else { return nil }
     return strdup(texte)

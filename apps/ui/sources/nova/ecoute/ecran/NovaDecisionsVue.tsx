@@ -93,10 +93,12 @@ function cleDeDecision(decision: NovaDecision): string {
 }
 
 /** How sure Nova is, in words: an uncertain one reads in the conditional. */
-function certitude(d: NovaDecision): string | null {
+function etatDe(d: NovaDecision): string | null {
   switch (d.statut) {
     case 'incertaine':
       return d.type === 'engagement' ? t('nova.ecoute.uncertainCommitment') : t('nova.ecoute.uncertainDecision');
+    case 'en_attente_condition':
+      return d.condition ? t('nova.ecoute.waitingFor', { condition: d.condition.texte }) : t('nova.ecoute.statusWaiting');
     case 'faite':
       return t('nova.ecoute.statusDone');
     case 'annulee':
@@ -116,9 +118,13 @@ const LigneDecision = React.memo(function LigneDecision(props: Readonly<{ decisi
     dateCourte(d.le),
     d.type === 'engagement' ? t('nova.ecoute.typeCommitment') : t('nova.ecoute.typeDecision'),
     d.qui,
+    d.ditPar ? t('nova.ecoute.saidBy', { nom: d.ditPar }) : null,
     d.echeance ? t('nova.ecoute.dueOn', { date: dateCourte(d.echeance) }) : null,
+    d.certitude !== null ? t('nova.ecoute.certainty', { pourcent: Math.round(d.certitude * 100) }) : null,
   ].filter(Boolean).join(' · ');
-  const etat = certitude(d);
+  const etat = etatDe(d);
+  // A condition is met by a later word or message, never by Confirm.
+  const confirmable = !d.confirme && d.statut !== 'en_attente_condition';
 
   return (
     <View style={styles.ligne}>
@@ -137,7 +143,7 @@ const LigneDecision = React.memo(function LigneDecision(props: Readonly<{ decisi
         </View>
       ) : null}
       <View style={styles.boutons}>
-        {!d.confirme ? (
+        {confirmable ? (
           <RoundButton size="small" title={t('nova.ecoute.confirm')} action={() => actions.confirmer(d)} />
         ) : null}
         <RoundButton size="small" display="inverted" title={t('nova.ecoute.correct')} action={() => actions.corriger(d)} />

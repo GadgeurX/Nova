@@ -27,6 +27,18 @@ public struct Evenement: Codable, Equatable {
         }
     }
 
+    /// L'événement d'agenda en cours (pas « journée entière ») : le PC clôt la réunion à sa fin prévue.
+    public struct Agenda: Codable, Equatable {
+        public var titre: String
+        public var debut: String
+        public var fin: String
+        public init(titre: String, debut: String, fin: String) {
+            self.titre = titre
+            self.debut = debut
+            self.fin = fin
+        }
+    }
+
     public struct Indices: Codable, Equatable {
         public var scene: SceneJSON
         public var appli_appel: String?
@@ -35,8 +47,11 @@ public struct Evenement: Codable, Equatable {
         public var wifi: String?
         public var appareil: String
         public var alimentation: String?
+        public var agenda: Agenda?
+        /// Le lieu nommé du wifi (« maison », « bureau Wassa ») : un changement clôt la réunion.
+        public var lieu: String?
 
-        public init(scene: SceneJSON, appli_appel: String?, reunion_calendrier: String?, sons: [String: Double], wifi: String?, appareil: String, alimentation: String? = nil) {
+        public init(scene: SceneJSON, appli_appel: String?, reunion_calendrier: String?, sons: [String: Double], wifi: String?, appareil: String, alimentation: String? = nil, agenda: Agenda? = nil, lieu: String? = nil) {
             self.scene = scene
             self.appli_appel = appli_appel
             self.reunion_calendrier = reunion_calendrier
@@ -44,6 +59,8 @@ public struct Evenement: Codable, Equatable {
             self.wifi = wifi
             self.appareil = appareil
             self.alimentation = alimentation
+            self.agenda = agenda
+            self.lieu = lieu
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -55,6 +72,8 @@ public struct Evenement: Codable, Equatable {
             try c.encode(wifi, forKey: .wifi)
             try c.encode(appareil, forKey: .appareil)
             try c.encodeIfPresent(alimentation, forKey: .alimentation)
+            try c.encodeIfPresent(agenda, forKey: .agenda)
+            try c.encodeIfPresent(lieu, forKey: .lieu)
         }
     }
 
@@ -103,6 +122,33 @@ public struct Evenement: Codable, Equatable {
         self.indices = indices
         self.etiquettes = etiquettes
         self.meta = meta
+    }
+}
+
+/// Fin d'un appel (Teams, FaceTime, téléphone) : le PC clôt la réunion à cet instant. Sans texte,
+/// sur le même appareil que les segments du micro, pour tomber dans le même flux.
+public struct MarqueurFinAppel: Encodable, Equatable {
+    public struct Meta: Encodable, Equatable {
+        public var fin_appel = true
+        public var appli_appel: String
+    }
+    public struct Indices: Encodable, Equatable {
+        public var appareil: String
+    }
+
+    public var v = 1
+    public var source = "systeme"
+    public var source_id: String
+    public var debut: String
+    public var texte = ""
+    public var meta: Meta
+    public var indices: Indices
+
+    public init(appli: String, instant: Date, appareil: String) {
+        source_id = "fin-appel-\(Int64((instant.timeIntervalSince1970 * 1000).rounded()))"
+        debut = dateISO(instant)
+        meta = Meta(appli_appel: appli)
+        indices = Indices(appareil: appareil)
     }
 }
 

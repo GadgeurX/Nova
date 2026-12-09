@@ -12,6 +12,8 @@ actor Moteur {
     private var reglages = Reglages()
     private let reglagesLocaux = lireReglagesLocaux()
     private var reunion: String?
+    /// L'événement d'agenda en cours, mis sur chaque segment (le PC clôt la réunion à sa fin prévue).
+    private var agendaEnCours: Evenement.Agenda?
     /// Dictées vers Nova et lectures de la voix de Nova, gardées comme plages de temps : un tour est
     /// jugé sur le moment où il a été dit, même s'il est transcrit plus tard.
     private var plagesDictee = Plages()
@@ -256,9 +258,10 @@ actor Moteur {
 
     func traiter(_ commande: Commande) async {
         switch commande {
-        case .contexte(let ssid, let reunion):
+        case .contexte(let ssid, let reunion, let agenda):
             politique.changerSsid(ssid)
             self.reunion = reunion
+            self.agendaEnCours = agenda
         case .basculer:
             politique.basculer()
         case .activer(let valeur):
@@ -489,6 +492,8 @@ actor Moteur {
             } else if let avant {
                 journal("fin d'appel : \(avant.appli)")
                 await fermerSource("systeme")
+                // Le PC clôt la réunion à cet instant, sans attendre le silence.
+                if enEcoute { await expediteur?.ajouter(MarqueurFinAppel(appli: avant.appli, instant: Date(), appareil: nomAppareil)) }
             }
             // Traitement vocal (annulation d'écho) seulement pendant un appel.
             if enEcoute, (avant == nil) != (nouveau == nil), let capture {
@@ -608,9 +613,10 @@ actor Moteur {
             etiquettes.ajouter("langue", "fr")
             etiquettes.ajouter("appareil", nomAppareil)
             etiquettes.ajouter("source", passage.source)
+            let lieu = politique.ssid.flatMap { reglages.lieux[$0] ?? reglagesLocaux.lieux?[$0] }
             if let ssid = politique.ssid {
                 etiquettes.ajouter("wifi", ssid)
-                etiquettes.ajouter("lieu", reglages.lieux[ssid] ?? reglagesLocaux.lieux?[ssid])
+                etiquettes.ajouter("lieu", lieu)
             }
             etiquettes.ajouter("appli_appel", appel?.appli)
             etiquettes.ajouter("media_mac", media)
@@ -644,7 +650,9 @@ actor Moteur {
                     sons: sonsJSON,
                     wifi: politique.ssid,
                     appareil: nomAppareil,
-                    alimentation: surBatterie() ? "batterie" : "secteur"
+                    alimentation: surBatterie() ? "batterie" : "secteur",
+                    agenda: agendaEnCours,
+                    lieu: lieu
                 ),
                 etiquettes: etiquettes.liste,
                 meta: .init(dictee: estDictee, modele_stt: transcription.modele, pendant_voix_nova: pendantNova ? true : nil, voix_nova: estVoixNova ? true : nil, duree_transcription_ms: Int(latence * 1000), test: estTest ? true : nil)
