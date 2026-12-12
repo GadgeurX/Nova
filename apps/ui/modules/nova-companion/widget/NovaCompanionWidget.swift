@@ -53,15 +53,24 @@ private func stateColor(_ state: String) -> Color {
   }
 }
 
+/// The PC sends a stale date with each update: past it, the state shown may no longer be true.
+private func stateLabel(_ context: ActivityViewContext<NovaCompanionAttributes>) -> String {
+  context.isStale ? "Plus à jour" : context.state.stateLabel
+}
+
+private func labelColor(_ context: ActivityViewContext<NovaCompanionAttributes>) -> Color {
+  context.isStale ? .secondary : stateColor(context.state.state)
+}
+
 struct NovaCompanionLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: NovaCompanionAttributes.self) { context in
       HStack(spacing: 12) {
         PetView(state: context.state.state, size: 56)
         VStack(alignment: .leading, spacing: 2) {
-          Text(context.state.stateLabel)
+          Text(stateLabel(context))
             .font(.caption)
-            .foregroundColor(stateColor(context.state.state))
+            .foregroundColor(labelColor(context))
           Text(context.state.title)
             .font(.headline)
             .lineLimit(1)
@@ -83,9 +92,9 @@ struct NovaCompanionLiveActivity: Widget {
         DynamicIslandExpandedRegion(.center) {
           VStack(alignment: .leading, spacing: 2) {
             Text(context.state.title).font(.headline).lineLimit(1)
-            Text(context.state.stateLabel)
+            Text(stateLabel(context))
               .font(.caption)
-              .foregroundColor(stateColor(context.state.state))
+              .foregroundColor(labelColor(context))
           }
         }
         DynamicIslandExpandedRegion(.bottom) {
@@ -96,7 +105,7 @@ struct NovaCompanionLiveActivity: Widget {
       } compactLeading: {
         PetView(state: context.state.state, size: 22)
       } compactTrailing: {
-        Circle().fill(stateColor(context.state.state)).frame(width: 8, height: 8)
+        Circle().fill(labelColor(context)).frame(width: 8, height: 8)
       } minimal: {
         PetView(state: context.state.state, size: 22)
       }

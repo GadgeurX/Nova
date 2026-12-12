@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { Asset } from 'expo-asset';
 import type { ImageProps } from 'expo-image';
 
@@ -15,9 +15,10 @@ import { fireAndForget } from '@/utils/system/fireAndForget';
 import { isNovaVoiceBuild } from '@/voice/nova/novaVoicePrefs';
 
 import { useNovaAppPrefs } from '../novaAppPrefs';
-import { buildNovaCompanionActivityContent, buildNovaCompanionPipContent } from './novaCompanionActivity';
+import { buildNovaCompanionPipContent } from './novaCompanionActivity';
 import { novaCompanionNative } from './novaCompanionNative';
 import { sendNovaActivityToken } from './novaCompanionPushTokens';
+import { startNovaActivityTokenRelay } from './novaCompanionTokenRelay';
 
 const SPRITE_ROWS = PET_ANIMATION_ROWS_V1.map((row) => ({
   state: row.state,
@@ -42,8 +43,9 @@ async function resolveSpritesheetUri(source: ImageProps['source']): Promise<stri
 
 /**
  * Nova builds on iPhone: the pet companion lives outside the app. A Live Activity (lock screen and
- * Dynamic Island) follows the most important session, and an optional Picture in Picture window
- * shows the animated pet when leaving the app. Inside the app the companion is hidden.
+ * Dynamic Island) shows Nova's work; the PC alone starts, updates and ends it by push, the app hands
+ * it the tokens. An optional Picture in Picture window shows the animated pet when leaving the app.
+ * Inside the app the companion is hidden.
  */
 export function NovaCompanionOutsideAppMount(): React.ReactElement | null {
   if (Platform.OS !== 'ios' || !isNovaVoiceBuild() || !novaCompanionNative()) return null;
@@ -98,34 +100,18 @@ function NovaCompanionActive(props: Readonly<{ source: SelectedPetPackageSource 
     waiting: t('nova.companion.stateWaiting'),
     failed: t('nova.companion.stateFailed'),
     review: t('nova.companion.stateReview'),
-    fallbackTitle: petName || 'Nova',
-  }), [petName]);
-  const content = React.useMemo(() => buildNovaCompanionActivityContent(model, labels), [model, labels]);
+  }), []);
   const pipContent = React.useMemo(() => buildNovaCompanionPipContent(model, labels), [model, labels]);
 
+  // The PC keeps the Live Activity (start, update, end) while the app sleeps: it needs the tokens.
   React.useEffect(() => {
     if (!native) return;
-    if (!content) {
-      fireAndForget(native.endActivity(), { tag: 'NovaCompanion.endActivity' });
-      return;
-    }
-    // The native side skips an update whose content did not change.
-    fireAndForget(native.updateActivity({ ...content, petName }).then(async (error) => {
-      if (error) console.warn(`[NovaCompanion] Live Activity: ${error}`);
-      else await native.observeActivityPushTokens?.();
-    }), { tag: 'NovaCompanion.updateActivity' });
-  }, [native, content, petName]);
-
-  // The PC keeps the Live Activity current (and can start one) while the app sleeps: it needs the tokens.
-  React.useEffect(() => {
-    if (!native?.observeActivityPushTokens) return;
-    const subscription = native.addListener('onActivityPushToken', (token) => {
-      fireAndForget(sendNovaActivityToken(artefactsUrl, token, petName || 'Nova').then((ok) => {
-        if (!ok) console.warn('[NovaCompanion] the PC did not take the Live Activity token');
-      }), { tag: 'NovaCompanion.sendActivityToken' });
+    return startNovaActivityTokenRelay({
+      native,
+      appState: AppState,
+      send: (token) => sendNovaActivityToken(artefactsUrl, token, petName || 'Nova'),
+      onError: (error) => console.warn(`[NovaCompanion] Live Activity token: ${String(error)}`),
     });
-    fireAndForget(native.observeActivityPushTokens(), { tag: 'NovaCompanion.observeActivityPushTokens' });
-    return () => subscription.remove();
   }, [native, artefactsUrl, petName]);
 
   React.useEffect(() => {

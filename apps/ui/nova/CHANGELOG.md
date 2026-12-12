@@ -3,6 +3,20 @@
 Les versions d'Happier restent dans `apps/ui/CHANGELOG.md` (lu par l'outillage de publication
 officiel) ; ce fichier ne suit que ce que le fork ajoute.
 
+## 0.13.1 - 2026-12-12
+
+### Activité en direct (iPhone) : une seule, claire, et qui se termine
+
+- **Le PC décide seul de ce qu'affiche l'Activité en direct** (écran verrouillé et Dynamic Island) :
+  il la démarre, la met à jour et la termine par push. L'app ne calcule plus son propre contenu, qui
+  affichait comme « en attente » toute session avec des messages non lus, avec le dernier message
+  brut.
+- **L'app ne garde qu'une activité** : à l'ouverture, elle ferme celles qui s'étaient empilées.
+- **Les jetons sont renvoyés au PC à chaque ouverture et retour au premier plan**. Avant, un jeton
+  perdu (PC injoignable) ne repartait jamais : depuis le 8 décembre, le PC n'avait plus de jeton de
+  mise à jour et créait une nouvelle activité à chaque changement, sans jamais pouvoir la terminer.
+- **« Plus à jour »**, en gris, quand le PC n'a pas mis l'activité à jour depuis 5 minutes.
+
 ## 0.13.0 - 2026-12-09
 
 ### Notifications : seulement Nova

@@ -130,8 +130,12 @@ Builds Nova seulement ; le compagnon d'Happier reste intact ailleurs.
 
 - iPhone : le compagnon n'est plus dessiné dans l'app. Dehors, une activité en direct (écran
   verrouillé, Dynamic Island) montre le compagnon dans son état et la session la plus importante
-  (ce qu'elle fait ou attend). Elle démarre quand une session travaille ou attend, et se termine
-  quand tout est au repos. Sans clé APNs, elle n'est mise à jour que tant que l'app tourne.
+  (ce qu'elle fait ou attend). Le PC (aiguillage, `activite.mjs`) en est le seul auteur : il la
+  démarre (un seul push de démarrage par épisode), la met à jour (avec une date de péremption à
+  5 min, « Plus à jour » au-delà) et la termine quand Nova est au repos. Il ne suit que le travail de
+  Nova et les demandes de permission de toutes les sessions. L'app ne calcule aucun contenu : elle
+  ferme les activités en trop et renvoie au PC ses jetons (démarrage, mise à jour) à chaque ouverture
+  et retour au premier plan.
 - iPhone, essai : « Compagnon flottant » (Réglages de Demander à Nova) met le compagnon animé en
   image dans l'image quand on quitte l'app (source « appel vidéo » d'AVKit, session audio active).
 - Mac : la fenêtre flottante du compagnon se cache quand Nova est au premier plan.

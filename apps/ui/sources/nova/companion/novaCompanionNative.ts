@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
 
-import type { NovaCompanionActivityContent, NovaCompanionPipContent } from './novaCompanionActivity';
+import type { NovaCompanionPipContent } from './novaCompanionActivity';
 
 export type NovaCompanionSpriteConfig = Readonly<{
   uri: string;
@@ -17,15 +17,16 @@ export type NovaCompanionPipStatus = Readonly<{ status: string; error?: string |
 type NovaCompanionNativeModule = Readonly<{
   configureSprites(config: NovaCompanionSpriteConfig): Promise<boolean>;
   liveActivitiesEnabled(): boolean;
-  updateActivity(content: NovaCompanionActivityContent & Readonly<{ petName: string }>): Promise<string | null>;
+  /** Ends every Live Activity but one (the PC may have started several). */
+  keepSingleActivity(): Promise<void>;
   endActivity(): Promise<void>;
   pipSupported(): boolean;
   setPipEnabled(enabled: boolean): Promise<string | null>;
   setPipContent(content: NovaCompanionPipContent): Promise<void>;
   addListener(event: 'onPipStatus', listener: (status: NovaCompanionPipStatus) => void): EventSubscription;
   addListener(event: 'onActivityPushToken', listener: (token: NovaCompanionPushToken) => void): EventSubscription;
-  /** Absent from builds made before the PC kept the Live Activity current. */
-  observeActivityPushTokens?(): Promise<void>;
+  /** Sends the known push tokens (push to start, current activity) as onActivityPushToken events. */
+  observeActivityPushTokens(): Promise<void>;
 }>;
 
 let cached: NovaCompanionNativeModule | null | undefined;

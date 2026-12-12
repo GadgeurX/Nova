@@ -24,14 +24,6 @@ struct NovaCompanionPipContent: Record {
   @Field var title: String = ""
 }
 
-struct NovaCompanionActivityContent: Record {
-  @Field var state: String = "idle"
-  @Field var stateLabel: String = ""
-  @Field var title: String = ""
-  @Field var detail: String = ""
-  @Field var petName: String = ""
-}
-
 /// Nova builds: the pet companion outside the app (Live Activity and Picture in Picture).
 public final class NovaCompanionModule: Module {
   private static let liveActivityStates = ["idle", "running", "waiting", "failed", "review"]
@@ -49,18 +41,46 @@ public final class NovaCompanionModule: Module {
     Name("NovaCompanion")
     Events("onPipStatus", "onActivityPushToken")
 
+    // Start collecting the tokens as soon as the module loads (the app may be woken in the background
+    // by a push started activity); they are kept and sent to JS on each observe call.
+    OnCreate {
+      #if canImport(ActivityKit)
+      if #available(iOS 16.2, *) { DispatchQueue.main.async { self.startObservingPushTokens() } }
+      #endif
+    }
+
     /// APNs environment of this build (from the embedded provisioning profile): sandbox or production.
     Function("apnsEnvironment") { () -> String in
       Self.apnsEnvironment()
     }
 
-    /// Starts sending the push tokens (Live Activity updates, and push to start on iOS 17.2+) as
-    /// onActivityPushToken events, so the PC can keep the Live Activity current while the app sleeps.
+    /// Sends the known push tokens (push to start on iOS 17.2+, and the update token of each running
+    /// activity) as onActivityPushToken events, then any new one as it comes. Called on each app
+    /// launch and return to the foreground, so a token the PC missed goes again.
     AsyncFunction("observeActivityPushTokens") { () -> Void in
       #if canImport(ActivityKit)
-      if #available(iOS 16.2, *) { self.observePushTokens() }
+      if #available(iOS 16.2, *) {
+        self.startObservingPushTokens()
+        self.resendKnownTokens()
+      }
       #endif
     }.runOnQueue(.main)
+
+    /// The PC alone starts, updates and ends the Live Activity. If several piled up (push started
+    /// while the PC had no update token), keep the one whose token the PC has, or the newest.
+    AsyncFunction("keepSingleActivity") { () async in
+      #if canImport(ActivityKit)
+      if #available(iOS 16.2, *) {
+        let activities = Activity<NovaCompanionAttributes>.activities
+        guard activities.count > 1 else { return }
+        let known = await MainActor.run { Set(self.activityTokens.keys) }
+        let keep = activities.last(where: { known.contains($0.id) }) ?? activities.last
+        for activity in activities where activity.id != keep?.id {
+          await activity.end(nil, dismissalPolicy: .immediate)
+        }
+      }
+      #endif
+    }
 
     AsyncFunction("configureSprites") { (config: NovaCompanionSpriteConfig) -> Bool in
       if self.sprites?.sourceUri == config.uri { return true }
@@ -83,16 +103,6 @@ public final class NovaCompanionModule: Module {
       if #available(iOS 16.2, *) { return ActivityAuthorizationInfo().areActivitiesEnabled }
       #endif
       return false
-    }
-
-    /// Starts the Live Activity when there is none, otherwise updates it. Returns an error code or nil.
-    AsyncFunction("updateActivity") { (content: NovaCompanionActivityContent) async -> String? in
-      #if canImport(ActivityKit)
-      if #available(iOS 16.2, *) {
-        return await Self.updateActivity(content)
-      }
-      #endif
-      return "ios-version"
     }
 
     AsyncFunction("endActivity") { () async in
@@ -133,38 +143,64 @@ public final class NovaCompanionModule: Module {
     }
   }
 
+  // Main queue only.
   private var observingPushTokens = false
   private var observedActivityIds = Set<String>()
+  private var startToken: String?
+  /// Update token of each running activity, by activity id.
+  private var activityTokens: [String: String] = [:]
+  private lazy var env = Self.apnsEnvironment()
+
+  private func sendToken(type: String, token: String) {
+    sendEvent("onActivityPushToken", ["type": type, "token": token, "env": env])
+  }
+
+  private func resendKnownTokens() {
+    if let startToken { sendToken(type: "demarrage", token: startToken) }
+    for token in activityTokens.values { sendToken(type: "activite", token: token) }
+  }
 
   #if canImport(ActivityKit)
   @available(iOS 16.2, *)
-  private func observePushTokens() {
-    let env = Self.apnsEnvironment()
-    // Called again after each update: picks up an activity the app just started.
-    for activity in Activity<NovaCompanionAttributes>.activities { observe(activity, env: env) }
+  private func startObservingPushTokens() {
+    for activity in Activity<NovaCompanionAttributes>.activities { observe(activity) }
     if observingPushTokens { return }
     observingPushTokens = true
     if #available(iOS 17.2, *) {
       Task { [weak self] in
         for await data in Activity<NovaCompanionAttributes>.pushToStartTokenUpdates {
-          self?.sendEvent("onActivityPushToken", ["type": "demarrage", "token": Self.hex(data), "env": env])
+          let token = Self.hex(data)
+          await MainActor.run {
+            self?.startToken = token
+            self?.sendToken(type: "demarrage", token: token)
+          }
         }
       }
     }
     Task { [weak self] in
       for await activity in Activity<NovaCompanionAttributes>.activityUpdates {
-        await MainActor.run { self?.observe(activity, env: env) }
+        await MainActor.run { self?.observe(activity) }
       }
     }
   }
 
   @available(iOS 16.2, *)
-  private func observe(_ activity: Activity<NovaCompanionAttributes>, env: String) {
+  private func observe(_ activity: Activity<NovaCompanionAttributes>) {
     if observedActivityIds.contains(activity.id) { return }
     observedActivityIds.insert(activity.id)
+    let id = activity.id
     Task { [weak self] in
       for await data in activity.pushTokenUpdates {
-        self?.sendEvent("onActivityPushToken", ["type": "activite", "token": Self.hex(data), "env": env])
+        let token = Self.hex(data)
+        await MainActor.run {
+          self?.activityTokens[id] = token
+          self?.sendToken(type: "activite", token: token)
+        }
+      }
+    }
+    Task { [weak self] in
+      for await state in activity.activityStateUpdates where state == .ended || state == .dismissed {
+        await MainActor.run { _ = self?.activityTokens.removeValue(forKey: id) }
       }
     }
   }
@@ -196,32 +232,4 @@ public final class NovaCompanionModule: Module {
     else { return nil }
     return container.appendingPathComponent("NovaCompanion", isDirectory: true)
   }
-
-  #if canImport(ActivityKit)
-  @available(iOS 16.2, *)
-  private static func updateActivity(_ content: NovaCompanionActivityContent) async -> String? {
-    let state = NovaCompanionAttributes.ContentState(
-      state: content.state, stateLabel: content.stateLabel, title: content.title, detail: content.detail
-    )
-    let activities = Activity<NovaCompanionAttributes>.activities
-    if let current = activities.first {
-      for extra in activities.dropFirst() { await extra.end(nil, dismissalPolicy: .immediate) }
-      if current.content.state != state {
-        await current.update(ActivityContent(state: state, staleDate: nil))
-      }
-      return nil
-    }
-    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return "disabled" }
-    do {
-      _ = try Activity.request(
-        attributes: NovaCompanionAttributes(petName: content.petName),
-        content: ActivityContent(state: state, staleDate: nil),
-        pushType: .token
-      )
-      return nil
-    } catch {
-      return "request-failed: \(error.localizedDescription)"
-    }
-  }
-  #endif
 }
